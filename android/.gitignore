@@ -12,3 +12,9 @@ captures/
 *.iml
 .idea/
 .cxx/
+
+# Signing material - never commit keystores or signing properties
+*.jks
+*.keystore
+*.p12
+keystore.properties

@@ -18,6 +18,12 @@ windows-wpf/obj/
 windows-wpf/publish/
 *.user
 
+# Signing material - never commit keystores or signing properties
+*.jks
+*.keystore
+*.p12
+keystore.properties
+
 # Editors / OS
 .idea/
 .vscode/
