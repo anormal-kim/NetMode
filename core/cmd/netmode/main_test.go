@@ -25,8 +25,8 @@ func TestRunVersion(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit code = %d, want 0", code)
 	}
-	if strings.TrimSpace(out) != "NetMode v0.3.0" {
-		t.Errorf("stdout = %q, want NetMode v0.3.0", out)
+	if strings.TrimSpace(out) != "NetMode v0.3.1" {
+		t.Errorf("stdout = %q, want NetMode v0.3.1", out)
 	}
 	if errOut != "" {
 		t.Errorf("stderr = %q, want empty", errOut)

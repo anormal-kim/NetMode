@@ -111,8 +111,9 @@ public partial class App : Application
 
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
     {
-        // Windows shutdown / logoff: stop the proxy engine and restore the proxy.
-        _mainWindow?.EmergencyCleanup();
+        // Windows shutdown / logoff: stop the proxy engine, restore the proxy and
+        // allow the window to close (bypasses the hide-to-tray handling).
+        _mainWindow?.PrepareForExit();
         base.OnSessionEnding(e);
     }
 
@@ -152,7 +153,7 @@ public partial class App : Application
     {
         try
         {
-            _mainWindow?.EmergencyCleanup();
+            _mainWindow?.PrepareForExit();
         }
         catch
         {
@@ -180,7 +181,7 @@ public partial class App : Application
     {
         try
         {
-            _mainWindow?.EmergencyCleanup();
+            _mainWindow?.PrepareForExit();
         }
         catch
         {

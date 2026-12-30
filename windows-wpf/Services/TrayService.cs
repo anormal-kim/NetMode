@@ -6,7 +6,8 @@ namespace NetMode.Services;
 
 /// <summary>
 /// System tray icon and context menu (Open NetMode, Connect/Disconnect, Exit).
-/// The Exit item always routes to the same full cleanup path as closing the window.
+/// Left-clicking or double-clicking the icon restores the window; the Exit item
+/// is the only way out of the app (closing the window just hides it here).
 /// </summary>
 public sealed class TrayService : IDisposable
 {
@@ -46,7 +47,35 @@ public sealed class TrayService : IDisposable
             Visible = true,
             ContextMenuStrip = _menu,
         };
+        _notifyIcon.MouseClick += (_, e) =>
+        {
+            if (e.Button == Forms.MouseButtons.Left)
+            {
+                OpenRequested?.Invoke();
+            }
+        };
         _notifyIcon.DoubleClick += (_, _) => OpenRequested?.Invoke();
+    }
+
+    /// <summary>Shows a subtle tray balloon tip (best effort, never throws).</summary>
+    public void ShowBalloonTip(string title, string text)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        try
+        {
+            _notifyIcon.BalloonTipTitle = title;
+            _notifyIcon.BalloonTipText = text;
+            _notifyIcon.BalloonTipIcon = Forms.ToolTipIcon.Info;
+            _notifyIcon.ShowBalloonTip(4000);
+        }
+        catch
+        {
+            // Balloon tips are cosmetic.
+        }
     }
 
     public void SetState(bool connected, string modeName)

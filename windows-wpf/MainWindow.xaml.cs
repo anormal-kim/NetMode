@@ -52,7 +52,8 @@ public partial class MainWindow : Window
     private bool _busy;
     private bool _menuOpen;
     private bool _hoverConnect;
-    private bool _exiting;
+    private bool _isExiting;
+    private bool _trayTipShown;
     private bool _loadingFields;
     private bool _updateBusy;
     private DateTime _connectedAt = DateTime.MinValue;
@@ -163,12 +164,18 @@ public partial class MainWindow : Window
     /// <summary>Brings the window back from the tray (or restores it from minimized).</summary>
     public void ShowFromTray()
     {
-        if (!IsVisible)
+        if (_isExiting)
+        {
+            return;
+        }
+
+        bool wasHidden = !IsVisible;
+        if (wasHidden)
         {
             Show();
         }
 
-        if (WindowState == WindowState.Minimized)
+        if (wasHidden || WindowState == WindowState.Minimized)
         {
             WindowState = WindowState.Normal;
         }
@@ -183,6 +190,8 @@ public partial class MainWindow : Window
         {
             // Ignore.
         }
+
+        Focus();
     }
 
     /// <summary>Idempotent emergency cleanup: stops the proxy engine and restores the proxy.</summary>
@@ -220,17 +229,29 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Normal exit path (window close button, tray Exit, Alt+F4): stops the proxy
-    /// engine, restores the Windows system proxy and shuts the app down.
+    /// Marks the exit as explicit (Windows session end, crash shutdown) so the
+    /// window is allowed to close instead of hiding to the tray, and restores
+    /// the proxy engine / Windows system proxy.
+    /// </summary>
+    public void PrepareForExit()
+    {
+        _isExiting = true;
+        EmergencyCleanup();
+    }
+
+    /// <summary>
+    /// Explicit exit path (tray Exit, app shutdown hook): stops the proxy engine,
+    /// restores the Windows system proxy, disposes the tray icon and shuts the
+    /// app down.
     /// </summary>
     public void ShutdownSafely()
     {
-        if (_exiting)
+        if (_isExiting)
         {
             return;
         }
 
-        _exiting = true;
+        _isExiting = true;
 
         try
         {
@@ -273,13 +294,16 @@ public partial class MainWindow : Window
 
     private void Window_Closing(object sender, CancelEventArgs e)
     {
-        if (_exiting)
+        if (_isExiting)
         {
             return;
         }
 
+        // Close button (X) and Alt+F4 hide the window to the system tray and
+        // keep the proxy engine and the Windows system proxy running. Only an
+        // explicit exit (tray Exit, Windows session end) quits the app.
         e.Cancel = true;
-        ShutdownSafely();
+        HideToTray();
     }
 
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
@@ -380,7 +404,39 @@ public partial class MainWindow : Window
 
     private void CloseButton_Click(object sender, RoutedEventArgs e)
     {
-        ShutdownSafely();
+        HideToTray();
+    }
+
+    /// <summary>
+    /// Hides the window to the system tray while the proxy engine and the
+    /// system proxy stay active. The first hide shows a one-time balloon tip.
+    /// </summary>
+    private void HideToTray()
+    {
+        if (_isExiting)
+        {
+            return;
+        }
+
+        try
+        {
+            ModePopup.IsOpen = false;
+        }
+        catch
+        {
+            // Ignore.
+        }
+
+        CloseMenu();
+        Hide();
+
+        if (!_trayTipShown)
+        {
+            _trayTipShown = true;
+            _tray.ShowBalloonTip(
+                "NetMode",
+                "NetMode is still running in the system tray. Right-click the icon and choose Exit to quit.");
+        }
     }
 
     // ---------------------------------------------------------------------

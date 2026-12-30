@@ -26,7 +26,7 @@ public sealed record UpdateResult(UpdateStatus Status, string? Latest, string? R
 /// </summary>
 public static class UpdateService
 {
-    public const string CurrentVersion = "v0.3.0";
+    public const string CurrentVersion = "v0.3.1";
     public const string ReleaseApiUrl = "https://api.github.com/repos/anormal-kim/NetMode/releases/latest";
     public const string ReleasesUrl = "https://github.com/anormal-kim/NetMode/releases";
     public const string RepoUrl = "https://github.com/anormal-kim/NetMode";

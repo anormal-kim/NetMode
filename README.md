@@ -17,9 +17,9 @@
 | Main screen | ✅ Working | Sky-blue gradient, `NET. Mode` mark, circular Connect button with mint glow + pulse rings when connected, live `00:00:00` timer, mode dropdown (DoH / SNI Split / ECH), responsive wide ↔ narrow layout |
 | Signature line animation | ✅ Working | Native WPF `Path` + `StreamGeometry`: morphs in 0.62 s from a rounded arch (`Not connected...`) into a flat glowing mint dashed line that flows left-to-right (`StrokeDashArray` + animated `StrokeDashOffset`) |
 | Menu / settings drawer | ✅ Working | DoH URL, SNI split size (2–64), local proxy port (`127.0.0.1:<port>`), **System Proxy auto-toggle** (default ON), `Start minimized to tray`, `Check for updates`, `Reset Welcome Screen`, version, privacy notice, honest note on driver-level scope |
-| System tray icon | ✅ Working | `NotifyIcon` with `Open NetMode`, `Connect / Disconnect`, `Exit`; `Exit` always stops `netmode-core.exe` and restores the original Windows proxy |
+| System tray icon | ✅ Working | `NotifyIcon` with `Open NetMode`, `Connect / Disconnect`, `Exit`; closing the window hides to the tray and keeps the proxy running; `Exit` always stops `netmode-core.exe` and restores the original Windows proxy |
 | Safe Windows system proxy | ✅ Working | Snapshots `ProxyEnable`, `ProxyServer`, `ProxyOverride` under `HKCU\...\Internet Settings`, writes a crash-recovery backup, applies `127.0.0.1:<port>` and notifies WinINET (`InternetSetOptionW`) — see [System Proxy](#safe-windows-system-proxy) |
-| Go proxy engine | ✅ Working | `core/` unchanged in behaviour (only `core.Version` bumped to `v0.3.0`): local HTTP CONNECT proxy on `127.0.0.1` with `doh`, `split`, `ech` modes |
+| Go proxy engine | ✅ Working | `core/` unchanged in behaviour (only `core.Version` bumped to `v0.3.1`): local HTTP CONNECT proxy on `127.0.0.1` with `doh`, `split`, `ech` modes |
 | Go core supervisor | ✅ Working | `NetMode.exe` launches `netmode-core.exe` from its own folder, waits until `127.0.0.1:<port>` is listening, reports crashes, and kills the engine on Disconnect / Exit |
 | Update check | ✅ Working | `Check for updates` calls `https://api.github.com/repos/anormal-kim/NetMode/releases/latest`; when a newer release exists a native Yes/No dialog offers to open the release page — only URLs under `https://github.com/anormal-kim/NetMode/` are ever opened |
 | `NetMode-Setup.exe` installer | ✅ Working | `installer/NetMode.iss` (Inno Setup 6) packages `NetMode.exe` + `netmode-core.exe` + `NetMode.ico`; built by the `windows-wpf-installer` CI job |
@@ -82,7 +82,7 @@ The `menu` button (or `menu` in the tray, or the drawer's close button / `Esc` /
 - **Local proxy** — DoH server URL, SNI split segment size (stepper `−` / `+`, 2–64), local proxy port (`127.0.0.1 : <port>`), **System Proxy toggle** (`Apply to all browsers & supported apps`, default ON) with an explanation of what it changes, loopback-only note, **Save changes**.
 - **Startup** — `Start minimized to tray`.
 - **Updates** — `Check for updates`, status line, `Open Releases`.
-- **About** — version `v0.3.0`, privacy note (no logs), a scope note that non-proxy-aware apps/games need a kernel driver (roadmap), `Reset Welcome Screen`, `GitHub repository`.
+- **About** — version `v0.3.1`, privacy note (no logs), a scope note that non-proxy-aware apps/games need a kernel driver (roadmap), `Reset Welcome Screen`, `GitHub repository`.
 
 Settings are validated in the UI (DoH URL must be `https://` or `http://` with a host; split size 2–64; port 1–65535). Saving while connected restarts the engine with the new settings and re-applies the system proxy if it is on.
 
@@ -90,7 +90,7 @@ Settings are validated in the UI (DoH URL must be `https://` or `http://` with a
 
 - Tray icon from `NetMode.ico` (embedded as a WPF `Resource`, with a fallback to the executable icon).
 - Context menu: **Open NetMode**, **Connect / Disconnect** (label follows state), **Exit**.
-- Double-click opens the window. Closing the window (`X`) exits NetMode and restores the system proxy — it does not hide to the tray, so a proxy is never left behind by surprise. With `Start minimized to tray`, the window simply is not shown at launch.
+- Single-click or double-click opens the window. Closing the window (`X` or `Alt+F4`) hides it to the system tray and keeps `netmode-core.exe` and the Windows system proxy running; the first hide shows a one-time balloon tip (`NetMode is still running in the system tray. Right-click the icon and choose Exit to quit.`). **Exit** in the tray menu is the only way to quit — it stops the engine, restores the original system proxy and removes the tray icon. With `Start minimized to tray`, the window simply is not shown at launch.
 - Single instance: launching `NetMode.exe` again shows the window of the running instance.
 
 ### Window chrome and responsiveness
@@ -115,7 +115,7 @@ Implemented in `windows-wpf/Services/SystemProxyService.cs`. The default toggle 
 **Restore** puts the exact original values back (or deletes a value that did not exist before) and notifies WinINET again. It runs on:
 
 - **Disconnect** (button, tray, mode/setting restart),
-- **App exit** (window `X`, tray `Exit`, `Application.OnExit`),
+- **App exit** (tray `Exit`, Windows session end, `Application.OnExit`),
 - **Unhandled exceptions** (`AppDomain.CurrentDomain.UnhandledException` and `DispatcherUnhandledException`),
 - **SessionEnding** (Windows shutdown / logoff),
 - **Next app launch** when `%AppData%\NetMode\proxy-backup.json` still exists (crash recovery),
@@ -169,14 +169,14 @@ NetMode/
 │       └── build.yml                # CI: core-tests-linux (fmt/vet/test) + windows-wpf-installer (WPF publish + Inno Setup)
 ├── core/                            # Go module: github.com/anormal-kim/NetMode/core (stdlib only)
 │   ├── go.mod
-│   ├── config.go                    # Version (v0.3.0), Mode enum (doh/split/ech), defaults, validation
+│   ├── config.go                    # Version (v0.3.1), Mode enum (doh/split/ech), defaults, validation
 │   ├── doh.go / split.go / ech.go   # the three modes
 │   ├── proxy.go                     # local HTTP CONNECT proxy
 │   ├── update.go                    # GitHub release check, semver comparison, URL allow-list
 │   ├── gui/                         # v0.2 embedded web UI + loopback API (kept as-is, CLI --gui still works)
 │   └── cmd/netmode/                 # Go entry point -> netmode-core.exe
 ├── windows-wpf/                     # v0.3 native WPF desktop app (C# / .NET 8)
-│   ├── NetMode.Wpf.csproj           # net8.0-windows, UseWPF, UseWindowsForms (NotifyIcon), ApplicationIcon, Version 0.3.0
+│   ├── NetMode.Wpf.csproj           # net8.0-windows, UseWPF, UseWindowsForms (NotifyIcon), ApplicationIcon, Version 0.3.1
 │   ├── app.manifest                 # PerMonitorV2 DPI awareness, Windows 10/11 supportedOS
 │   ├── AssemblyInfo.cs
 │   ├── App.xaml / App.xaml.cs       # single instance, crash recovery, unhandled exception + SessionEnding cleanup
@@ -258,7 +258,7 @@ For a quick debug build during development: `dotnet build windows-wpf\NetMode.Wp
 ### 3. Installer (Windows + Inno Setup 6)
 
 ```powershell
-iscc installer\NetMode.iss /DAppVersion=0.3.0
+iscc installer\NetMode.iss /DAppVersion=0.3.1
 # Output: installer\dist\NetMode-Setup.exe
 ```
 
@@ -299,6 +299,7 @@ iscc installer\NetMode.iss /DAppVersion=0.3.0
 - [x] **v0.1** — Go core with three real modes (`doh`, `split`, `ech`) + Windows console executable + launch update check
 - [x] **v0.2** — Embedded web desktop UI, embedded multi-size icon, `NetMode-Setup.exe` installer pipeline
 - [x] **v0.3** — Native C# / .NET 8 WPF app (`windows-wpf/`) with onboarding, Connect screen, signature line morph + dash flow, settings drawer, system tray, safe automatic Windows system proxy with crash recovery, Go core process manager, `NetMode-Setup.exe` bundling `NetMode.exe` + `netmode-core.exe`, `windows-wpf-installer` CI job
+- [x] **v0.3.1** — Hide to system tray on window close (`X` / `Alt+F4`) with a one-time balloon tip; single-click or double-click on the tray icon restores the window; tray `Exit` and Windows session end remain the only exits that stop the engine and restore the system proxy
 - [ ] **v0.4+** — Kernel-mode driver (WFP/TUN) so games and non-proxy-aware apps can be covered, optional
 - [ ] **Phase 2 — Android `.apk`**
   - Android Gradle/Kotlin app (minSdk 26, targetSdk 35) that provides the same three modes by binding `core` with **`gomobile bind`**
