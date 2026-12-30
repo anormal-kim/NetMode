@@ -109,12 +109,12 @@ The debug APK is signed with the standard Android debug key and can be installed
 
 No keystore or password is stored in the repository. Release signing is read only from environment variables (`ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`); when any of them is missing, or the keystore file does not exist, the release variant simply stays unsigned.
 
-The `v0.4.1` release is the first **release-signed** APK. It is signed with **APK Signature Scheme v2** using a 4096-bit RSA key. The self-signed public certificate is:
+The `v0.4.1` release is the first **release-signed** APK, and the latest `v0.4.2` APK (`versionCode 2`, `versionName 0.4.2`) is signed with the same release key — so v0.4.2 installs in place over v0.4.1. It is signed with **APK Signature Scheme v2** using a 4096-bit RSA key. The self-signed public certificate is:
 
 - Distinguished Name: `CN=NetMode, O=NetMode, C=US`
 - SHA-256 fingerprint: `58:06:E8:B6:AA:B5:BF:BA:92:3D:22:1A:C5:24:1D:05:6E:4A:D3:23:D0:DD:43:36:82:3A:E6:AC:7C:1A:1C:77`
 
-You can check an APK yourself with `apksigner verify --verbose --print-certs NetMode.apk` (or a file manager that shows APK signatures). Because the earlier `v0.4.0` `NetMode.apk` was debug-signed, **uninstall it once before installing the release-signed `v0.4.1` APK** — Android refuses to update an app across a signing-certificate change. Releases from `v0.4.1` on use the same release key, so the one-time uninstall is not needed again.
+You can check an APK yourself with `apksigner verify --verbose --print-certs NetMode.apk` (or a file manager that shows APK signatures). Because the earlier `v0.4.0` `NetMode.apk` was debug-signed, **uninstall it once before installing a release-signed APK (`v0.4.1` or later)** — Android refuses to update an app across a signing-certificate change. Releases from `v0.4.1` on use the same release key, so the one-time uninstall is not needed again.
 
 ### CI
 

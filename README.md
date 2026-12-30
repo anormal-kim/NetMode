@@ -10,9 +10,20 @@
 >
 > **v0.4.0 (Android)** adds a native Android app (`android/`, Kotlin, Android 10+) built from the very same Go core through `gomobile bind` — a `VpnService` that advertises NetMode's local HTTP proxy to Android, with the same Welcome screen, signature line, Connect circle, mode selector, timer and menu. See [The Android App](#the-android-app-vpnservice--go-core).
 >
-> **v0.4.1** ships the first **release-signed** Android APK: `NetMode.apk` is signed with APK Signature Scheme v2 (RSA 4096, certificate `CN=NetMode, O=NetMode, C=US`, SHA-256 fingerprint `58:06:E8:B6:AA:B5:BF:BA:92:3D:22:1A:C5:24:1D:05:6E:4A:D3:23:D0:DD:43:36:82:3A:E6:AC:7C:1A:1C:77`). If you installed the debug-signed v0.4.0 APK, uninstall it once before installing the v0.4.1 APK — Android does not update across a different signing key.
+> **v0.4.1** ships the first **release-signed** Android APK: `NetMode.apk` is signed with APK Signature Scheme v2 (RSA 4096, certificate `CN=NetMode, O=NetMode, C=US`, SHA-256 fingerprint `58:06:E8:B6:AA:B5:BF:BA:92:3D:22:1A:C5:24:1D:05:6E:4A:D3:23:D0:DD:43:36:82:3A:E6:AC:7C:1A:1C:77`). If you installed the debug-signed v0.4.0 APK, uninstall it once before installing a release-signed APK — Android does not update across a different signing key.
 >
-> **v0.4.2 (Android)** adds the seamless sky-blue edge-to-edge system navigation bar, haptic feedback on Connect, a **Quick Settings tile**, a **2×1 home screen widget**, a live **latency (ms) indicator** beside the timer, an up-to-date/update dialog for the GitHub release check, and a persistent chronometer + **Disconnect** foreground notification that survives "Clear all" while the VPN is connected.
+> **v0.4.2 (Android, latest release)** is a release-signed Android update (`versionCode 2`, `versionName 0.4.2`) signed with the same release key as v0.4.1, so it installs in place over v0.4.1. It adds the seamless sky-blue edge-to-edge system navigation bar, haptic feedback on Connect, a **Quick Settings tile**, a **2×1 home screen widget**, a live **latency (ms) indicator** beside the timer, an up-to-date/update dialog for the GitHub release check, and a persistent chronometer + **Disconnect** foreground notification that survives "Clear all" while the VPN is connected. `NetMode-Setup.exe` is unchanged in core behavior (the same v0.3.1+ WPF app), rebuilt from the same commit.
+
+## Latest Release — v0.4.2
+
+[Release page](https://github.com/anormal-kim/NetMode/releases/tag/v0.4.2) · [Website](https://netmode.dpdns.org)
+
+| Platform | Asset | Size | SHA-256 |
+| --- | --- | --- | --- |
+| Android 10+ (release-signed, versionCode `2`, versionName `0.4.2`) | `NetMode.apk` | 17,557,176 bytes (16.74 MiB) | `e4f25a754f6d70dd3f3b6ae1fea92d3f450e43b29c35413d4f66f64ad759b395` |
+| Windows 10/11 (x64) | `NetMode-Setup.exe` | 50,100,736 bytes (47.78 MiB) | `fd0a4464d0b7f7cf5c888bdd9c41a3deba3cdc351ff64feef7570e228c5821f6` |
+
+`NetMode.apk` is signed with **APK Signature Scheme v2** — certificate DN `CN=NetMode, O=NetMode, C=US`, SHA-256 fingerprint `58:06:E8:B6:AA:B5:BF:BA:92:3D:22:1A:C5:24:1D:05:6E:4A:D3:23:D0:DD:43:36:82:3A:E6:AC:7C:1A:1C:77`. It uses the same release key as v0.4.1, so v0.4.2 installs in place over v0.4.1 (only the debug-signed v0.4.0 APK needs a one-time uninstall).
 
 ---
 
@@ -31,7 +42,7 @@
 | Go core supervisor | ✅ Working | `NetMode.exe` launches `netmode-core.exe` from its own folder, waits until `127.0.0.1:<port>` is listening, reports crashes, and kills the engine on Disconnect / Exit |
 | Update check | ✅ Working | `Check for updates` calls `https://api.github.com/repos/anormal-kim/NetMode/releases/latest`; when a newer release exists a native Yes/No dialog offers to open the release page — only URLs under `https://github.com/anormal-kim/NetMode/` are ever opened |
 | `NetMode-Setup.exe` installer | ✅ Working | `installer/NetMode.iss` (Inno Setup 6) packages `NetMode.exe` + `netmode-core.exe` + `NetMode.ico`; built by the `windows-wpf-installer` CI job |
-| Android app (`.apk`) | ✅ Working (v0.4.1 release-signed, Android 10+) | `android/` — Kotlin app + `VpnService` that advertises `127.0.0.1:<port>` as the system HTTP proxy (API 29+) + the Go core bound with `gomobile bind`; see [The Android App](#the-android-app-vpnservice--go-core) |
+| Android app (`.apk`) | ✅ Working (v0.4.2 release-signed, Android 10+) | `android/` — Kotlin app + `VpnService` that advertises `127.0.0.1:<port>` as the system HTTP proxy (API 29+) + the Go core bound with `gomobile bind`; see [The Android App](#the-android-app-vpnservice--go-core) |
 
 **What v0.3 does NOT do (honest scope)**
 
@@ -119,7 +130,7 @@ Settings are validated in the UI (DoH URL must be `https://` or `http://` with a
 
 Native Android app in `android/` (Kotlin + AndroidX, `minSdk 26`, `targetSdk 35`, `versionName 0.4.2`), backed by the same dependency-free Go core through **`gomobile bind`** (`android/bind/` → `netmode.aar`, ABIs `arm64-v8a` and `armeabi-v7a`).
 
-- **Release signing** — the `v0.4.1` `NetMode.apk` is the first release-signed Android build. It is signed with **APK Signature Scheme v2** using a 4096-bit RSA key; the self-signed certificate has DN `CN=NetMode, O=NetMode, C=US` and SHA-256 fingerprint `58:06:E8:B6:AA:B5:BF:BA:92:3D:22:1A:C5:24:1D:05:6E:4A:D3:23:D0:DD:43:36:82:3A:E6:AC:7C:1A:1C:77`. The release signing material is never stored in the repository — CI reads it from the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` secrets (see [Android build](#android-build-githubactionsandroid-buildyml)). Uninstall the debug-signed `v0.4.0` APK once before installing the release-signed `v0.4.1` APK.
+- **Release signing** — the `v0.4.1` `NetMode.apk` was the first release-signed Android build, and the latest `v0.4.2` `NetMode.apk` (`versionCode 2`, `versionName 0.4.2`) is signed with the same release key, so v0.4.2 installs in place over v0.4.1. It is signed with **APK Signature Scheme v2** using a 4096-bit RSA key; the self-signed certificate has DN `CN=NetMode, O=NetMode, C=US` and SHA-256 fingerprint `58:06:E8:B6:AA:B5:BF:BA:92:3D:22:1A:C5:24:1D:05:6E:4A:D3:23:D0:DD:43:36:82:3A:E6:AC:7C:1A:1C:77`. The release signing material is never stored in the repository — CI reads it from the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` secrets (see [Android build](#android-build-githubactionsandroid-buildyml)). Uninstall the debug-signed `v0.4.0` APK once before installing any release-signed APK.
 
 - **Same look, mobile layout** — first-launch **`Welcome to Net. MODE`** screen with the bundled illustration and the navy **`Let's Go`** button (stored in private `SharedPreferences`, **Reset Welcome Screen** in the menu brings it back); sky-blue main screen with the **`NET. Mode`** mark, the signature line that morphs in 0.62 s from a rounded arch into a flowing mint dashed line, the circular **Connect** button with mint ring and pulse rings (plus haptic feedback on tap), the mode pill (`DoH` / `SNI Split` / `ECH`), the **`Connected · <mode>`** status with `Local proxy · 127.0.0.1:<port>`, the live `00:00:00` timer with a live latency label (`00:00:12 · 42 ms`, falling back to `-- ms`), and the frosted `home` / `menu` bottom bar above an edge-to-edge transparent system navigation bar that shows the sky-blue gradient with no white stripe.
 - **Quick Settings tile & home screen widget** — `NetModeTileService` shows `Connected · <mode>` / `NetMode` / `Off` with an active/inactive tile state, and `NetModeWidgetProvider` renders a 2×1 sky-blue pill widget with the logo, mode and connection state. Both toggle the VPN directly when consent is already granted (disconnect when connected, start when not) and open the app to request consent otherwise.
@@ -284,7 +295,7 @@ A separate workflow (`android-build.yml`, `ubuntu-latest`) keeps the Windows pip
 - **With signing secrets configured** (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`): the keystore is decoded to a temporary runner file, `assembleRelease` signs with it, `apksigner verify --verbose --print-certs` verifies the signature, the temporary keystore is removed, and the artifact contains **`NetMode.apk`** (release-signed, directly installable) and `NetMode-debug.apk` (debug-signed).
 - **Without signing secrets** (forks, pull requests): the release stays unsigned and the artifact contains a debug-signed `NetMode.apk` plus `NetMode-release-unsigned.apk`.
 
-The public signing certificate of the `v0.4.1` release APK is `CN=NetMode, O=NetMode, C=US` (RSA 4096, APK Signature Scheme v2), SHA-256 fingerprint `58:06:E8:B6:AA:B5:BF:BA:92:3D:22:1A:C5:24:1D:05:6E:4A:D3:23:D0:DD:43:36:82:3A:E6:AC:7C:1A:1C:77`. No keystore or password is stored in the repository — only the CI secrets listed above.
+The public signing certificate of the release APKs (`v0.4.1` and later, including the latest `v0.4.2`) is `CN=NetMode, O=NetMode, C=US` (RSA 4096, APK Signature Scheme v2), SHA-256 fingerprint `58:06:E8:B6:AA:B5:BF:BA:92:3D:22:1A:C5:24:1D:05:6E:4A:D3:23:D0:DD:43:36:82:3A:E6:AC:7C:1A:1C:77`. No keystore or password is stored in the repository — only the CI secrets listed above.
 
 Because tokens without the `workflow` scope cannot push files under `.github/workflows/`, the same file is distributed as **`NetMode-android-workflow.yml`**; add it as `.github/workflows/android-build.yml` through the GitHub web UI (Add file → Create new file → paste → Commit) to enable Android CI.
 
@@ -390,7 +401,7 @@ See [`android/README.md`](android/README.md) for details, release signing and th
 - [ ] **v0.4+** — Kernel-mode driver (WFP/TUN) so games and non-proxy-aware apps can be covered, optional
 - [x] **v0.4.0 (Android)** — native Kotlin app (`android/`) for Android 10+: `NetModeVpnService` (`VpnService` + `setHttpProxy`, Android 14+ `specialUse` foreground service) + the same Go core bound with **`gomobile bind`**, matching mobile UI (Welcome screen, signature line, Connect circle, mode pill, timer, menu sheet with settings, update check and Reset Welcome Screen), build workflow `android-build.yml`
 - [x] **v0.4.1** — first **release-signed** Android APK (APK Signature Scheme v2, RSA 4096, certificate `CN=NetMode, O=NetMode, C=US`), plus a refreshed `NetMode-Setup.exe` from the same `main` commit
-- [x] **v0.4.2 (Android)** — seamless edge-to-edge sky-blue navigation bar, Connect haptics, Quick Settings tile, 2×1 home screen widget, live latency (ms) indicator through the local proxy, up-to-date/update dialogs, and a persistent chronometer + Disconnect notification with clear-all protection
+- [x] **v0.4.2 (Android)** — released as the latest `v0.4.2` GitHub release (release-signed `NetMode.apk` + refreshed `NetMode-Setup.exe` from the same commit): seamless edge-to-edge sky-blue navigation bar, Connect haptics, Quick Settings tile, 2×1 home screen widget, live latency (ms) indicator through the local proxy, up-to-date/update dialogs, and a persistent chronometer + Disconnect notification with clear-all protection
 
 ---
 

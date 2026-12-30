@@ -1,7 +1,7 @@
 /* ==========================================================================
    NetMode — official site script
    - Live GitHub Releases lookup for both platform assets (NetMode-Setup.exe
-     and NetMode.apk) with a static v0.4.1 fallback and /releases/latest links
+     and NetMode.apk) with a static v0.4.2 fallback and /releases/latest links
    - Copyable SHA-256 checksums, one per platform
    - Header scroll state, scroll-spy, and scroll reveal
    No dependencies. No trackers. No cookies.
@@ -16,18 +16,18 @@
 
   // Static fallback so the page works offline and when the API is rate-limited.
   const FALLBACK = {
-    version: 'v0.4.1',
-    name: 'NetMode v0.4.1',
-    publishedAt: '2026-12-30T12:10:16Z',
+    version: 'v0.4.2',
+    name: 'NetMode v0.4.2',
+    publishedAt: '2026-12-30T23:29:07Z',
     windows: {
-      size: 50103436,
-      sha256: 'dff25457a129d35e6a9d49be98b25303d8bfa9a9f1156c09476ab9e4f3cbe9e9',
-      url: `https://github.com/${REPO}/releases/download/v0.4.1/NetMode-Setup.exe`,
+      size: 50100736,
+      sha256: 'fd0a4464d0b7f7cf5c888bdd9c41a3deba3cdc351ff64feef7570e228c5821f6',
+      url: `https://github.com/${REPO}/releases/download/v0.4.2/NetMode-Setup.exe`,
     },
     android: {
-      size: 17547404,
-      sha256: 'e1d364db35f8029646d99b76afd2db07e6056be7c6202ea548b7b36b465d8763',
-      url: `https://github.com/${REPO}/releases/download/v0.4.1/NetMode.apk`,
+      size: 17557176,
+      sha256: 'e4f25a754f6d70dd3f3b6ae1fea92d3f450e43b29c35413d4f66f64ad759b395',
+      url: `https://github.com/${REPO}/releases/download/v0.4.2/NetMode.apk`,
     },
   };
 
@@ -237,7 +237,7 @@
         prependReleaseNote(rel);
       }
     } catch (_) {
-      /* Offline or rate-limited — the static v0.4.1 fallback stays in place. */
+      /* Offline or rate-limited — the static v0.4.2 fallback stays in place. */
     } finally {
       clearTimeout(timer);
     }
