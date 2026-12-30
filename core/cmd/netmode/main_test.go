@@ -38,7 +38,9 @@ func TestRunHelp(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit code = %d, want 0", code)
 	}
-	for _, want := range []string{"Usage", "--mode", "--check", "--split-size", "--no-update-check", "doh", "split", "ech"} {
+	// "headless" and "gui" are also grepped by the CI smoke test in
+	// .github/workflows/build.yml, so the v0.2 compatibility notes must stay.
+	for _, want := range []string{"Usage", "--mode", "--check", "--split-size", "--no-update-check", "doh", "split", "ech", "headless", "gui", "NetMode.exe"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("help output missing %q", want)
 		}
@@ -48,6 +50,38 @@ func TestRunHelp(t *testing.T) {
 	}
 	if strings.TrimSpace(errOut) != "" {
 		t.Errorf("stderr = %q, want empty", errOut)
+	}
+}
+
+func TestRunNoArgsPrintsUsage(t *testing.T) {
+	code, out, errOut := runCLI()
+	if code != 0 {
+		t.Fatalf("exit code = %d, want 0", code)
+	}
+	for _, want := range []string{"Usage", "--mode", "NetMode.exe"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("no-argument output missing %q", want)
+		}
+	}
+	if strings.TrimSpace(errOut) != "" {
+		t.Errorf("stderr = %q, want empty", errOut)
+	}
+}
+
+// TestRunCompatFlagsHitConsolePath verifies that the legacy v0.2 flags are
+// still accepted without opening any desktop UI: an invalid mode must fail
+// with the normal console configuration error.
+func TestRunCompatFlagsHitConsolePath(t *testing.T) {
+	for _, flagArg := range []string{"--headless", "--gui"} {
+		t.Run(flagArg, func(t *testing.T) {
+			code, _, errOut := runCLI(flagArg, "--mode", "bogus")
+			if code != 2 {
+				t.Errorf("exit code = %d, want 2", code)
+			}
+			if !strings.Contains(errOut, "Configuration error") {
+				t.Errorf("stderr = %q, want it to contain %q", errOut, "Configuration error")
+			}
+		})
 	}
 }
 

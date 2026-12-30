@@ -22,7 +22,7 @@ const (
 
 // setupConsole prepares console output for the Windows executable.
 //
-// NetMode.exe is built as a GUI-subsystem program (-H=windowsgui) so that
+// The engine is built as a GUI-subsystem program (-H=windowsgui) so that
 // double-clicking it never flashes a black console window. CLI runs still need
 // their output to land in the calling terminal:
 //
@@ -31,7 +31,7 @@ const (
 //   - Started from cmd.exe / PowerShell: attach to the parent console and
 //     re-point stdout/stderr at CONOUT$ so output appears in that terminal.
 //   - Started from Explorer (no parent console): nothing to attach; the
-//     desktop UI opens instead.
+//     program prints usage and exits.
 //
 // The attached console is switched to UTF-8 (code page 65001) so punctuation
 // and messages render correctly in cmd.exe and PowerShell.

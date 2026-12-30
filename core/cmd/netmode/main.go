@@ -19,11 +19,13 @@ import (
 	"github.com/anormal-kim/NetMode/core"
 )
 
-const usageText = `NetMode v0.3.1 - mode-selectable network utility (local HTTP CONNECT proxy + desktop UI)
+const usageText = `NetMode v0.3.1 - mode-selectable network utility (local HTTP CONNECT proxy)
+
+On Windows, NetMode.exe (the desktop app) launches this proxy engine automatically.
+Run netmode from a console to use the proxy directly with the options below.
 
 Usage:
-  netmode                     Start the desktop UI window (default when double-clicked)
-  netmode [options]           Run in this console with the options below
+  netmode [options]           Run the proxy in this console with the options below
 
 Modes (--mode):
   doh     Resolve hostnames via DoH (JSON API) and connect directly to the resolved IP
@@ -37,17 +39,16 @@ Options:
   --split-size int         Number of TCP segments for the ClientHello, 2-64 (default 2)
   --split-delay-ms int     Delay between split segments in milliseconds (default 10)
   --check string           Inspect DNS (A/AAAA) and HTTPS/ECH support for a domain, then exit
-  --gui                    Open the desktop UI window (same as starting with no arguments)
-  --headless               Run the proxy in this console without opening the desktop window
+  --headless               Accepted for v0.2 compatibility; the console proxy is always the mode
+  --gui                    Accepted for v0.2 compatibility; the desktop UI is now NetMode.exe
   --no-update-check        Skip the GitHub latest-release check on launch
   --version                Print version
   --help                   Print this help
 
 Examples:
-  netmode
-  netmode --headless --mode doh --listen 127.0.0.1:8080
-  netmode --headless --mode split --split-size 2
-  netmode --headless --mode ech
+  netmode --mode doh --listen 127.0.0.1:8080
+  netmode --mode split --split-size 2
+  netmode --mode ech
   netmode --check example.com
 
 Using the proxy (from another terminal):
@@ -63,9 +64,13 @@ func main() {
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
-	// Double-clicking the executable starts the desktop UI window.
+	// With no arguments, print usage and exit: the desktop UI is the separate
+	// windows-wpf app (NetMode.exe), and this binary is the proxy engine it
+	// launches. netmode-core is built with -H=windowsgui, so silently starting
+	// an invisible long-running proxy on double-click would leave an orphan.
 	if len(args) == 0 {
-		return runDesktop(stdout, stderr, false)
+		fmt.Fprint(stdout, usageText)
+		return 0
 	}
 
 	fs := flag.NewFlagSet("netmode", flag.ContinueOnError)
@@ -102,12 +107,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "NetMode %s\n", core.Version)
 		return 0
 	}
-	if *guiFlag {
-		return runDesktop(stdout, stderr, *noUpdateCheckFlag)
-	}
-	// --headless explicitly selects the console proxy below; it is accepted so
-	// scripts can state their intent even though flags already imply console mode.
+	// --headless and --gui are accepted for v0.2 compatibility: the console
+	// proxy below is the only mode this engine has, and the desktop UI is the
+	// separate NetMode.exe app (windows-wpf).
 	_ = headlessFlag
+	_ = guiFlag
 
 	cfg := core.DefaultConfig()
 	mode, err := core.ParseMode(*modeFlag)

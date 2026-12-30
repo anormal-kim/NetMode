@@ -18,34 +18,7 @@ const (
 	mbYesNo           = 0x00000004
 	mbIconInformation = 0x00000040
 	messageBoxIDYes   = 6
-
-	mbOK            = 0x00000000
-	mbIconError     = 0x00000010
-	mbSetForeground = 0x00010000
-	mbTopmost       = 0x00040000
 )
-
-// showErrorPopup shows a native Windows error dialog. Desktop-mode startup
-// failures and launch problems use it so they are never silently written to a
-// console nobody can see.
-func showErrorPopup(title, body string) {
-	titlePtr, err := syscall.UTF16PtrFromString(title)
-	if err != nil {
-		return
-	}
-	bodyPtr, err := syscall.UTF16PtrFromString(body)
-	if err != nil {
-		return
-	}
-	_, _, _ = procMessageBoxW.Call(
-		0,
-		uintptr(unsafe.Pointer(bodyPtr)),
-		uintptr(unsafe.Pointer(titlePtr)),
-		uintptr(mbOK|mbIconError|mbSetForeground|mbTopmost),
-	)
-	runtime.KeepAlive(bodyPtr)
-	runtime.KeepAlive(titlePtr)
-}
 
 // promptForUpdate shows a native Windows message box (MessageBoxW) announcing
 // a newer NetMode release. If the user chooses Yes, the verified release page

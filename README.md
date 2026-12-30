@@ -139,7 +139,7 @@ Implemented in `windows-wpf/Services/SystemProxyService.cs`. The default toggle 
 | `split` | Splits the TLS ClientHello across multiple TCP segments (default two-segment split cuts inside the SNI hostname) | `netmode-core.exe --mode split --split-size 2` |
 | `ech` | Before connecting, checks HTTPS/SVCB records for ECH advertisement and connects with standard TLS | `netmode-core.exe --mode ech` |
 
-`netmode-core.exe` is the same Go program as before (`core/cmd/netmode`), built with `-H=windowsgui`. It still supports the console CLI unchanged (`--mode`, `--listen`, `--doh-url`, `--split-size`, `--split-delay-ms`, `--check <domain>`, `--gui`, `--headless`, `--no-update-check`, `--version`, `--help`). The WPF app launches it with:
+`netmode-core.exe` is the Go proxy engine (`core/cmd/netmode`), built with `-H=windowsgui`. It supports the console CLI (`--mode`, `--listen`, `--doh-url`, `--split-size`, `--split-delay-ms`, `--check <domain>`, `--no-update-check`, `--version`, `--help`); the v0.2 `--headless` and `--gui` flags are still accepted as harmless compatibility options (the desktop UI is now the WPF `NetMode.exe`, so `--gui` no longer opens a browser window). Started without arguments it prints usage and exits. The WPF app launches it with:
 
 ```text
 netmode-core.exe --mode <doh|split|ech> --listen 127.0.0.1:<port> --doh-url <url> --split-size <n> --no-update-check
@@ -173,8 +173,12 @@ NetMode/
 │   ├── doh.go / split.go / ech.go   # the three modes
 │   ├── proxy.go                     # local HTTP CONNECT proxy
 │   ├── update.go                    # GitHub release check, semver comparison, URL allow-list
-│   ├── gui/                         # v0.2 embedded web UI + loopback API (kept as-is, CLI --gui still works)
 │   └── cmd/netmode/                 # Go entry point -> netmode-core.exe
+│       ├── main.go                  # console CLI proxy (--mode/--listen/--doh-url/--split-size/--no-update-check/--check/--version/--help)
+│       ├── console_windows.go / console_other.go  # attach to the parent console on Windows (no-op elsewhere)
+│       ├── update_notify.go         # console update notice + platform update prompt hook
+│       ├── update_popup_windows.go / update_popup_other.go  # native Windows update dialog (no-op elsewhere)
+│       └── rsrc_windows_amd64.syso  # embedded Windows icon + version resource
 ├── windows-wpf/                     # v0.3 native WPF desktop app (C# / .NET 8)
 │   ├── NetMode.Wpf.csproj           # net8.0-windows, UseWPF, UseWindowsForms (NotifyIcon), ApplicationIcon, Version 0.3.1
 │   ├── app.manifest                 # PerMonitorV2 DPI awareness, Windows 10/11 supportedOS
@@ -192,8 +196,7 @@ NetMode/
 │   └── Assets/                      # welcome-illustration.png, logo-mark.png, NetMode.ico (WPF Resource, bundled in NetMode.exe)
 ├── installer/
 │   ├── NetMode.iss                  # Inno Setup script -> installer\dist\NetMode-Setup.exe
-│   ├── assets/NetMode.ico           # multi-resolution icon (16-256 px) + 1024 px source
-│   └── tools/                       # make_ico.py, make_syso.py
+│   └── assets/NetMode.ico           # multi-resolution icon (16-256 px), also embedded in NetMode.exe
 ├── .gitignore
 ├── LICENSE                          # MIT
 └── README.md

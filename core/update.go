@@ -302,15 +302,14 @@ func (c *UpdateChecker) Check(ctx context.Context) (UpdateInfo, error) {
 }
 
 // CheckForUpdate checks GitHub for the latest NetMode release using the
-// default checker configuration. It is the shared entry point used by both the
-// CLI and the desktop UI.
+// default checker configuration. It is the shared entry point used by the CLI.
 func CheckForUpdate(ctx context.Context, currentVersion string) (UpdateInfo, error) {
 	return NewUpdateChecker(currentVersion).Check(ctx)
 }
 
 // AllowedReleaseURLPrefix is the only URL prefix NetMode will ever present as
-// a download link or open in a browser. Both the CLI update prompt and the
-// desktop UI enforce it.
+// a download link or open in a browser. The CLI update prompt and the WPF
+// desktop app's own update service enforce the same prefix.
 const AllowedReleaseURLPrefix = "https://github.com/anormal-kim/NetMode/"
 
 // DefaultReleasesURL is the human-facing releases page.
