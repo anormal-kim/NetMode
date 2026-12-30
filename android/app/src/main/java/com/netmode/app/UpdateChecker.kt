@@ -51,7 +51,7 @@ object UpdateChecker {
             readTimeout = 8000
             requestMethod = "GET"
             setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", "NetMode/$currentVersion")
+            setRequestProperty("User-Agent", "NetMode-Android/$currentVersion")
             setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
         }
         try {

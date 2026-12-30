@@ -28,6 +28,8 @@
     <string name="cd_nav_home">Home</string>
     <string name="cd_nav_menu">Open menu</string>
     <string name="timer_zero">00:00:00</string>
+    <string name="latency_placeholder">· -- ms</string>
+    <string name="latency_value_fmt">· %1$d ms</string>
 
     <!-- Menu sheet -->
     <string name="menu_kicker">NET. MODE</string>
@@ -72,8 +74,11 @@
     <string name="update_available_fmt">Update available: %1$s</string>
     <string name="update_failed">Could not check for updates.</string>
     <string name="update_dialog_title">Update available</string>
-    <string name="update_dialog_message_fmt">NetMode %1$s is available on GitHub. Open the release page?</string>
-    <string name="action_open">Open</string>
+    <string name="update_dialog_message_fmt">NetMode %1$s is available on GitHub. Open the download page?</string>
+    <string name="update_up_to_date_title">You\'re up to date</string>
+    <string name="update_up_to_date_message_fmt">NetMode v%1$s is the latest version.</string>
+    <string name="action_open_download">Open Download</string>
+    <string name="action_ok">OK</string>
     <string name="action_later">Later</string>
     <string name="error_vpn_permission">VPN permission was not granted.</string>
     <string name="error_needs_android10">NetMode\'s whole-device proxy needs Android 10 (API 29) or newer.</string>
@@ -85,4 +90,18 @@
     <string name="notif_title_connected">NetMode · Connected</string>
     <string name="notif_text_fmt">%1$s · VPN HTTP proxy 127.0.0.1:%2$d</string>
     <string name="notif_action_disconnect">Disconnect</string>
+
+    <!-- Quick Settings tile -->
+    <string name="tile_label_connected_fmt">Connected · %1$s</string>
+    <string name="tile_subtitle_connected">Tap to disconnect</string>
+    <string name="tile_subtitle_connecting">Connecting...</string>
+    <string name="tile_subtitle_off">Off</string>
+
+    <!-- Home screen widget -->
+    <string name="widget_description">Toggle the NetMode VPN connection</string>
+    <string name="widget_title_default">NetMode</string>
+    <string name="widget_title_fmt">NetMode · %1$s</string>
+    <string name="widget_status_connected">Connected</string>
+    <string name="widget_status_connecting">Connecting...</string>
+    <string name="widget_status_tap_to_connect">Tap to connect</string>
 </resources>

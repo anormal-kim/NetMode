@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.net.Uri
@@ -14,6 +15,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
@@ -32,7 +34,12 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import com.netmode.core.mobile.Mobile
+import java.net.HttpURLConnection
+import java.net.InetSocketAddress
+import java.net.Proxy
+import java.net.URL
 import java.util.Locale
+import java.util.concurrent.Executors
 import kotlin.math.sin
 
 /**
@@ -57,6 +64,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
     private lateinit var timerChip: View
     private lateinit var timerDot: View
     private lateinit var timerText: TextView
+    private lateinit var latencyText: TextView
 
     private lateinit var menuOverlay: View
     private lateinit var menuScrim: View
@@ -74,6 +82,12 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
     private var pendingMode = NetModeConfig.MODE_DOH
     private var pendingSplitSize = NetModeConfig.DEFAULT_SPLIT_SIZE
     private var updateBusy = false
+    private var pendingConnectRequest = false
+    private var latencyActive = false
+    private var latencyGeneration = 0
+    private val latencyExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "netmode-latency").apply { isDaemon = true }
+    }
 
     private val main = Handler(Looper.getMainLooper())
     private var timerRunning = false
@@ -81,6 +95,32 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         override fun run() {
             updateTimer()
             if (timerRunning) main.postDelayed(this, 500)
+        }
+    }
+
+    private val latencyTick = object : Runnable {
+        override fun run() {
+            if (!latencyActive) return
+            val snapshot = NetModeState.snapshot
+            if (snapshot.phase != NetModeState.Phase.CONNECTED) {
+                stopLatency()
+                return
+            }
+            val generation = latencyGeneration
+            val port = snapshot.port
+            latencyExecutor.execute {
+                val result = measureLatency(port)
+                main.post {
+                    if (!latencyActive || generation != latencyGeneration) return@post
+                    if (NetModeState.snapshot.phase != NetModeState.Phase.CONNECTED) return@post
+                    latencyText.text = if (result != null) {
+                        getString(R.string.latency_value_fmt, result)
+                    } else {
+                        getString(R.string.latency_placeholder)
+                    }
+                }
+            }
+            main.postDelayed(this, LATENCY_INTERVAL_MS)
         }
     }
 
@@ -117,6 +157,39 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         applyWelcomeState(animate = false)
         refreshHome(NetModeState.snapshot)
         tvVersion.text = getString(R.string.about_version_fmt, BuildConfig.VERSION_NAME, Mobile.version())
+        handleLaunchIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleLaunchIntent(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (pendingConnectRequest) {
+            pendingConnectRequest = false
+            if (!config.welcomeCompleted) {
+                config.welcomeCompleted = true
+                applyWelcomeState(animate = true)
+            }
+            val phase = NetModeState.snapshot.phase
+            if (phase == NetModeState.Phase.DISCONNECTED || phase == NetModeState.Phase.ERROR) {
+                onConnectClicked()
+            }
+        }
+    }
+
+    /** A Quick Settings tile or home screen widget asked us to connect. */
+    private fun handleLaunchIntent(intent: Intent?) {
+        if (intent == null) return
+        val wantsConnect = intent.action == ACTION_CONNECT ||
+            intent.getBooleanExtra(EXTRA_CONNECT, false)
+        if (!wantsConnect) return
+        intent.action = null
+        intent.removeExtra(EXTRA_CONNECT)
+        pendingConnectRequest = true
     }
 
     override fun onStart() {
@@ -127,11 +200,15 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
     override fun onStop() {
         super.onStop()
         NetModeState.removeListener(this)
+        stopTimer()
+        stopLatency()
     }
 
     override fun onDestroy() {
         stopTimer()
+        stopLatency()
         main.removeCallbacks(timerTick)
+        latencyExecutor.shutdownNow()
         super.onDestroy()
     }
 
@@ -154,6 +231,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         timerChip = findViewById(R.id.timerChip)
         timerDot = findViewById(R.id.timerDot)
         timerText = findViewById(R.id.timerText)
+        latencyText = findViewById(R.id.latencyText)
 
         menuOverlay = findViewById(R.id.menuOverlay)
         menuScrim = findViewById(R.id.menuScrim)
@@ -168,7 +246,17 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         tvVersion = findViewById(R.id.tvVersion)
     }
 
+    @Suppress("DEPRECATION")
     private fun setupWindow() {
+        // Edge-to-edge: the system bars stay transparent over the sky-blue
+        // background so no white stripe appears below the bottom navigation bar.
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isStatusBarContrastEnforced = false
+            window.isNavigationBarContrastEnforced = false
+            window.navigationBarDividerColor = Color.TRANSPARENT
+        }
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         controller.isAppearanceLightStatusBars = true
         controller.isAppearanceLightNavigationBars = true
@@ -265,6 +353,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
                 connectButton.contentDescription = getString(R.string.cd_connect_button)
                 timerChip.visibility = View.GONE
                 stopTimer()
+                stopLatency()
             }
             NetModeState.Phase.CONNECTING -> {
                 signatureLine.setPhase(SignatureLineView.Phase.CONNECTING)
@@ -275,6 +364,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
                 connectButton.contentDescription = getString(R.string.cd_connect_button)
                 timerChip.visibility = View.GONE
                 stopTimer()
+                stopLatency()
             }
             NetModeState.Phase.CONNECTED -> {
                 signatureLine.setPhase(SignatureLineView.Phase.CONNECTED)
@@ -285,6 +375,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
                 connectButton.contentDescription = getString(R.string.cd_disconnect_button)
                 timerChip.visibility = View.VISIBLE
                 startTimer()
+                startLatency()
             }
             NetModeState.Phase.ERROR -> {
                 signatureLine.setPhase(SignatureLineView.Phase.DISCONNECTED)
@@ -295,6 +386,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
                 connectButton.contentDescription = getString(R.string.cd_connect_button)
                 timerChip.visibility = View.GONE
                 stopTimer()
+                stopLatency()
             }
         }
         modePillText.text = NetModeConfig.modeLabel(config.mode)
@@ -305,6 +397,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
     // ---------------------------------------------------------------------
 
     private fun onConnectClicked() {
+        haptic(connectButton, strong = true)
         when (NetModeState.snapshot.phase) {
             NetModeState.Phase.CONNECTING -> return
             NetModeState.Phase.CONNECTED -> disconnect()
@@ -369,8 +462,10 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
 
     private fun applyMode(mode: String) {
         if (config.mode == mode) return
+        haptic(modePill)
         config.mode = mode
         modePillText.text = NetModeConfig.modeLabel(mode)
+        NetModeWidgetProvider.refreshWidget(this)
         if (NetModeState.snapshot.phase == NetModeState.Phase.CONNECTED) {
             // Restart the tunnel in place with the new mode.
             startVpnService()
@@ -406,6 +501,74 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         // Gentle pulse on the mint dot.
         val wave = 0.5f + 0.5f * sin((elapsedMs % 1600) / 1600f * 2f * Math.PI.toFloat())
         timerDot.alpha = 0.45f + 0.55f * wave
+    }
+
+    // ---------------------------------------------------------------------
+    // Live latency (through the active local proxy)
+    // ---------------------------------------------------------------------
+
+    private fun startLatency() {
+        if (latencyActive) return
+        if (NetModeState.snapshot.phase != NetModeState.Phase.CONNECTED) return
+        latencyActive = true
+        latencyGeneration++
+        latencyText.text = getString(R.string.latency_placeholder)
+        main.removeCallbacks(latencyTick)
+        main.post(latencyTick)
+    }
+
+    private fun stopLatency() {
+        latencyActive = false
+        latencyGeneration++
+        main.removeCallbacks(latencyTick)
+        if (::latencyText.isInitialized) {
+            latencyText.text = getString(R.string.latency_placeholder)
+        }
+    }
+
+    /**
+     * Measures one round trip through 127.0.0.1:<port> (the active NetMode
+     * proxy) to a lightweight 204 endpoint. Returns milliseconds or null.
+     * Nothing is logged or stored.
+     */
+    private fun measureLatency(port: Int): Int? {
+        var connection: HttpURLConnection? = null
+        return try {
+            val proxy = Proxy(Proxy.Type.HTTP, InetSocketAddress("127.0.0.1", port))
+            val url = URL(LATENCY_PROBE_URL)
+            val started = System.nanoTime()
+            connection = url.openConnection(proxy) as HttpURLConnection
+            connection.requestMethod = "GET"
+            connection.connectTimeout = LATENCY_TIMEOUT_MS
+            connection.readTimeout = LATENCY_TIMEOUT_MS
+            connection.useCaches = false
+            connection.instanceFollowRedirects = false
+            connection.setRequestProperty("User-Agent", "NetMode-Android")
+            val code = connection.responseCode
+            val elapsed = ((System.nanoTime() - started) / 1_000_000L).toInt()
+            if (code in 200..399) elapsed.coerceAtLeast(0) else null
+        } catch (_: Throwable) {
+            null
+        } finally {
+            try {
+                connection?.disconnect()
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    /** Best-effort haptic feedback for primary actions. */
+    private fun haptic(view: View, strong: Boolean = false) {
+        try {
+            val constant = if (strong && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                HapticFeedbackConstants.CONFIRM
+            } else {
+                HapticFeedbackConstants.VIRTUAL_KEY
+            }
+            view.performHapticFeedback(constant)
+        } catch (_: Throwable) {
+            // Haptics are optional; never block the action.
+        }
     }
 
     // ---------------------------------------------------------------------
@@ -517,6 +680,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         closeMenu()
         showToast(getString(R.string.toast_settings_saved))
         refreshHome(NetModeState.snapshot)
+        NetModeWidgetProvider.refreshWidget(this)
         if (wasRunning && changed) {
             startVpnService()
         }
@@ -540,16 +704,23 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
             if (result.updateAvailable) {
                 tvUpdateStatus.text = getString(R.string.update_available_fmt, latest)
                 val url = result.releaseUrl
-                if (url != null && UpdateChecker.isAllowedReleaseUrl(url)) {
-                    AlertDialog.Builder(this)
-                        .setTitle(R.string.update_dialog_title)
-                        .setMessage(getString(R.string.update_dialog_message_fmt, latest))
-                        .setPositiveButton(R.string.action_open) { _, _ -> openUrl(url) }
-                        .setNegativeButton(R.string.action_later, null)
-                        .show()
-                }
+                AlertDialog.Builder(this)
+                    .setTitle(R.string.update_dialog_title)
+                    .setMessage(getString(R.string.update_dialog_message_fmt, latest))
+                    .setPositiveButton(R.string.action_open_download) { _, _ ->
+                        if (url != null && UpdateChecker.isAllowedReleaseUrl(url)) {
+                            openUrl(url)
+                        }
+                    }
+                    .setNegativeButton(R.string.action_later, null)
+                    .show()
             } else {
                 tvUpdateStatus.text = getString(R.string.update_up_to_date_fmt, latest)
+                AlertDialog.Builder(this)
+                    .setTitle(R.string.update_up_to_date_title)
+                    .setMessage(getString(R.string.update_up_to_date_message_fmt, latest.removePrefix("v")))
+                    .setPositiveButton(R.string.action_ok, null)
+                    .show()
             }
         }
     }
@@ -564,5 +735,13 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
 
     private fun showToast(message: String) {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    companion object {
+        const val ACTION_CONNECT = "com.netmode.app.action.CONNECT"
+        const val EXTRA_CONNECT = "com.netmode.app.extra.CONNECT"
+        private const val LATENCY_PROBE_URL = "https://cp.cloudflare.com/generate_204"
+        private const val LATENCY_INTERVAL_MS = 20_000L
+        private const val LATENCY_TIMEOUT_MS = 4_000
     }
 }

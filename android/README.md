@@ -2,7 +2,7 @@
 
 Native Android app (Kotlin + AndroidX, `minSdk 26`, `targetSdk 35`) that brings NetMode's three modes — **DoH**, **SNI Split** and **ECH** — to Android phones through a `VpnService`, backed by the same dependency-free Go core (`../core`) that the Windows app uses, bound with `gomobile bind`.
 
-The UI mirrors the desktop app: first-launch **Welcome to Net. MODE** screen, sky-blue main screen with the `NET. Mode` mark, the signature line that morphs from an arch into a flowing mint dashed line, the circular **Connect** button, the mode pill (`DoH` / `SNI Split` / `ECH`), the live `00:00:00` timer and the `home` / `menu` bottom bar. Everything is in English and the app stores nothing but its own settings on the device.
+The UI mirrors the desktop app: first-launch **Welcome to Net. MODE** screen, sky-blue main screen with the `NET. Mode` mark, the signature line that morphs from an arch into a flowing mint dashed line, the circular **Connect** button (with haptic feedback), the mode pill (`DoH` / `SNI Split` / `ECH`), the live `00:00:00` timer with a live latency label (`· 42 ms`), and the `home` / `menu` bottom bar over an edge-to-edge transparent system navigation bar that continues the sky-blue gradient with no white stripe. A Quick Settings tile (`NetModeTileService`) and a 2×1 home screen widget (`NetModeWidgetProvider`) show and toggle the connection. Everything is in English and the app stores nothing but its own settings on the device.
 
 ---
 
@@ -27,10 +27,14 @@ VpnService.Builder.setHttpProxy(ProxyInfo.buildDirectProxy("127.0.0.1", port))  
   - `SNI Split` — split the TLS ClientHello across TCP write segments (`split size` 2–64, default 2 cuts inside the SNI hostname).
   - `ECH` — look up HTTPS/SVCB records for ECH advertisement, then connect with standard TLS (it reports the advertisement; it does not perform the encrypted ECH handshake).
 - **Android 10+ is required for the tunnel.** `VpnService.Builder.setHttpProxy` exists from API 29. The app installs on Android 8.0+ (API 26) but `Connect` explains that it needs Android 10 or newer on older devices.
-- **Foreground service** — `NetModeVpnService` declares foreground service type `specialUse` (subtype `vpn`, with `FOREGROUND_SERVICE_SPECIAL_USE`), and shows an ongoing notification with the active mode, a live chronometer and a **Disconnect** action.
-- **Clean cleanup** — pressing **Disconnect** (in the app or in the notification), revoking the VPN in system settings, choosing another VPN, or swiping the app away from Recents stops the Go engine, closes the TUN file descriptor, removes the notification and resets the state.
+- **Foreground service** — `NetModeVpnService` declares foreground service type `specialUse` (subtype `vpn`, with `FOREGROUND_SERVICE_SPECIAL_USE`), and shows a persistent ongoing notification (`FLAG_NO_CLEAR | FLAG_ONGOING_EVENT`, not auto-cancel) with the active mode, a live chronometer and a **Disconnect** action; if the notification is dismissed while the VPN is still connected it re-posts itself once (guarded against tight loops).
+- **Quick Settings tile** — `NetModeTileService` (`BIND_QUICK_SETTINGS_TILE`, monochrome `ic_qs_netmode`) shows `Connected · <mode>` / `NetMode` with `STATE_ACTIVE` / `STATE_INACTIVE`; tapping stops the VPN when connected, starts it directly when VPN consent is already granted, or opens `MainActivity` to request consent.
+- **Home screen widget** — `NetModeWidgetProvider` renders a 2×1 sky-blue pill (`res/layout/widget_netmode.xml`, `res/xml/netmode_widget_info.xml`) with the logo, `NetMode · <mode>` and `Connected` / `Tap to connect`; it is refreshed whenever the service changes state and toggles the VPN on tap (or opens the app for consent).
+- **Live latency indicator** — while connected and foregrounded, the main screen probes `https://cp.cloudflare.com/generate_204` through the active local proxy (`127.0.0.1:<port>`) every 20 s with a 4 s timeout, shows `· <ms> ms` beside the timer and falls back to `· -- ms` on failure; probing stops immediately on disconnect or when the app is backgrounded, and nothing is logged.
+- **Haptics** — the Connect / Disconnect action and mode changes trigger light tactile feedback (`HapticFeedbackConstants.CONFIRM` on API 30+, `VIRTUAL_KEY` fallback).
+- **Clean cleanup** — pressing **Disconnect** (in the app, in the notification, from the tile or widget), revoking the VPN in system settings, choosing another VPN, or swiping the app away from Recents stops the Go engine, closes the TUN file descriptor, removes the notification and resets the state.
 - **Changing mode or settings while connected** restarts the engine in place with the new settings.
-- **No logs, no telemetry.** Settings live in a private `SharedPreferences` file and are excluded from cloud backup and device transfer. The only request the app itself makes is the GitHub release check when you press **Check for updates** (`https://api.github.com/repos/anormal-kim/NetMode/releases/latest`); a release page is only opened for `https://github.com/anormal-kim/NetMode/...` URLs.
+- **No logs, no telemetry.** Settings live in a private `SharedPreferences` file and are excluded from cloud backup and device transfer. The only requests the app itself makes are the GitHub release check when you press **Check for updates** (`https://api.github.com/repos/anormal-kim/NetMode/releases/latest`, user agent `NetMode-Android/<version>`) and the latency probe through the local proxy; a release page is only opened for `https://github.com/anormal-kim/NetMode/...` URLs.
 
 ---
 
@@ -39,13 +43,15 @@ VpnService.Builder.setHttpProxy(ProxyInfo.buildDirectProxy("127.0.0.1", port))  
 ```text
 android/
 ├── app/                             # Android application module (namespace com.netmode.app)
-│   ├── build.gradle.kts             # compileSdk 35, minSdk 26, targetSdk 35, versionName 0.4.0 (unchanged in the v0.4.1 signing release)
+│   ├── build.gradle.kts             # compileSdk 35, minSdk 26, targetSdk 35, versionCode 2, versionName 0.4.2
 │   ├── proguard-rules.pro
 │   └── src/main/
-│       ├── AndroidManifest.xml      # INTERNET, FOREGROUND_SERVICE(_SPECIAL_USE), POST_NOTIFICATIONS, VpnService
+│       ├── AndroidManifest.xml      # INTERNET, FOREGROUND_SERVICE(_SPECIAL_USE), POST_NOTIFICATIONS, VpnService, Quick Settings tile, widget
 │       ├── java/com/netmode/app/
-│       │   ├── MainActivity.kt          # welcome, home, menu sheet, update check, timer
-│       │   ├── NetModeVpnService.kt     # VpnService + Go engine + foreground notification
+│       │   ├── MainActivity.kt          # welcome, home, menu sheet, update check, timer, latency probe, haptics
+│       │   ├── NetModeVpnService.kt     # VpnService + Go engine + persistent foreground notification
+│       │   ├── NetModeTileService.kt    # Quick Settings tile
+│       │   ├── NetModeWidgetProvider.kt # 2x1 home screen widget
 │       │   ├── NetModeConfig.kt         # SharedPreferences settings (mode, DoH URL, split size, port)
 │       │   ├── NetModeState.kt          # connection state shared by service and UI
 │       │   ├── SignatureLineView.kt     # arch <-> flowing mint dashed line (560 x 262 geometry)
@@ -125,4 +131,5 @@ You can check an APK yourself with `apksigner verify --verbose --print-certs Net
 
 - No analytics, no crash reporting, no remote logging.
 - Settings (`mode`, `doh_url`, `split_size`, `proxy_port`, `welcome_completed`) are stored in the app's private `SharedPreferences` and excluded from backups.
-- The update check only runs when you press **Check for updates** and sends nothing but the standard GitHub API request with a `NetMode/<version>` user agent.
+- The update check only runs when you press **Check for updates** and sends nothing but the standard GitHub API request with a `NetMode-Android/<version>` user agent.
+- The latency probe (`https://cp.cloudflare.com/generate_204`) goes through the active local NetMode proxy and sends no identifiers; its result is shown only on screen and never logged or stored.

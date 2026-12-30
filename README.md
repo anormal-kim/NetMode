@@ -11,6 +11,8 @@
 > **v0.4.0 (Android)** adds a native Android app (`android/`, Kotlin, Android 10+) built from the very same Go core through `gomobile bind` — a `VpnService` that advertises NetMode's local HTTP proxy to Android, with the same Welcome screen, signature line, Connect circle, mode selector, timer and menu. See [The Android App](#the-android-app-vpnservice--go-core).
 >
 > **v0.4.1** ships the first **release-signed** Android APK: `NetMode.apk` is signed with APK Signature Scheme v2 (RSA 4096, certificate `CN=NetMode, O=NetMode, C=US`, SHA-256 fingerprint `58:06:E8:B6:AA:B5:BF:BA:92:3D:22:1A:C5:24:1D:05:6E:4A:D3:23:D0:DD:43:36:82:3A:E6:AC:7C:1A:1C:77`). If you installed the debug-signed v0.4.0 APK, uninstall it once before installing the v0.4.1 APK — Android does not update across a different signing key.
+>
+> **v0.4.2 (Android)** adds the seamless sky-blue edge-to-edge system navigation bar, haptic feedback on Connect, a **Quick Settings tile**, a **2×1 home screen widget**, a live **latency (ms) indicator** beside the timer, an up-to-date/update dialog for the GitHub release check, and a persistent chronometer + **Disconnect** foreground notification that survives "Clear all" while the VPN is connected.
 
 ---
 
@@ -115,16 +117,18 @@ Settings are validated in the UI (DoH URL must be `https://` or `http://` with a
 
 ## The Android App (VpnService + Go core)
 
-Native Android app in `android/` (Kotlin + AndroidX, `minSdk 26`, `targetSdk 35`, manifest `versionName 0.4.0`), backed by the same dependency-free Go core through **`gomobile bind`** (`android/bind/` → `netmode.aar`, ABIs `arm64-v8a` and `armeabi-v7a`).
+Native Android app in `android/` (Kotlin + AndroidX, `minSdk 26`, `targetSdk 35`, `versionName 0.4.2`), backed by the same dependency-free Go core through **`gomobile bind`** (`android/bind/` → `netmode.aar`, ABIs `arm64-v8a` and `armeabi-v7a`).
 
 - **Release signing** — the `v0.4.1` `NetMode.apk` is the first release-signed Android build. It is signed with **APK Signature Scheme v2** using a 4096-bit RSA key; the self-signed certificate has DN `CN=NetMode, O=NetMode, C=US` and SHA-256 fingerprint `58:06:E8:B6:AA:B5:BF:BA:92:3D:22:1A:C5:24:1D:05:6E:4A:D3:23:D0:DD:43:36:82:3A:E6:AC:7C:1A:1C:77`. The release signing material is never stored in the repository — CI reads it from the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` secrets (see [Android build](#android-build-githubactionsandroid-buildyml)). Uninstall the debug-signed `v0.4.0` APK once before installing the release-signed `v0.4.1` APK.
 
-- **Same look, mobile layout** — first-launch **`Welcome to Net. MODE`** screen with the bundled illustration and the navy **`Let's Go`** button (stored in private `SharedPreferences`, **Reset Welcome Screen** in the menu brings it back); sky-blue main screen with the **`NET. Mode`** mark, the signature line that morphs in 0.62 s from a rounded arch into a flowing mint dashed line, the circular **Connect** button with mint ring and pulse rings, the mode pill (`DoH` / `SNI Split` / `ECH`), the **`Connected · <mode>`** status with `Local proxy · 127.0.0.1:<port>`, the live `00:00:00` timer and the `home` / `menu` bottom bar.
-- **Menu sheet** — default mode, DoH server URL, SNI split segment size (stepper 2–64), local proxy port (1024–65535), **Save changes**, **Check for updates** (GitHub latest release; a newer release offers to open its release page, only `https://github.com/anormal-kim/NetMode/...` URLs are ever opened), **Open Releases**, version + honest scope note, **Reset Welcome Screen** and the GitHub repository link. Saving while connected restarts the engine with the new settings.
+- **Same look, mobile layout** — first-launch **`Welcome to Net. MODE`** screen with the bundled illustration and the navy **`Let's Go`** button (stored in private `SharedPreferences`, **Reset Welcome Screen** in the menu brings it back); sky-blue main screen with the **`NET. Mode`** mark, the signature line that morphs in 0.62 s from a rounded arch into a flowing mint dashed line, the circular **Connect** button with mint ring and pulse rings (plus haptic feedback on tap), the mode pill (`DoH` / `SNI Split` / `ECH`), the **`Connected · <mode>`** status with `Local proxy · 127.0.0.1:<port>`, the live `00:00:00` timer with a live latency label (`00:00:12 · 42 ms`, falling back to `-- ms`), and the frosted `home` / `menu` bottom bar above an edge-to-edge transparent system navigation bar that shows the sky-blue gradient with no white stripe.
+- **Quick Settings tile & home screen widget** — `NetModeTileService` shows `Connected · <mode>` / `NetMode` / `Off` with an active/inactive tile state, and `NetModeWidgetProvider` renders a 2×1 sky-blue pill widget with the logo, mode and connection state. Both toggle the VPN directly when consent is already granted (disconnect when connected, start when not) and open the app to request consent otherwise.
+- **Live latency probe** — while connected and foregrounded, the app measures one round trip through the active local proxy (`127.0.0.1:<port>`) to `https://cp.cloudflare.com/generate_204` every 20 s (4 s timeout, no logging or tracking) and shows it beside the timer; probing stops immediately when disconnected or backgrounded.
+- **Menu sheet** — default mode, DoH server URL, SNI split segment size (stepper 2–64), local proxy port (1024–65535), **Save changes**, **Check for updates** (GitHub latest release; shows an up-to-date dialog or an update dialog with **Open Download**, and only `https://github.com/anormal-kim/NetMode/...` URLs are ever opened), **Open Releases**, version + honest scope note, **Reset Welcome Screen** and the GitHub repository link. Saving while connected restarts the engine with the new settings.
 - **How the VPN is wired** — `NetModeVpnService` calls `VpnService.Builder.setHttpProxy(ProxyInfo.buildDirectProxy("127.0.0.1", port))` (API 29+), adds an unused reserved `/32` route (`198.51.100.0/32`) whose traffic a drain thread reads and discards (no packet forwarding), excludes NetMode itself with `addDisallowedApplication`, and starts the Go proxy on `127.0.0.1:<port>` in the selected mode. The engine's own sockets go through a `Protector` callback into `VpnService.protect(fd)` so they always bypass the VPN.
-- **Foreground service** — `foregroundServiceType="specialUse"` (subtype `vpn`) with the `FOREGROUND_SERVICE_SPECIAL_USE` permission; the ongoing notification shows the mode and a live chronometer and has a **Disconnect** action.
+- **Foreground service** — `foregroundServiceType="specialUse"` (subtype `vpn`) with the `FOREGROUND_SERVICE_SPECIAL_USE` permission; the persistent ongoing notification (`FLAG_NO_CLEAR | FLAG_ONGOING_EVENT`, not auto-cancel) shows the mode, a live chronometer and a **Disconnect** action, and re-posts itself if dismissed while the VPN is still connected.
 - **Clean cleanup** — **Disconnect**, revoking the VPN, switching to another VPN, or swiping the app away from Recents stops the Go engine, closes the TUN descriptor and removes the notification.
-- **Privacy** — no logs, no telemetry; settings stay in private `SharedPreferences` and are excluded from backup and device transfer.
+- **Privacy** — no logs, no telemetry; settings stay in private `SharedPreferences` and are excluded from backup and device transfer. The latency probe sends no identifiers and is never logged.
 - **Traffic that goes through NetMode** — apps that follow the Android system HTTP proxy: Chrome, WebView, `HttpURLConnection`, OkHttp and most SDKs. Apps that ignore the system proxy (many games, raw-socket tools, QUIC/HTTP-3-only traffic) bypass it (see the honest-scope notes under [v0.3 Status](#v03-status)).
 
 See [`android/README.md`](android/README.md) for the build steps.
@@ -229,11 +233,13 @@ NetMode/
 ├── installer/
 │   ├── NetMode.iss                  # Inno Setup script -> installer\dist\NetMode-Setup.exe
 │   └── assets/NetMode.ico           # multi-resolution icon (16-256 px), also embedded in NetMode.exe
-├── android/                         # v0.4.0 native Android app (Kotlin + AndroidX, Android 10+)
-│   ├── app/                         # com.netmode.app: MainActivity, NetModeVpnService, views, resources, adaptive icons
+├── android/                         # v0.4.2 native Android app (Kotlin + AndroidX, Android 10+)
+│   ├── app/                         # com.netmode.app: MainActivity, NetModeVpnService, tile, widget, views, resources, adaptive icons
 │   │   └── src/main/java/com/netmode/app/
-│   │       ├── MainActivity.kt          # welcome, home, menu sheet, update check, timer
-│   │       ├── NetModeVpnService.kt     # VpnService (+ setHttpProxy) + Go engine + foreground notification
+│   │       ├── MainActivity.kt          # welcome, home, menu sheet, update check, timer, latency probe, haptics
+│   │       ├── NetModeVpnService.kt     # VpnService (+ setHttpProxy) + Go engine + persistent foreground notification
+│   │       ├── NetModeTileService.kt    # Quick Settings tile
+│   │       ├── NetModeWidgetProvider.kt # 2x1 home screen widget
 │   │       ├── NetModeConfig.kt / NetModeState.kt
 │   │       ├── SignatureLineView.kt / ConnectButtonView.kt / SkyBackgroundView.kt
 │   │       └── UpdateChecker.kt
@@ -384,6 +390,7 @@ See [`android/README.md`](android/README.md) for details, release signing and th
 - [ ] **v0.4+** — Kernel-mode driver (WFP/TUN) so games and non-proxy-aware apps can be covered, optional
 - [x] **v0.4.0 (Android)** — native Kotlin app (`android/`) for Android 10+: `NetModeVpnService` (`VpnService` + `setHttpProxy`, Android 14+ `specialUse` foreground service) + the same Go core bound with **`gomobile bind`**, matching mobile UI (Welcome screen, signature line, Connect circle, mode pill, timer, menu sheet with settings, update check and Reset Welcome Screen), build workflow `android-build.yml`
 - [x] **v0.4.1** — first **release-signed** Android APK (APK Signature Scheme v2, RSA 4096, certificate `CN=NetMode, O=NetMode, C=US`), plus a refreshed `NetMode-Setup.exe` from the same `main` commit
+- [x] **v0.4.2 (Android)** — seamless edge-to-edge sky-blue navigation bar, Connect haptics, Quick Settings tile, 2×1 home screen widget, live latency (ms) indicator through the local proxy, up-to-date/update dialogs, and a persistent chronometer + Disconnect notification with clear-all protection
 
 ---
 

@@ -46,6 +46,8 @@ class NetModeVpnService : VpnService() {
     private var tun: ParcelFileDescriptor? = null
     private var drainThread: Thread? = null
     private val engineWorker = Executors.newSingleThreadExecutor()
+    private var connectedSinceWallMs = 0L
+    private var lastRepostWallMs = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -56,9 +58,16 @@ class NetModeVpnService : VpnService() {
         when (intent?.action) {
             ACTION_START -> startTunnel()
             ACTION_STOP -> stopTunnel(message = null)
+            ACTION_REPOST -> repostNotification()
             else -> stopSelf()
         }
         return START_NOT_STICKY
+    }
+
+    /** Pushes the new snapshot to the UI and any home screen widgets. */
+    private fun updateState(snapshot: NetModeState.Snapshot) {
+        NetModeState.update(snapshot)
+        NetModeWidgetProvider.refreshWidget(this)
     }
 
     private fun startTunnel() {
@@ -67,10 +76,11 @@ class NetModeVpnService : VpnService() {
         val port = config.proxyPort
         val dohUrl = config.dohUrl
         val splitSize = config.splitSize
+        connectedSinceWallMs = 0L
 
         // startForeground() must be called promptly after startForegroundService().
         if (!promoteToForeground(buildNotification(mode, port, connected = false, startWallMs = 0L))) {
-            NetModeState.update(
+            updateState(
                 NetModeState.Snapshot(
                     phase = NetModeState.Phase.ERROR,
                     mode = mode,
@@ -87,7 +97,7 @@ class NetModeVpnService : VpnService() {
             return
         }
 
-        NetModeState.update(NetModeState.Snapshot(NetModeState.Phase.CONNECTING, mode, port))
+        updateState(NetModeState.Snapshot(NetModeState.Phase.CONNECTING, mode, port))
 
         // Changing settings or the mode while connected restarts in place.
         if (tun != null || Mobile.isRunning()) {
@@ -161,7 +171,8 @@ class NetModeVpnService : VpnService() {
         }
 
         val startWallMs = System.currentTimeMillis()
-        NetModeState.update(
+        connectedSinceWallMs = startWallMs
+        updateState(
             NetModeState.Snapshot(
                 phase = NetModeState.Phase.CONNECTED,
                 mode = mode,
@@ -172,10 +183,25 @@ class NetModeVpnService : VpnService() {
         notify(buildNotification(mode, port, connected = true, startWallMs = startWallMs))
     }
 
+    /**
+     * Called when the notification is dismissed (Android 14+ can allow swiping
+     * an ongoing foreground notification). Re-posts it once only while the VPN
+     * is genuinely still connected, guarded against tight loops.
+     */
+    private fun repostNotification() {
+        if (connectedSinceWallMs <= 0L || tun == null) return
+        val now = System.currentTimeMillis()
+        if (now - lastRepostWallMs < REPOST_MIN_INTERVAL_MS) return
+        lastRepostWallMs = now
+        val config = NetModeConfig(this)
+        notify(buildNotification(config.mode, config.proxyPort, connected = true, startWallMs = connectedSinceWallMs))
+    }
+
     private fun fail(message: String, mode: String, port: Int) {
+        connectedSinceWallMs = 0L
         stopEngineBlocking()
         closeTunnel()
-        NetModeState.update(
+        updateState(
             NetModeState.Snapshot(
                 phase = NetModeState.Phase.ERROR,
                 mode = mode,
@@ -188,11 +214,12 @@ class NetModeVpnService : VpnService() {
     }
 
     private fun stopTunnel(message: String?) {
+        connectedSinceWallMs = 0L
         stopEngineBlocking()
         closeTunnel()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         val config = NetModeConfig(this)
-        NetModeState.update(
+        updateState(
             NetModeState.Snapshot(
                 phase = if (message != null) NetModeState.Phase.ERROR else NetModeState.Phase.DISCONNECTED,
                 mode = config.mode,
@@ -333,6 +360,12 @@ class NetModeVpnService : VpnService() {
             Intent(this, NetModeVpnService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val repostIntent = PendingIntent.getService(
+            this,
+            4,
+            Intent(this, NetModeVpnService::class.java).setAction(ACTION_REPOST),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
 
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_netmode)
@@ -343,6 +376,8 @@ class NetModeVpnService : VpnService() {
             .setContentText(getString(R.string.notif_text_fmt, NetModeConfig.modeLabel(mode), port))
             .setContentIntent(contentIntent)
             .setOngoing(true)
+            .setAutoCancel(false)
+            .setDeleteIntent(repostIntent)
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
@@ -353,7 +388,9 @@ class NetModeVpnService : VpnService() {
             builder.setUsesChronometer(true).setWhen(startWallMs)
             builder.addAction(0, getString(R.string.notif_action_disconnect), stopIntent)
         }
-        return builder.build()
+        val notification = builder.build()
+        notification.flags = notification.flags or Notification.FLAG_NO_CLEAR or Notification.FLAG_ONGOING_EVENT
+        return notification
     }
 
     private fun notify(notification: Notification) {
@@ -365,9 +402,11 @@ class NetModeVpnService : VpnService() {
         private const val TAG = "NetModeVpn"
         const val ACTION_START = "com.netmode.app.action.START"
         const val ACTION_STOP = "com.netmode.app.action.STOP"
+        const val ACTION_REPOST = "com.netmode.app.action.REPOST"
         private const val CHANNEL_ID = "netmode_connection"
         private const val NOTIFICATION_ID = 1001
         private const val STOP_TIMEOUT_SECONDS = 4L
+        private const val REPOST_MIN_INTERVAL_MS = 1000L
 
         // The VPN only advertises the local HTTP proxy. Traffic to this unused
         // documentation-range /32 (RFC 5737 TEST-NET-2) enters the TUN buffer
