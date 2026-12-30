@@ -1,0 +1,124 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  core-tests-linux:
+    name: core-tests-linux
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: core
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: core/go.mod
+          cache: false
+
+      - name: Check formatting
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "These files need gofmt:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Run unit tests
+        run: go test ./... -count=1 -v
+
+      - name: Build Linux binary (smoke test)
+        run: GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -o dist/netmode-linux-amd64 ./cmd/netmode
+
+      - name: Smoke-test CLI
+        run: |
+          ./dist/netmode-linux-amd64 --version
+          ./dist/netmode-linux-amd64 --help > dist/help.txt
+          grep -q "doh" dist/help.txt
+          grep -q "split" dist/help.txt
+          grep -q "ech" dist/help.txt
+          grep -q "headless" dist/help.txt
+          grep -q "gui" dist/help.txt
+
+      - name: List build output
+        run: ls -lh dist
+
+  windows-wpf-installer:
+    name: windows-wpf-installer
+    runs-on: windows-latest
+    needs: core-tests-linux
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: core/go.mod
+          cache: false
+
+      - name: Set up .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Resolve app version
+        id: version
+        shell: pwsh
+        run: |
+          $match = Select-String -Path core/config.go -Pattern 'const Version = "v([0-9][^"]*)"'
+          if (-not $match) { throw "could not read core.Version from core/config.go" }
+          $numeric = $match.Matches[0].Groups[1].Value
+          "numeric=$numeric" >> $env:GITHUB_OUTPUT
+
+      - name: Build netmode-core.exe (Go proxy engine, GUI subsystem)
+        working-directory: core
+        run: go build -trimpath -ldflags "-s -w -H=windowsgui" -o dist/netmode-core.exe ./cmd/netmode
+
+      - name: Publish NetMode.exe (WPF app, self-contained single file)
+        run: dotnet publish windows-wpf/NetMode.Wpf.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o windows-wpf/publish
+
+      - name: Verify publish output and copy the proxy engine next to the app
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "windows-wpf/publish/NetMode.exe")) { throw "NetMode.exe was not produced by dotnet publish" }
+          if (-not (Test-Path "core/dist/netmode-core.exe")) { throw "netmode-core.exe was not produced by go build" }
+          Copy-Item "core/dist/netmode-core.exe" "windows-wpf/publish/netmode-core.exe" -Force
+          Get-ChildItem "windows-wpf/publish" | Select-Object Name, Length
+
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+
+      - name: Compile NetMode-Setup.exe
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { throw "ISCC.exe not found at $iscc" }
+          & $iscc "installer\NetMode.iss" "/DAppVersion=${{ steps.version.outputs.numeric }}"
+          if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
+          if (-not (Test-Path "installer\dist\NetMode-Setup.exe")) { throw "NetMode-Setup.exe was not produced" }
+          Get-Item "installer\dist\NetMode-Setup.exe" | Select-Object FullName, Length
+
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: netmode-setup-exe
+          path: installer/dist/NetMode-Setup.exe
+          retention-days: 30
+          if-no-files-found: error
