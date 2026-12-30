@@ -11,7 +11,12 @@ core/dist/
 # Go
 core/vendor/
 *.prof
-*.test
+
+# .NET / WPF
+windows-wpf/bin/
+windows-wpf/obj/
+windows-wpf/publish/
+*.user
 
 # Editors / OS
 .idea/

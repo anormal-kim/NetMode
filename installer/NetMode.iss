@@ -2,30 +2,41 @@
 ; ---------------------------------------------------------------------------
 ; Builds NetMode-Setup.exe, the official Windows release format for NetMode.
 ;
+; What this script packages (v0.3):
+;   * NetMode.exe       - native C# / .NET 8 WPF desktop app (self-contained
+;                         single-file publish, no .NET runtime install needed)
+;   * netmode-core.exe  - the Go proxy engine (DoH / SNI split / ECH), launched
+;                         by NetMode.exe and stopped cleanly when it exits
+;   * NetMode.ico       - application icon used by shortcuts and the window
+;
 ; What this script provides:
 ;   * Default install path: {autopf}\NetMode (Program Files\NetMode)
 ;   * Start Menu shortcut and an optional Desktop shortcut
 ;   * A proper uninstaller entry ("Apps & features" / Control Panel)
 ;   * Per-user install option via PrivilegesRequiredOverridesAllowed=dialog
-;   * App icon from installer\assets\NetMode.ico (multi-size 16-256 px .ico)
-;   * Installs the GUI executable as NetMode.exe (built with -H=windowsgui and
-;     an embedded icon + version resource from rsrc_windows_amd64.syso)
+;
+; Uninstall note: close NetMode from the tray (Exit) before uninstalling so
+; NetMode.exe / netmode-core.exe are not in use and the Windows system proxy
+; is restored to its original value. The uninstaller removes the app files in
+; {app}; user settings in %AppData%\NetMode are left alone on purpose.
 ;
 ; Build (Inno Setup 6 required, https://jrsoftware.org/isinfo.php):
-;   iscc installer\NetMode.iss /DAppVersion=0.2.0
-; Output: dist\installer\NetMode-Setup.exe
+;   iscc installer\NetMode.iss /DAppVersion=0.3.0
+; Output: installer\dist\NetMode-Setup.exe
 ;
-; CI: the windows-installer job in .github/workflows/build.yml builds
-; core\dist\NetMode.exe and runs the command above on windows-latest.
+; CI: the windows-wpf-installer job in .github/workflows/build.yml publishes
+; NetMode.exe into windows-wpf\publish, builds core\dist\netmode-core.exe and
+; runs the command above on windows-latest.
 ; ---------------------------------------------------------------------------
 
 #ifndef AppVersion
-  #define AppVersion "0.2.0"
+  #define AppVersion "0.3.0"
 #endif
 
 #define AppName "NetMode"
 #define AppPublisher "anormal-kim"
 #define AppExeName "NetMode.exe"
+#define CoreExeName "netmode-core.exe"
 #define AppURL "https://github.com/anormal-kim/NetMode"
 #define AppIdValue "{{8E6F2C6D-4C25-4B8E-9A5B-2F1D6B7A9C10}"
 
@@ -49,7 +60,7 @@ PrivilegesRequired=admin
 PrivilegesRequiredOverridesAllowed=dialog
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-OutputDir=..\dist\installer
+OutputDir=dist
 OutputBaseFilename=NetMode-Setup
 SetupIconFile=assets\NetMode.ico
 Compression=lzma2
@@ -65,9 +76,16 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-; The GUI executable built by the windows-installer CI job (or manually with
-; `go build ... -o dist\NetMode.exe` from the core folder).
-Source: "..\core\dist\NetMode.exe"; DestDir: "{app}"; DestName: "{#AppExeName}"; Flags: ignoreversion
+; Native WPF desktop app, published self-contained as a single NetMode.exe by
+; the windows-wpf-installer CI job (`dotnet publish ... -o windows-wpf\publish`).
+Source: "..\windows-wpf\publish\NetMode.exe"; DestDir: "{app}"; DestName: "{#AppExeName}"; Flags: ignoreversion
+
+; Go proxy engine (GUI subsystem, built with -H=windowsgui): NetMode.exe starts
+; it from the same folder and stops it on Disconnect / Exit.
+Source: "..\core\dist\netmode-core.exe"; DestDir: "{app}"; DestName: "{#CoreExeName}"; Flags: ignoreversion
+
+; Application icon (also embedded in NetMode.exe via ApplicationIcon).
+Source: "assets\NetMode.ico"; DestDir: "{app}"; DestName: "NetMode.ico"; Flags: ignoreversion
 
 [Icons]
 ; Start Menu shortcut

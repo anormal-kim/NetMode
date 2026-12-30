@@ -19,7 +19,7 @@ import (
 	"github.com/anormal-kim/NetMode/core"
 )
 
-const usageText = `NetMode v0.2.0 - mode-selectable network utility (local HTTP CONNECT proxy + desktop UI)
+const usageText = `NetMode v0.3.0 - mode-selectable network utility (local HTTP CONNECT proxy + desktop UI)
 
 Usage:
   netmode                     Start the desktop UI window (default when double-clicked)
