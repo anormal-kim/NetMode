@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -298,4 +299,46 @@ func (c *UpdateChecker) Check(ctx context.Context) (UpdateInfo, error) {
 	info.ReleaseURL = rel.HTMLURL
 	info.UpdateAvailable = CompareVersions(rel.TagName, c.CurrentVersion) > 0
 	return info, nil
+}
+
+// CheckForUpdate checks GitHub for the latest NetMode release using the
+// default checker configuration. It is the shared entry point used by both the
+// CLI and the desktop UI.
+func CheckForUpdate(ctx context.Context, currentVersion string) (UpdateInfo, error) {
+	return NewUpdateChecker(currentVersion).Check(ctx)
+}
+
+// AllowedReleaseURLPrefix is the only URL prefix NetMode will ever present as
+// a download link or open in a browser. Both the CLI update prompt and the
+// desktop UI enforce it.
+const AllowedReleaseURLPrefix = "https://github.com/anormal-kim/NetMode/"
+
+// DefaultReleasesURL is the human-facing releases page.
+const DefaultReleasesURL = "https://github.com/anormal-kim/NetMode/releases"
+
+// DefaultRepoURL is the project's GitHub repository page.
+const DefaultRepoURL = "https://github.com/anormal-kim/NetMode"
+
+// IsAllowedReleaseURL reports whether raw is an HTTPS URL under NetMode's
+// GitHub release area. Only such URLs may be opened in the default browser.
+func IsAllowedReleaseURL(raw string) bool {
+	if !strings.HasPrefix(raw, AllowedReleaseURLPrefix) {
+		return false
+	}
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	if u.Scheme != "https" || !strings.EqualFold(u.Host, "github.com") || u.User != nil {
+		return false
+	}
+	if !strings.HasPrefix(u.Path, "/anormal-kim/NetMode/") {
+		return false
+	}
+	// Reject path traversal so a crafted URL cannot escape the release area
+	// after browser normalization.
+	if strings.Contains(u.Path, "..") {
+		return false
+	}
+	return true
 }

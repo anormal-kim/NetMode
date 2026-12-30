@@ -4,15 +4,9 @@ import (
 	"context"
 	"fmt"
 	"io"
-	"net/url"
-	"strings"
 
 	"github.com/anormal-kim/NetMode/core"
 )
-
-// allowedReleaseURLPrefix is the only URL prefix that may be opened in a
-// browser from the update prompt.
-const allowedReleaseURLPrefix = "https://github.com/anormal-kim/NetMode/"
 
 // checkForUpdate is a package variable so tests can stub the network call.
 var checkForUpdate = func(ctx context.Context, current string) (core.UpdateInfo, error) {
@@ -38,25 +32,7 @@ func updateMessageBody(latest, current string) string {
 // isAllowedReleaseURL reports whether raw is an HTTPS URL under NetMode's
 // GitHub release area. Only such URLs may be opened in the default browser.
 func isAllowedReleaseURL(raw string) bool {
-	if !strings.HasPrefix(raw, allowedReleaseURLPrefix) {
-		return false
-	}
-	u, err := url.Parse(raw)
-	if err != nil {
-		return false
-	}
-	if u.Scheme != "https" || !strings.EqualFold(u.Host, "github.com") || u.User != nil {
-		return false
-	}
-	if !strings.HasPrefix(u.Path, "/anormal-kim/NetMode/") {
-		return false
-	}
-	// Reject path traversal so a crafted URL cannot escape the release area
-	// after browser normalization.
-	if strings.Contains(u.Path, "..") {
-		return false
-	}
-	return true
+	return core.IsAllowedReleaseURL(raw)
 }
 
 // notifyUpdate checks for a newer release and, if one exists, prints a short

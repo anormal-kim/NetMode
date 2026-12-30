@@ -12,7 +12,7 @@ import (
 )
 
 // Version is the NetMode release version reported by the CLI and proxy.
-const Version = "v0.1.0"
+const Version = "v0.2.0"
 
 // Mode identifies which networking behavior the local proxy uses.
 type Mode string

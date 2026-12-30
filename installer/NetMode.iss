@@ -1,28 +1,26 @@
-; NetMode - Inno Setup installer script (scaffold)
+; NetMode - Inno Setup installer script
 ; ---------------------------------------------------------------------------
 ; Builds NetMode-Setup.exe, the official Windows release format for NetMode.
 ;
-; What this scaffold already provides:
+; What this script provides:
 ;   * Default install path: {autopf}\NetMode (Program Files\NetMode)
 ;   * Start Menu shortcut and an optional Desktop shortcut
 ;   * A proper uninstaller entry ("Apps & features" / Control Panel)
 ;   * Per-user install option via PrivilegesRequiredOverridesAllowed=dialog
-;
-; What is intentionally left for the GUI release (v0.2):
-;   * APP ICON: add a multi-size Windows icon at installer\assets\NetMode.ico
-;     and uncomment the SetupIconFile line in [Setup] below.
-;   * FINAL GUI EXE: point the [Files] Source line at the GUI build output
-;     (for example ..\core\dist\NetMode.exe) and keep AppExeName in sync.
-;     Until then the Source line uses the current CLI build output
-;     (core\dist\netmode-windows-amd64.exe), renamed to NetMode.exe on install.
+;   * App icon from installer\assets\NetMode.ico (multi-size 16-256 px .ico)
+;   * Installs the GUI executable as NetMode.exe (built with -H=windowsgui and
+;     an embedded icon + version resource from rsrc_windows_amd64.syso)
 ;
 ; Build (Inno Setup 6 required, https://jrsoftware.org/isinfo.php):
-;   iscc installer\NetMode.iss /DAppVersion=0.1.0
+;   iscc installer\NetMode.iss /DAppVersion=0.2.0
 ; Output: dist\installer\NetMode-Setup.exe
+;
+; CI: the windows-installer job in .github/workflows/build.yml builds
+; core\dist\NetMode.exe and runs the command above on windows-latest.
 ; ---------------------------------------------------------------------------
 
 #ifndef AppVersion
-  #define AppVersion "0.1.0"
+  #define AppVersion "0.2.0"
 #endif
 
 #define AppName "NetMode"
@@ -53,13 +51,12 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\dist\installer
 OutputBaseFilename=NetMode-Setup
+SetupIconFile=assets\NetMode.ico
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayName={#AppName}
 UninstallDisplayIcon={app}\{#AppExeName}
-; TODO(v0.2): add installer\assets\NetMode.ico and uncomment the next line.
-; SetupIconFile=assets\NetMode.ico
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -68,9 +65,9 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
-; TODO(v0.2): replace this placeholder with the final GUI executable, e.g.
-;   Source: "..\core\dist\NetMode.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "..\core\dist\netmode-windows-amd64.exe"; DestDir: "{app}"; DestName: "{#AppExeName}"; Flags: ignoreversion
+; The GUI executable built by the windows-installer CI job (or manually with
+; `go build ... -o dist\NetMode.exe` from the core folder).
+Source: "..\core\dist\NetMode.exe"; DestDir: "{app}"; DestName: "{#AppExeName}"; Flags: ignoreversion
 
 [Icons]
 ; Start Menu shortcut

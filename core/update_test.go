@@ -261,3 +261,31 @@ func TestFetchLatestReleaseDefaultUserAgentAndEndpoint(t *testing.T) {
 		t.Error("expected an error for an invalid endpoint")
 	}
 }
+
+func TestIsAllowedReleaseURL(t *testing.T) {
+	allowed := []string{
+		"https://github.com/anormal-kim/NetMode/releases/tag/v0.3.0",
+		"https://github.com/anormal-kim/NetMode/releases/latest",
+		"https://github.com/anormal-kim/NetMode/",
+	}
+	for _, u := range allowed {
+		if !IsAllowedReleaseURL(u) {
+			t.Errorf("IsAllowedReleaseURL(%q) = false, want true", u)
+		}
+	}
+	rejected := []string{
+		"",
+		"http://github.com/anormal-kim/NetMode/releases/tag/v0.3.0",
+		"https://evil.example/anormal-kim/NetMode/releases",
+		"https://github.com/anormal-kim/NetMode-evil/releases",
+		"https://github.com/anormal-kim/NetMode/../other/repo",
+		"https://github.com@evil.example/anormal-kim/NetMode/",
+		"javascript:alert(1)",
+		"https://github.com/other/repo/releases",
+	}
+	for _, u := range rejected {
+		if IsAllowedReleaseURL(u) {
+			t.Errorf("IsAllowedReleaseURL(%q) = true, want false", u)
+		}
+	}
+}

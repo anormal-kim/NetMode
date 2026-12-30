@@ -19,10 +19,11 @@ import (
 	"github.com/anormal-kim/NetMode/core"
 )
 
-const usageText = `NetMode v0.1.0 - mode-selectable network utility (local HTTP CONNECT proxy)
+const usageText = `NetMode v0.2.0 - mode-selectable network utility (local HTTP CONNECT proxy + desktop UI)
 
 Usage:
-  netmode [options]
+  netmode                     Start the desktop UI window (default when double-clicked)
+  netmode [options]           Run in this console with the options below
 
 Modes (--mode):
   doh     Resolve hostnames via DoH (JSON API) and connect directly to the resolved IP
@@ -36,14 +37,17 @@ Options:
   --split-size int         Number of TCP segments for the ClientHello, 2-64 (default 2)
   --split-delay-ms int     Delay between split segments in milliseconds (default 10)
   --check string           Inspect DNS (A/AAAA) and HTTPS/ECH support for a domain, then exit
+  --gui                    Open the desktop UI window (same as starting with no arguments)
+  --headless               Run the proxy in this console without opening the desktop window
   --no-update-check        Skip the GitHub latest-release check on launch
   --version                Print version
   --help                   Print this help
 
 Examples:
-  netmode --mode doh --listen 127.0.0.1:8080
-  netmode --mode split --split-size 2
-  netmode --mode ech
+  netmode
+  netmode --headless --mode doh --listen 127.0.0.1:8080
+  netmode --headless --mode split --split-size 2
+  netmode --headless --mode ech
   netmode --check example.com
 
 Using the proxy (from another terminal):
@@ -51,11 +55,18 @@ Using the proxy (from another terminal):
 `
 
 func main() {
+	// Prepare console output first so os.Stdout/os.Stderr are attached before
+	// run captures them (the Windows build is GUI-subsystem to avoid a console
+	// flash on double-click; CLI runs attach to the parent terminal here).
+	setupConsole()
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
 }
 
 func run(args []string, stdout, stderr io.Writer) int {
-	setupConsole()
+	// Double-clicking the executable starts the desktop UI window.
+	if len(args) == 0 {
+		return runDesktop(stdout, stderr, false)
+	}
 
 	fs := flag.NewFlagSet("netmode", flag.ContinueOnError)
 	fs.SetOutput(stderr)
@@ -70,6 +81,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	splitDelayFlag := fs.Int("split-delay-ms", int(core.DefaultSplitDelay/time.Millisecond), "")
 	checkFlag := fs.String("check", "", "")
 	noUpdateCheckFlag := fs.Bool("no-update-check", false, "")
+	headlessFlag := fs.Bool("headless", false, "")
+	guiFlag := fs.Bool("gui", false, "")
 	versionFlag := fs.Bool("version", false, "")
 
 	if err := fs.Parse(args); err != nil {
@@ -89,6 +102,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stdout, "NetMode %s\n", core.Version)
 		return 0
 	}
+	if *guiFlag {
+		return runDesktop(stdout, stderr, *noUpdateCheckFlag)
+	}
+	// --headless explicitly selects the console proxy below; it is accepted so
+	// scripts can state their intent even though flags already imply console mode.
+	_ = headlessFlag
 
 	cfg := core.DefaultConfig()
 	mode, err := core.ParseMode(*modeFlag)

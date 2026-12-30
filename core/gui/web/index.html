@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light">
+  <title>NetMode</title>
+  <link rel="icon" type="image/png" href="/assets/favicon-64.png">
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body class="booting">
+
+  <!-- ============================== Welcome ============================== -->
+  <section id="welcome" class="welcome" hidden>
+    <div class="welcome-art-wrap">
+      <img class="welcome-art" src="/assets/welcome-illustration.png" alt="Line illustration of three people using phones under a secure padlock" draggable="false">
+    </div>
+    <div class="welcome-bar">
+      <h1 class="welcome-title">Welcome to Net. MODE</h1>
+      <button id="lets-go" class="btn-navy" type="button">Let's Go</button>
+    </div>
+  </section>
+
+  <!-- =============================== Main ================================ -->
+  <div id="app" class="app" hidden data-state="disconnected">
+    <header class="brand" aria-label="NetMode">
+      <img class="brand-mark" src="/assets/logo-mark.png" alt="" draggable="false">
+      <span class="brand-name">NET. Mode</span>
+    </header>
+
+    <main class="stage">
+      <!-- Controls: connect circle, mode dropdown, live timer -->
+      <section class="controls" aria-label="Connection controls">
+        <div class="connect-wrap">
+          <span class="pulse-ring ring-1" aria-hidden="true"></span>
+          <span class="pulse-ring ring-2" aria-hidden="true"></span>
+          <button id="connect-btn" class="connect" type="button" aria-pressed="false" aria-label="Connect">
+            <img class="connect-mark" src="/assets/logo-mark.png" alt="" draggable="false">
+            <span class="connect-label" aria-hidden="true">
+              <span class="lbl lbl-connect">Connect</span>
+              <span class="lbl lbl-connecting">Connecting&hellip;</span>
+              <span class="lbl lbl-connected">Connected</span>
+              <span class="lbl lbl-disconnect">Disconnect</span>
+            </span>
+          </button>
+        </div>
+
+        <div class="mode-select" id="mode-select">
+          <button id="mode-button" class="mode-button" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="mode-list">
+            <span id="mode-current">DoH</span>
+            <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <ul id="mode-list" class="mode-list" role="listbox" aria-label="Connection mode" tabindex="-1">
+            <li class="mode-option" role="option" data-mode="doh" aria-selected="true" tabindex="-1">
+              <span class="mode-option-text"><span class="mode-option-name">DoH</span><span class="mode-option-desc">DNS over HTTPS lookups</span></span>
+              <svg class="mode-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.3 4.3L19 7.2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </li>
+            <li class="mode-option" role="option" data-mode="split" aria-selected="false" tabindex="-1">
+              <span class="mode-option-text"><span class="mode-option-name">SNI Split</span><span class="mode-option-desc">Split the TLS ClientHello</span></span>
+              <svg class="mode-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.3 4.3L19 7.2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </li>
+            <li class="mode-option" role="option" data-mode="ech" aria-selected="false" tabindex="-1">
+              <span class="mode-option-text"><span class="mode-option-name">ECH</span><span class="mode-option-desc">Check HTTPS for ECH records</span></span>
+              <svg class="mode-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.3 4.3L19 7.2" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </li>
+          </ul>
+        </div>
+
+        <div class="timer" id="timer" aria-label="Connection time">
+          <span class="timer-dot" aria-hidden="true"></span>
+          <span id="timer-value">00:00:00</span>
+        </div>
+      </section>
+
+      <!-- Signature visualisation: the arch that flattens into a flowing line -->
+      <section class="visual" aria-label="Connection status">
+        <div class="visual-scene">
+          <svg id="line-svg" class="visual-svg" viewBox="0 0 560 262" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+            <defs>
+              <linearGradient id="lineGradient" gradientUnits="userSpaceOnUse" x1="0" y1="235" x2="560" y2="235">
+                <stop offset="0" stop-color="#FFFFFF"/>
+                <stop offset="0.2" stop-color="#DBFFE8"/>
+                <stop offset="0.5" stop-color="#5CF98A"/>
+                <stop offset="0.8" stop-color="#DBFFE8"/>
+                <stop offset="1" stop-color="#FFFFFF"/>
+              </linearGradient>
+            </defs>
+            <path id="line-glow" class="status-line-glow" d=""></path>
+            <path id="status-line" class="status-line" d=""></path>
+          </svg>
+          <img class="visual-mark" src="/assets/logo-mark.png" alt="" draggable="false">
+        </div>
+        <p class="status" id="status-text" aria-live="polite">Not connected...</p>
+        <p class="status-sub" id="status-sub">Local proxy &middot; <span id="status-addr">127.0.0.1:8080</span></p>
+      </section>
+    </main>
+
+    <nav class="bottom-nav" aria-label="Main navigation">
+      <div class="nav-inner">
+        <button id="nav-home" class="nav-btn is-active" type="button" aria-current="page">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 10.8 12 3.5l8.6 7.3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M5.6 9.3V20a.9.9 0 0 0 .9.9h11a.9.9 0 0 0 .9-.9V9.3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="M9.9 20.9v-6.1h4.2v6.1" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>home</span>
+        </button>
+        <button id="nav-menu" class="nav-btn" type="button" aria-controls="menu-panel" aria-expanded="false">
+          <svg class="nav-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          <span>menu</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- ============================== Menu sheet ============================ -->
+  <div id="menu-overlay" class="sheet-overlay"></div>
+  <aside id="menu-panel" class="menu-panel" aria-label="Menu" aria-hidden="true">
+    <div class="sheet-grip" aria-hidden="true"></div>
+    <header class="menu-head">
+      <div>
+        <p class="menu-eyebrow">NET. Mode</p>
+        <h2 class="menu-title">Menu</h2>
+      </div>
+      <button id="menu-close" class="icon-button" type="button" aria-label="Close menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      </button>
+    </header>
+
+    <div class="menu-body">
+      <!-- Proxy settings -->
+      <section class="card" aria-labelledby="card-server">
+        <h3 class="card-title" id="card-server">Local proxy</h3>
+
+        <div class="field">
+          <label class="field-label" for="input-doh">DoH server URL</label>
+          <input id="input-doh" class="text-input" type="url" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="https://cloudflare-dns.com/dns-query">
+          <p class="field-help">DNS-over-HTTPS endpoint used to resolve target hostnames.</p>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="input-split">SNI split segment size</label>
+          <div class="stepper">
+            <button class="stepper-btn" type="button" data-step="-1" data-target="input-split" aria-label="Decrease split size">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+            </button>
+            <input id="input-split" class="text-input stepper-input" type="number" inputmode="numeric" min="2" max="64" step="1" value="2">
+            <button class="stepper-btn" type="button" data-step="1" data-target="input-split" aria-label="Increase split size">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+          <p class="field-help"><strong>2</strong> = standard split inside the SNI hostname &middot; up to <strong>64</strong> = finer chunks</p>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="input-port">Local proxy port</label>
+          <div class="port-input">
+            <span class="port-prefix">127.0.0.1 :</span>
+            <input id="input-port" class="text-input port-field" type="number" inputmode="numeric" min="1" max="65535" step="1" value="8080">
+          </div>
+          <p class="note note-shield">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2 5 6v5.4c0 4.3 2.9 7.5 7 9.4 4.1-1.9 7-5.1 7-9.4V6l-7-2.8Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.8 12.1l2.2 2.2 4.2-4.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span>Loopback only &mdash; the proxy listens on 127.0.0.1 and is never exposed to your local network.</span>
+          </p>
+        </div>
+
+        <div class="card-actions">
+          <button id="save-settings" class="btn-primary" type="button" disabled>Save changes</button>
+          <span id="save-status" class="save-status" role="status"></span>
+        </div>
+      </section>
+
+      <!-- Updates -->
+      <section class="card" aria-labelledby="card-updates">
+        <h3 class="card-title" id="card-updates">Updates</h3>
+        <div class="row">
+          <div class="row-text">
+            <span class="row-label">GitHub release check</span>
+            <span class="row-sub" id="update-status">Not checked yet.</span>
+          </div>
+          <button id="check-update" class="btn-secondary" type="button">Check for updates</button>
+        </div>
+        <div class="card-links">
+          <button id="open-releases" class="link-button" type="button">
+            Open Releases
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16 16 8M9.5 8H16v6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- About -->
+      <section class="card" aria-labelledby="card-about">
+        <h3 class="card-title" id="card-about">About</h3>
+        <div class="about-grid">
+          <span class="about-key">Version</span>
+          <span class="about-val" id="about-version">v0.2.0</span>
+          <span class="about-key">Privacy</span>
+          <span class="about-val">No browsing logs are saved to disk. Only your app settings are stored, in your user config folder.</span>
+        </div>
+        <div class="card-links card-links-split">
+          <button id="reset-welcome" class="btn-ghost" type="button">Reset Welcome Screen</button>
+          <button id="open-repo" class="link-button" type="button">
+            GitHub repository
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 16 16 8M9.5 8H16v6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+        </div>
+      </section>
+    </div>
+  </aside>
+
+  <!-- ============================= Update modal =========================== -->
+  <div id="update-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="update-title">
+    <div class="modal-card">
+      <div class="modal-icon">
+        <img src="/assets/favicon-64.png" alt="" draggable="false">
+      </div>
+      <p class="modal-eyebrow">Update available</p>
+      <h2 class="modal-title" id="update-title">NetMode <span id="update-latest">v0.3.0</span> is ready</h2>
+      <p class="modal-text">You are running <strong id="update-current">v0.2.0</strong>. Download the latest release for the newest fixes and features.</p>
+      <div class="modal-actions">
+        <button id="update-download" class="btn-primary" type="button">Download</button>
+        <button id="update-later" class="btn-ghost" type="button">Later</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="/assets/app.js" defer></script>
+</body>
+</html>
