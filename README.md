@@ -9,6 +9,8 @@
 > **v0.3** replaces the v0.2 browser-hosted UI with a native **C# / .NET 8 WPF** Windows desktop app (`windows-wpf/`) that ships as one self-contained `NetMode.exe`, adds a **safe automatic Windows System Proxy** (with crash recovery), a **system tray icon**, and bundles the Go proxy engine `netmode-core.exe` inside `NetMode-Setup.exe`.
 >
 > **v0.4.0 (Android)** adds a native Android app (`android/`, Kotlin, Android 10+) built from the very same Go core through `gomobile bind` — a `VpnService` that advertises NetMode's local HTTP proxy to Android, with the same Welcome screen, signature line, Connect circle, mode selector, timer and menu. See [The Android App](#the-android-app-vpnservice--go-core).
+>
+> **v0.4.1** ships the first **release-signed** Android APK: `NetMode.apk` is signed with APK Signature Scheme v2 (RSA 4096, certificate `CN=NetMode, O=NetMode, C=US`, SHA-256 fingerprint `58:06:E8:B6:AA:B5:BF:BA:92:3D:22:1A:C5:24:1D:05:6E:4A:D3:23:D0:DD:43:36:82:3A:E6:AC:7C:1A:1C:77`). If you installed the debug-signed v0.4.0 APK, uninstall it once before installing the v0.4.1 APK — Android does not update across a different signing key.
 
 ---
 
@@ -27,7 +29,7 @@
 | Go core supervisor | ✅ Working | `NetMode.exe` launches `netmode-core.exe` from its own folder, waits until `127.0.0.1:<port>` is listening, reports crashes, and kills the engine on Disconnect / Exit |
 | Update check | ✅ Working | `Check for updates` calls `https://api.github.com/repos/anormal-kim/NetMode/releases/latest`; when a newer release exists a native Yes/No dialog offers to open the release page — only URLs under `https://github.com/anormal-kim/NetMode/` are ever opened |
 | `NetMode-Setup.exe` installer | ✅ Working | `installer/NetMode.iss` (Inno Setup 6) packages `NetMode.exe` + `netmode-core.exe` + `NetMode.ico`; built by the `windows-wpf-installer` CI job |
-| Android app (`.apk`) | ✅ Working (v0.4.0, Android 10+) | `android/` — Kotlin app + `VpnService` that advertises `127.0.0.1:<port>` as the system HTTP proxy (API 29+) + the Go core bound with `gomobile bind`; see [The Android App](#the-android-app-vpnservice--go-core) |
+| Android app (`.apk`) | ✅ Working (v0.4.1 release-signed, Android 10+) | `android/` — Kotlin app + `VpnService` that advertises `127.0.0.1:<port>` as the system HTTP proxy (API 29+) + the Go core bound with `gomobile bind`; see [The Android App](#the-android-app-vpnservice--go-core) |
 
 **What v0.3 does NOT do (honest scope)**
 
@@ -113,7 +115,9 @@ Settings are validated in the UI (DoH URL must be `https://` or `http://` with a
 
 ## The Android App (VpnService + Go core)
 
-Native Android app in `android/` (Kotlin + AndroidX, `minSdk 26`, `targetSdk 35`, version `0.4.0`), backed by the same dependency-free Go core through **`gomobile bind`** (`android/bind/` → `netmode.aar`, ABIs `arm64-v8a` and `armeabi-v7a`).
+Native Android app in `android/` (Kotlin + AndroidX, `minSdk 26`, `targetSdk 35`, manifest `versionName 0.4.0`), backed by the same dependency-free Go core through **`gomobile bind`** (`android/bind/` → `netmode.aar`, ABIs `arm64-v8a` and `armeabi-v7a`).
+
+- **Release signing** — the `v0.4.1` `NetMode.apk` is the first release-signed Android build. It is signed with **APK Signature Scheme v2** using a 4096-bit RSA key; the self-signed certificate has DN `CN=NetMode, O=NetMode, C=US` and SHA-256 fingerprint `58:06:E8:B6:AA:B5:BF:BA:92:3D:22:1A:C5:24:1D:05:6E:4A:D3:23:D0:DD:43:36:82:3A:E6:AC:7C:1A:1C:77`. The release signing material is never stored in the repository — CI reads it from the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` secrets (see [Android build](#android-build-githubactionsandroid-buildyml)). Uninstall the debug-signed `v0.4.0` APK once before installing the release-signed `v0.4.1` APK.
 
 - **Same look, mobile layout** — first-launch **`Welcome to Net. MODE`** screen with the bundled illustration and the navy **`Let's Go`** button (stored in private `SharedPreferences`, **Reset Welcome Screen** in the menu brings it back); sky-blue main screen with the **`NET. Mode`** mark, the signature line that morphs in 0.62 s from a rounded arch into a flowing mint dashed line, the circular **Connect** button with mint ring and pulse rings, the mode pill (`DoH` / `SNI Split` / `ECH`), the **`Connected · <mode>`** status with `Local proxy · 127.0.0.1:<port>`, the live `00:00:00` timer and the `home` / `menu` bottom bar.
 - **Menu sheet** — default mode, DoH server URL, SNI split segment size (stepper 2–64), local proxy port (1024–65535), **Save changes**, **Check for updates** (GitHub latest release; a newer release offers to open its release page, only `https://github.com/anormal-kim/NetMode/...` URLs are ever opened), **Open Releases**, version + honest scope note, **Reset Welcome Screen** and the GitHub repository link. Saving while connected restarts the engine with the new settings.
@@ -265,11 +269,16 @@ NetMode/
 
 Download: repository **[Actions](https://github.com/anormal-kim/NetMode/actions/workflows/build.yml)** → latest **Build** run → **Artifacts** → `netmode-setup-exe`.
 
-> The executables are unsigned, so Windows SmartScreen may show an "Unknown publisher" warning until a code-signing certificate is configured.
+> The Windows executables are unsigned, so Windows SmartScreen may show an "Unknown publisher" warning until a code-signing certificate is configured.
 
 ### Android build (`.github/workflows/android-build.yml`)
 
-A separate workflow (`android-build.yml`, `ubuntu-latest`) keeps the Windows pipeline untouched. It runs `go test ./...` on `android/bind`, builds the Go core with `gomobile bind -target=android/arm64,android/arm` into `android/app/libs/netmode.aar`, then runs `./gradlew assembleDebug assembleRelease` and uploads the **`netmode-apk`** artifact with `NetMode.apk` (debug-signed, directly installable) and `NetMode-release-unsigned.apk`.
+A separate workflow (`android-build.yml`, `ubuntu-latest`) keeps the Windows pipeline untouched. It runs `go test ./...` on `android/bind`, builds the Go core with `gomobile bind -target=android/arm64,android/arm` into `android/app/libs/netmode.aar`, then runs `./gradlew assembleDebug assembleRelease` and uploads the **`netmode-apk`** artifact.
+
+- **With signing secrets configured** (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`): the keystore is decoded to a temporary runner file, `assembleRelease` signs with it, `apksigner verify --verbose --print-certs` verifies the signature, the temporary keystore is removed, and the artifact contains **`NetMode.apk`** (release-signed, directly installable) and `NetMode-debug.apk` (debug-signed).
+- **Without signing secrets** (forks, pull requests): the release stays unsigned and the artifact contains a debug-signed `NetMode.apk` plus `NetMode-release-unsigned.apk`.
+
+The public signing certificate of the `v0.4.1` release APK is `CN=NetMode, O=NetMode, C=US` (RSA 4096, APK Signature Scheme v2), SHA-256 fingerprint `58:06:E8:B6:AA:B5:BF:BA:92:3D:22:1A:C5:24:1D:05:6E:4A:D3:23:D0:DD:43:36:82:3A:E6:AC:7C:1A:1C:77`. No keystore or password is stored in the repository — only the CI secrets listed above.
 
 Because tokens without the `workflow` scope cannot push files under `.github/workflows/`, the same file is distributed as **`NetMode-android-workflow.yml`**; add it as `.github/workflows/android-build.yml` through the GitHub web UI (Add file → Create new file → paste → Commit) to enable Android CI.
 
@@ -329,9 +338,10 @@ cd android/bind && gomobile init && go test ./... -count=1 && cd ..
 ./scripts/build-core-aar.sh          # -> android/app/libs/netmode.aar (arm64-v8a + armeabi-v7a)
 ./gradlew assembleDebug             # -> app/build/outputs/apk/debug/app-debug.apk (debug-signed, installable)
 ./gradlew assembleRelease           # -> app/build/outputs/apk/release/app-release-unsigned.apk
+                                    #    (app-release.apk, signed, when ANDROID_KEYSTORE_PATH / ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD are set)
 ```
 
-See [`android/README.md`](android/README.md) for details and the honest traffic-routing scope.
+See [`android/README.md`](android/README.md) for details, release signing and the honest traffic-routing scope.
 
 ---
 
@@ -373,6 +383,7 @@ See [`android/README.md`](android/README.md) for details and the honest traffic-
 - [x] **v0.3.1** — Hide to system tray on window close (`X` / `Alt+F4`) with a one-time balloon tip; single-click or double-click on the tray icon restores the window; tray `Exit` and Windows session end remain the only exits that stop the engine and restore the system proxy
 - [ ] **v0.4+** — Kernel-mode driver (WFP/TUN) so games and non-proxy-aware apps can be covered, optional
 - [x] **v0.4.0 (Android)** — native Kotlin app (`android/`) for Android 10+: `NetModeVpnService` (`VpnService` + `setHttpProxy`, Android 14+ `specialUse` foreground service) + the same Go core bound with **`gomobile bind`**, matching mobile UI (Welcome screen, signature line, Connect circle, mode pill, timer, menu sheet with settings, update check and Reset Welcome Screen), build workflow `android-build.yml`
+- [x] **v0.4.1** — first **release-signed** Android APK (APK Signature Scheme v2, RSA 4096, certificate `CN=NetMode, O=NetMode, C=US`), plus a refreshed `NetMode-Setup.exe` from the same `main` commit
 
 ---
 

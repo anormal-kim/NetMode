@@ -39,7 +39,7 @@ VpnService.Builder.setHttpProxy(ProxyInfo.buildDirectProxy("127.0.0.1", port))  
 ```text
 android/
 ├── app/                             # Android application module (namespace com.netmode.app)
-│   ├── build.gradle.kts             # compileSdk 35, minSdk 26, targetSdk 35, versionName 0.4.0
+│   ├── build.gradle.kts             # compileSdk 35, minSdk 26, targetSdk 35, versionName 0.4.0 (unchanged in the v0.4.1 signing release)
 │   ├── proguard-rules.pro
 │   └── src/main/
 │       ├── AndroidManifest.xml      # INTERNET, FOREGROUND_SERVICE(_SPECIAL_USE), POST_NOTIFICATIONS, VpnService
@@ -92,16 +92,32 @@ Steps (from the `android/` directory):
 # 3. Build the APKs
 ./gradlew assembleDebug      # app/build/outputs/apk/debug/app-debug.apk   (debug-signed, installable)
 ./gradlew assembleRelease    # app/build/outputs/apk/release/app-release-unsigned.apk
+                             #   (app-release.apk, signed, when ANDROID_KEYSTORE_PATH,
+                             #    ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and
+                             #    ANDROID_KEY_PASSWORD are set)
 ```
 
-The debug APK is signed with the standard Android debug key and can be installed directly (`adb install` or copying it to the phone). The release APK is unsigned, as no signing key is stored in the repository: sign it yourself with `apksigner` (or add a signing config in `app/build.gradle.kts`) before installing.
+The debug APK is signed with the standard Android debug key and can be installed directly (`adb install` or copying it to the phone).
+
+### Release signing
+
+No keystore or password is stored in the repository. Release signing is read only from environment variables (`ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`); when any of them is missing, or the keystore file does not exist, the release variant simply stays unsigned.
+
+The `v0.4.1` release is the first **release-signed** APK. It is signed with **APK Signature Scheme v2** using a 4096-bit RSA key. The self-signed public certificate is:
+
+- Distinguished Name: `CN=NetMode, O=NetMode, C=US`
+- SHA-256 fingerprint: `58:06:E8:B6:AA:B5:BF:BA:92:3D:22:1A:C5:24:1D:05:6E:4A:D3:23:D0:DD:43:36:82:3A:E6:AC:7C:1A:1C:77`
+
+You can check an APK yourself with `apksigner verify --verbose --print-certs NetMode.apk` (or a file manager that shows APK signatures). Because the earlier `v0.4.0` `NetMode.apk` was debug-signed, **uninstall it once before installing the release-signed `v0.4.1` APK** — Android refuses to update an app across a signing-certificate change. Releases from `v0.4.1` on use the same release key, so the one-time uninstall is not needed again.
 
 ### CI
 
-`.github/workflows/android-build.yml` (distributed as `NetMode-android-workflow.yml` at the repository root of the release notes when a token cannot push workflow files) runs the same steps on `ubuntu-latest` and uploads the **`netmode-apk`** artifact containing:
+`.github/workflows/android-build.yml` (distributed as `NetMode-android-workflow.yml` at the repository root of the release notes when a token cannot push workflow files) runs the same steps on `ubuntu-latest` and uploads the **`netmode-apk`** artifact:
 
-- `NetMode.apk` — the debug-signed, directly installable build
-- `NetMode-release-unsigned.apk` — unsigned release build
+- **When the signing secrets are configured** (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`): the keystore is decoded to a temporary runner file, the release build is signed, `apksigner verify --verbose --print-certs` verifies the signature in CI, the temporary keystore is deleted, and the artifact contains:
+  - `NetMode.apk` — the **release-signed**, directly installable build
+  - `NetMode-debug.apk` — the debug-signed build
+- **Without the signing secrets** (forks, pull requests): `NetMode.apk` is the debug-signed fallback, alongside `NetMode-release-unsigned.apk` (unsigned release build).
 
 ---
 
