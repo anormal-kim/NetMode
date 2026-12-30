@@ -69,27 +69,82 @@ jobs:
             ./mobile
           ls -lh ../app/libs/netmode.aar
 
+      - name: Decode release keystore (only when signing secrets are configured)
+        id: signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            if [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+              echo "ANDROID_KEYSTORE_BASE64 is set, but ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS or ANDROID_KEY_PASSWORD is missing." >&2
+              exit 1
+            fi
+            KEYSTORE_PATH="$RUNNER_TEMP/netmode-release.jks"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+            chmod 600 "$KEYSTORE_PATH"
+            if [ ! -s "$KEYSTORE_PATH" ]; then
+              echo "Decoded keystore is empty; check the ANDROID_KEYSTORE_BASE64 secret." >&2
+              exit 1
+            fi
+            echo "keystore_path=$KEYSTORE_PATH" >> "$GITHUB_OUTPUT"
+            echo "release_signing=true" >> "$GITHUB_OUTPUT"
+            echo "Release signing enabled (keystore decoded to runner temp)."
+          else
+            echo "release_signing=false" >> "$GITHUB_OUTPUT"
+            echo "ANDROID_KEYSTORE_BASE64 is not set; release APK will stay unsigned."
+          fi
+
       - name: Build debug APK
         working-directory: android
         run: ./gradlew --no-daemon assembleDebug
 
-      - name: Build release APK (unsigned)
+      - name: Build signed release APK
+        if: steps.signing.outputs.release_signing == 'true'
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ steps.signing.outputs.keystore_path }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Build unsigned release APK (no signing secrets)
+        if: steps.signing.outputs.release_signing != 'true'
         working-directory: android
         run: ./gradlew --no-daemon assembleRelease
 
       - name: Collect APKs
+        env:
+          RELEASE_SIGNING: ${{ steps.signing.outputs.release_signing }}
         run: |
           mkdir -p android/dist
-          cp android/app/build/outputs/apk/debug/app-debug.apk android/dist/NetMode.apk
-          cp android/app/build/outputs/apk/release/app-release-unsigned.apk android/dist/NetMode-release-unsigned.apk
+          cp android/app/build/outputs/apk/debug/app-debug.apk android/dist/NetMode-debug.apk
+          if [ "$RELEASE_SIGNING" = "true" ]; then
+            cp android/app/build/outputs/apk/release/app-release.apk android/dist/NetMode.apk
+          else
+            cp android/app/build/outputs/apk/debug/app-debug.apk android/dist/NetMode.apk
+            cp android/app/build/outputs/apk/release/app-release-unsigned.apk android/dist/NetMode-release-unsigned.apk
+          fi
           ls -lh android/dist
+
+      - name: Verify signed release APK signature
+        if: steps.signing.outputs.release_signing == 'true'
+        run: |
+          APKSIGNER="$(ls -1 "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)"
+          echo "Using apksigner: $APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs android/dist/NetMode.apk
+
+      - name: Remove decoded keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/netmode-release.jks"
 
       - name: Upload netmode-apk
         uses: actions/upload-artifact@v4
         with:
           name: netmode-apk
-          path: |
-            android/dist/NetMode.apk
-            android/dist/NetMode-release-unsigned.apk
+          path: android/dist/*.apk
           retention-days: 30
           if-no-files-found: error
