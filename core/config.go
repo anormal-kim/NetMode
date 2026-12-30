@@ -61,7 +61,7 @@ func (m Mode) Valid() bool {
 func ParseMode(s string) (Mode, error) {
 	m := Mode(strings.ToLower(strings.TrimSpace(s)))
 	if !m.Valid() {
-		return "", fmt.Errorf("알 수 없는 모드 %q (doh, split, ech, vpn 중 하나를 선택하세요)", s)
+		return "", fmt.Errorf("unknown mode %q (choose one of: doh, split, ech, vpn)", s)
 	}
 	return m, nil
 }
@@ -72,11 +72,11 @@ func (m Mode) Label() string {
 	case ModeDoH:
 		return "DoH (DNS-over-HTTPS)"
 	case ModeSplit:
-		return "SNI 분할 (TLS ClientHello TCP 분할)"
+		return "SNI split (TLS ClientHello TCP chunking)"
 	case ModeECH:
-		return "ECH 확인 (HTTPS/SVCB 레코드 진단)"
+		return "ECH check (HTTPS/SVCB record diagnostics)"
 	case ModeVPN:
-		return "WireGuard VPN (v0.1 설정/상태 스텁)"
+		return "WireGuard VPN (v0.1 config/status stub)"
 	default:
 		return string(m)
 	}

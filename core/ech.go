@@ -87,9 +87,9 @@ func findECHParam(records []DNSRecord) (string, bool) {
 // Summary returns a one-line human readable description of the result.
 func (i ECHInfo) Summary() string {
 	if i.AdvertisesECH {
-		return fmt.Sprintf("%s: ECH 광고됨 (ech=%s...)", i.Domain, shortValue(i.ECHConfigList, 24))
+		return fmt.Sprintf("%s: ECH advertised (ech=%s...)", i.Domain, shortValue(i.ECHConfigList, 24))
 	}
-	return fmt.Sprintf("%s: HTTPS/SVCB 레코드에 ECH 광고 없음", i.Domain)
+	return fmt.Sprintf("%s: no ECH advertised in HTTPS/SVCB records", i.Domain)
 }
 
 func shortValue(s string, max int) string {

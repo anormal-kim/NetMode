@@ -2,83 +2,83 @@
 
 [![Build](https://github.com/anormal-kim/NetMode/actions/workflows/build.yml/badge.svg)](https://github.com/anormal-kim/NetMode/actions/workflows/build.yml)
 
-**모드 선택형 네트워크 유틸리티** — 하나의 Go 코어와 Windows 콘솔 `.exe`로 DoH, TLS ClientHello(SNI) 분할, ECH 광고 확인, WireGuard 설정 스텁을 다룹니다.
+**A mode-selectable network utility** — one dependency-free Go core and a Windows console `.exe` for DNS-over-HTTPS, TLS ClientHello (SNI) splitting, ECH advertisement checks, and a WireGuard configuration stub.
 
-> 한국어 본문 아래에 짧은 [English summary](#english-summary)가 있습니다.
-
----
-
-## v0.1 현재 상태 (정직한 범위)
-
-v0.1은 **Go 코어(`core/`) + Windows 콘솔 `.exe`(`cmd/netmode`) + GitHub Actions 빌드**까지입니다.
-
-| 기능 | v0.1 상태 | 실제로 하는 일 |
-|---|---|---|
-| 로컬 HTTP CONNECT 프록시 | ✅ 실제 동작 | `127.0.0.1:8080`(변경 가능)에서 `CONNECT host:port` 터널을 릴레이 |
-| `doh` 모드 | ✅ 실제 동작 | DoH(JSON API, `application/dns-json`)로 A/AAAA를 조회하고 확인된 IP로 직접 연결 |
-| `split` 모드 | ✅ 실제 동작 | TLS ClientHello를 읽어 SNI 호스트 이름 중간(기본 2분할) 또는 3~64 세그먼트로 나누어 전송 |
-| `ech` 모드 | ✅ 광고 확인 (핸드셰이크는 아님) | HTTPS(type 65) 레코드의 `ech` 파라미터를 조회(실패 시 SVCB type 64 폴백)해 콘솔에 표시한 뒤 **일반 TLS로 연결** |
-| `vpn` 모드 | 🧩 설정/상태 스텁 | WireGuard 엔드포인트·공개키·AllowedIPs·MTU 검증과 상태 출력만. **실제 터널(핸드셰이크·암호화)은 없음** |
-| Windows GUI/트레이 | ❌ 아직 없음 | v0.1은 콘솔 CLI 전용 (GUI 디자인은 별도 진행 중) |
-| Android `.apk` | 🚧 Phase 2 (로드맵) | 아래 [로드맵](#로드맵) 참고 |
-
-**v0.1이 하지 않는 것**
-
-- ECH **암호화 클라이언트 핸드셰이크**는 하지 않습니다. Go 표준 라이브러리만으로는 지원되지 않아 v0.1은 "이 도메인이 ECH를 광고하는지"만 확인하고 일반 TLS로 연결합니다.
-- WireGuard **UDP 터널 전송**은 없습니다. `vpn` 모드는 설정 스키마 검증과 상태 표시만 합니다.
-- 평문 HTTP 프록시 요청(`GET http://...`)은 지원하지 않습니다(405). HTTPS용 `CONNECT` 터널 전용입니다.
+> v0.1 focuses on the Go core (`core/`) and the Windows console executable (`cmd/netmode/`). The Windows GUI/tray and the Android `.apk` are planned for later phases — see the [Roadmap](#roadmap).
 
 ---
 
-## 4가지 모드
+## v0.1 Status (what is real, what is a stub)
 
-| 모드 | 한 줄 설명 | 실행 예 |
+| Feature | v0.1 status | What it actually does |
 |---|---|---|
-| `doh` | 모든 대상 도메인을 DoH로 조회한 뒤 확인된 IP로 직접 연결 (시스템 DNS 미사용) | `netmode --mode doh` |
-| `split` | TLS ClientHello를 여러 TCP 세그먼트로 분할 전송 (기본 2분할은 SNI 호스트 이름 중간에서 분할) | `netmode --mode split --split-size 2` |
-| `ech` | 연결 전 HTTPS/SVCB 레코드로 ECH 광고 여부를 확인해 콘솔에 표시 (v0.1은 일반 TLS 연결) | `netmode --mode ech` |
-| `vpn` | 사용자 제공 WireGuard 설정을 검증·표시 (v0.1 설정/상태 스텁) | `netmode --mode vpn --vpn-endpoint vpn.example.com:51820 --vpn-public-key <base64>` |
+| Local HTTP CONNECT proxy | ✅ Working | Relays `CONNECT host:port` tunnels on `127.0.0.1:8080` (configurable) |
+| `doh` mode | ✅ Working | Resolves A/AAAA via DNS-over-HTTPS (JSON API, `application/dns-json`) and dials the resolved IP directly |
+| `split` mode | ✅ Working | Reads the TLS ClientHello and splits it across multiple TCP writes — two segments cut inside the SNI hostname by default, or 3–64 even chunks |
+| `ech` mode | ✅ Advertisement check only | Queries HTTPS (type 65) records for the `ech` parameter (falls back to SVCB type 64), reports the result to the console, then relays as **normal TLS** |
+| `vpn` mode | 🧩 Configuration/status stub | Validates and displays a user-supplied WireGuard configuration (endpoint, public key, allowed IPs, MTU). **No tunnel, handshake, or encryption is performed** |
+| Windows GUI / tray | ❌ Not yet | v0.1 is console-only (GUI design is still being decided) |
+| Android `.apk` | 🚧 Phase 2 (roadmap) | See [Roadmap](#roadmap) |
 
-추가로 `--check <도메인>`을 주면 프록시를 띄우지 않고 DNS(A/AAAA)와 HTTPS/ECH 지원만 진단하고 종료합니다.
+**What v0.1 does NOT do**
+
+- It does **not** perform the encrypted ECH handshake. Go's standard library does not expose an ECH client, so v0.1 only reports whether a domain advertises ECH and connects with regular TLS.
+- It does **not** open a WireGuard tunnel. `vpn` mode is configuration validation and status reporting only.
+- It does **not** proxy plain HTTP requests (`GET http://...` returns 405). It is an HTTPS `CONNECT` tunnel proxy.
+
+---
+
+## The 4 Modes
+
+| Mode | One-line description | Example |
+|---|---|---|
+| `doh` | Every target hostname is resolved through DoH and dialed directly by IP (the system resolver is never used) | `netmode --mode doh` |
+| `split` | Splits the TLS ClientHello across multiple TCP segments (the default two-segment split cuts inside the SNI hostname) | `netmode --mode split --split-size 2` |
+| `ech` | Before connecting, checks HTTPS/SVCB records for ECH advertisement and prints the result (v0.1 then connects with normal TLS) | `netmode --mode ech` |
+| `vpn` | Validates and reports a user-supplied WireGuard configuration (v0.1 configuration/status stub) | `netmode --mode vpn --vpn-endpoint vpn.example.com:51820 --vpn-public-key <base64>` |
+
+### Diagnostics: `--check <domain>`
+
+Passing `--check <domain>` skips the proxy and prints A/AAAA records, the HTTPS/SVCB record, and whether the domain advertises ECH, then exits.
 
 ```text
 > netmode --check crypto.cloudflare.com
-[NetMode] DNS/ECH 진단: crypto.cloudflare.com
-  DoH 서버 : https://cloudflare-dns.com/dns-query
-  A        : 104.18.6.137, 104.18.7.137
-  AAAA     : 2606:4700::6812:689, 2606:4700::6812:789
-  HTTPS    : 1 . alpn=h2 ipv4hint=104.18.6.137,104.18.7.137 ech=AEX+DQBB... ipv6hint=...
-  ECH      : 광고됨 - ech=AEX+DQBB...
-             (v0.1은 광고 여부만 확인하며, 실제 ECH 암호화 핸드셰이크는 하지 않습니다)
+[NetMode] DNS/ECH diagnostics: crypto.cloudflare.com
+  DoH server : https://cloudflare-dns.com/dns-query
+  A          : 104.18.6.137, 104.18.7.137
+  AAAA       : 2606:4700::6812:689, 2606:4700::6812:789
+  HTTPS      : 1 . alpn=h2 ipv4hint=104.18.6.137,104.18.7.137 ech=AEX+DQBB... ipv6hint=...
+  ECH        : advertised - ech=AEX+DQBB...
+               (v0.1 only checks the advertisement; it does not perform an encrypted ECH handshake)
 ```
 
 ---
 
-## 저장소 구조
+## Repository Layout
 
 ```text
 NetMode/
 ├── .github/
 │   └── workflows/
-│       └── build.yml          # CI: core-and-windows (테스트 + Windows .exe 빌드 + 아티팩트 업로드)
-├── core/                      # Go 모듈: github.com/anormal-kim/NetMode/core (*의존성 0 — 표준 라이브러리만*)
+│       └── build.yml          # CI: core-and-windows (format, vet, tests, Windows .exe build, artifact upload)
+├── core/                      # Go module: github.com/anormal-kim/NetMode/core (zero external dependencies)
 │   ├── go.mod
-│   ├── config.go              # 모드 enum(doh/split/ech/vpn), 설정, 기본값, 검증
+│   ├── config.go              # Mode enum (doh/split/ech/vpn), config, defaults, validation
 │   ├── config_test.go
 │   ├── doh.go                 # DoHResolver (RFC 8484 JSON API / application/dns-json)
 │   ├── doh_test.go
-│   ├── split.go               # ClientHello SNI 파서, 분할 로직, SplitConn, 분할 릴레이
+│   ├── split.go               # ClientHello SNI parser, split logic, SplitConn, split relay
 │   ├── tls_split_test.go
-│   ├── ech.go                 # HTTPS/SVCB 레코드에서 ech 파라미터 탐지 (SVCB 폴백)
+│   ├── ech.go                 # ECH parameter detection in HTTPS/SVCB records (SVCB fallback)
 │   ├── ech_test.go
-│   ├── vpn.go                 # WireGuard 설정 스키마 + 상태 스텁 (v0.2에서 터널 구현 예정)
-│   ├── proxy.go               # 로컬 HTTP CONNECT 프록시 (모드별 동작)
+│   ├── vpn.go                 # WireGuard config schema + status stub (tunnel planned for v0.2)
+│   ├── proxy.go               # Local HTTP CONNECT proxy (mode-specific behaviour)
 │   ├── proxy_test.go
 │   └── cmd/
 │       └── netmode/
-│           ├── main.go             # 콘솔 CLI (Windows .exe 진입점)
+│           ├── main.go             # Console CLI (Windows .exe entrypoint)
 │           ├── main_test.go
-│           ├── console_windows.go  # Windows 콘솔 코드페이지 UTF-8(65001) 설정
+│           ├── console_windows.go  # Sets the Windows console to UTF-8 (code page 65001)
 │           └── console_other.go
 ├── .gitignore
 ├── LICENSE                    # MIT
@@ -87,94 +87,94 @@ NetMode/
 
 ---
 
-## 다운로드 (GitHub Actions 산출물)
+## Download (GitHub Actions artifact)
 
-빌드는 GitHub Actions에서 자동으로 돌고, 결과 `.exe`는 **Actions → Artifacts**에 올라갑니다.
+Builds run automatically on GitHub Actions, and the resulting `.exe` is published as a **workflow artifact**.
 
-1. 저장소의 **[Actions](https://github.com/anormal-kim/NetMode/actions/workflows/build.yml)** 탭으로 이동
-2. 최신 **Build** 실행을 클릭
-3. 페이지 아래 **Artifacts**에서 **`netmode-windows-exe`** 다운로드 (zip)
-4. 압축을 풀면 **`netmode-windows-amd64.exe`** (단일 실행 파일, 별도 설치 불필요)
+1. Open the repository's **[Actions](https://github.com/anormal-kim/NetMode/actions/workflows/build.yml)** tab
+2. Click the latest **Build** run
+3. Download **`netmode-windows-exe`** from the **Artifacts** section (a zip file)
+4. Unzip it to get **`netmode-windows-amd64.exe`** — a single standalone executable, no installer needed
 
-`main`에 푸시할 때마다 `core-and-windows` 잡이 실행됩니다:
+Every push to `main` runs the `core-and-windows` job:
 
-- `gofmt` 검사 → `go vet ./...` → `go test ./...` → Windows `.exe` 크로스 컴파일 → Linux 바이너리로 CLI 스모크 테스트 → `netmode-windows-exe` 아티팩트 업로드
+- `gofmt` check → `go vet ./...` → `go test ./...` → cross-compile the Windows `.exe` → smoke-test the CLI with a Linux build → upload the `netmode-windows-exe` artifact
 
-> 참고: v0.1은 아직 코드 서명이 없는 오픈소스 실행 파일이라 Windows SmartScreen이 "알 수 없는 게시자" 경고를 띄울 수 있습니다. "추가 정보 → 실행"을 선택하면 됩니다.
+> Note: v0.1 is an unsigned open-source executable, so Windows SmartScreen may show an "Unknown publisher" warning. Choose "More info → Run anyway".
 
 ---
 
-## Windows에서 사용하기
+## Usage on Windows
 
 ```powershell
-# 1) 도움말 · 버전
+# 1) Help and version
 .\netmode-windows-amd64.exe --help
 .\netmode-windows-amd64.exe --version
 
-# 2) DoH 모드로 로컬 프록시 시작 (기본 127.0.0.1:8080)
+# 2) Start the local proxy in DoH mode (default 127.0.0.1:8080)
 .\netmode-windows-amd64.exe --mode doh
 
-# 3) 다른 터미널에서 프록시를 거쳐 HTTPS 요청 테스트
+# 3) In another terminal, test an HTTPS request through the proxy
 curl.exe -x http://127.0.0.1:8080 https://example.com
 
-# 4) SNI 분할 모드 (기본 2 세그먼트, 더 잘게 쪼개려면 --split-size 4 등)
+# 4) SNI split mode (2 segments by default; use --split-size 4 for finer chunks)
 .\netmode-windows-amd64.exe --mode split --split-size 2
 
-# 5) ECH 광고 확인 모드
+# 5) ECH advertisement check mode
 .\netmode-windows-amd64.exe --mode ech
 
-# 6) 특정 도메인 DNS/ECH 진단만 하고 종료
+# 6) Run DNS/ECH diagnostics for one domain and exit
 .\netmode-windows-amd64.exe --check example.com
 
-# 7) WireGuard 설정 검증/상태 표시 (v0.1은 스텁 — 터널은 열지 않음)
-.\netmode-windows-amd64.exe --mode vpn --vpn-endpoint vpn.example.com:51820 --vpn-public-key <base64-공개키>
+# 7) Validate / display a WireGuard configuration (v0.1 stub — no tunnel is opened)
+.\netmode-windows-amd64.exe --mode vpn --vpn-endpoint vpn.example.com:51820 --vpn-public-key <base64-public-key>
 ```
 
-**프록시 사용**
+**Using the proxy**
 
-- 콘솔에 표시되는 로컬 주소(기본 `http://127.0.0.1:8080`)를 HTTPS 프록시로 설정하면 됩니다.
-- `curl` 예: `curl.exe -x http://127.0.0.1:8080 https://example.com`
-- 브라우저는 실행 파일과 별개로 프록시 설정(또는 프록시 확장)이 필요합니다.
-- 종료는 콘솔에서 `Ctrl+C`.
+- Point your app's HTTPS proxy setting at the local address printed at startup (default `http://127.0.0.1:8080`).
+- `curl` example: `curl.exe -x http://127.0.0.1:8080 https://example.com`
+- Browsers need their own proxy setting (or a proxy extension) separate from this executable.
+- Press `Ctrl+C` in the console to stop.
 
-**Windows 콘솔 한글 표시**: 실행 파일이 시작할 때 콘솔 코드페이지를 UTF-8(65001)로 바꾸므로 cmd.exe·PowerShell에서 한글 상태 메시지가 깨지지 않습니다.
+**Text encoding on Windows consoles**: on startup the executable switches the console to UTF-8 (code page 65001) so box-drawing and punctuation characters render correctly in `cmd.exe` and PowerShell.
 
 ---
 
-## 옵션
+## Options
 
-| 옵션 | 기본값 | 설명 |
+| Flag | Default | Description |
 |---|---|---|
-| `--mode <doh\|split\|ech\|vpn>` | `doh` | 동작 모드 |
-| `--listen <host:port>` | `127.0.0.1:8080` | 로컬 HTTP CONNECT 프록시 주소 |
-| `--doh-url <url>` | `https://cloudflare-dns.com/dns-query` | DoH 엔드포인트 (RFC 8484 JSON API, `application/dns-json`) |
-| `--split-size <2~64>` | `2` | ClientHello를 나눌 TCP 세그먼트 수. `2` = 표준 2분할(SNI 중간 분할), `3` 이상 = 균등 세분할 |
-| `--split-delay-ms <ms>` | `10` | 분할 세그먼트 사이 지연(밀리초) |
-| `--check <도메인>` | (없음) | A/AAAA·HTTPS/ECH 진단만 출력하고 종료 |
-| `--vpn-endpoint <host:port>` | (없음) | WireGuard 엔드포인트 (v0.1 설정/상태 스텁) |
-| `--vpn-public-key <base64>` | (없음) | WireGuard 서버 공개키 (base64로 인코딩된 32바이트) |
-| `--version` | | 버전 출력 |
-| `--help` | | 도움말 출력 |
+| `--mode <doh\|split\|ech\|vpn>` | `doh` | Operating mode |
+| `--listen <host:port>` | `127.0.0.1:8080` | Local HTTP CONNECT proxy address |
+| `--doh-url <url>` | `https://cloudflare-dns.com/dns-query` | DoH endpoint (RFC 8484 JSON API, `application/dns-json`) |
+| `--split-size <2–64>` | `2` | Number of TCP segments for the ClientHello. `2` = standard split inside the SNI hostname; `3+` = finer even chunks |
+| `--split-delay-ms <ms>` | `10` | Delay between split segments in milliseconds |
+| `--check <domain>` | (none) | Print A/AAAA and HTTPS/ECH diagnostics, then exit |
+| `--vpn-endpoint <host:port>` | (none) | WireGuard endpoint (v0.1 configuration/status stub) |
+| `--vpn-public-key <base64>` | (none) | WireGuard server public key (base64-encoded 32 bytes) |
+| `--version` | | Print version |
+| `--help` | | Print help |
 
 ---
 
-## 로컬 빌드 & 테스트
+## Building Locally
 
-Go **1.23+**가 필요합니다. 외부 Go 의존성은 없습니다(표준 라이브러리만 사용).
+Requires **Go 1.23+**. There are no external Go dependencies (standard library only).
 
 ```bash
 cd core
 
-# 포맷 검사 · 정적 검사 · 단위 테스트
+# Format check, static checks, unit tests
 gofmt -l .
 go vet ./...
 go test ./... -count=1 -v
 
-# Windows .exe (amd64) 크로스 컴파일
+# Cross-compile the Windows .exe (amd64)
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" \
   -o dist/netmode-windows-amd64.exe ./cmd/netmode
 
-# 로컬 테스트용 Linux 바이너리
+# Linux binary for local testing
 GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath \
   -o dist/netmode-linux-amd64 ./cmd/netmode
 ./dist/netmode-linux-amd64 --version
@@ -182,75 +182,60 @@ GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath \
 
 ---
 
-## 동작 원리 (간단히)
+## How It Works
 
-**`doh` 모드**
+**`doh` mode**
 
 ```text
-클라이언트 --CONNECT host:port--> NetMode --DoH(JSON) A/AAAA--> IP --TCP 직접 연결--> 대상
-                                  (시스템 DNS 사용 안 함)
+client --CONNECT host:port--> NetMode --DoH(JSON) A/AAAA--> IP --direct TCP--> target
+                                       (system DNS is never used)
 ```
 
-**`split` 모드**
+**`split` mode**
 
-1. 대상 도메인을 DoH로 조회해 IP로 TCP 연결
-2. 클라이언트가 보낸 첫 TLS 레코드(ClientHello)를 읽어 SNI 호스트 이름을 파싱
-3. 기본 2분할: SNI 호스트 이름 중간에서 두 조각으로 나눠 두 번의 TCP `write`로 전송(사이에 지연)
-4. `--split-size N`(3~64): ClientHello를 N개의 균등 조각으로 나눠 전송
-5. 나머지 데이터는 그대로 릴레이. TLS가 아닌 스트림은 분할하지 않고 통과
+1. Resolve the target hostname via DoH and open a TCP connection to a resolved IP
+2. Read the client's first TLS record (the ClientHello) and parse the SNI hostname
+3. Default two-segment split: cut in the middle of the SNI hostname and send the two halves as two separate TCP writes (with a short delay between them)
+4. `--split-size N` (3–64): divide the ClientHello into N evenly sized chunks and send them as separate writes
+5. Relay the rest of the stream unchanged. Non-TLS streams pass through without splitting
 
-**`ech` 모드**
+**`ech` mode**
 
-1. 대상 도메인의 HTTPS(type 65) 레코드를 DoH로 조회
-2. 레코드 데이터에서 `ech="..."`(또는 따옴표 없는 `ech=...`) 파라미터를 탐지
-3. HTTPS 조회가 실패하면 SVCB(type 64)로 폴백
-4. 결과를 콘솔에 표시하고(도메인별 캐시) 일반 TLS로 연결 (v0.1은 ECH 암호화 핸드셰이크 없음)
+1. Query the target domain's HTTPS (type 65) record via DoH
+2. Look for the `ech="..."` (or unquoted `ech=...`) parameter in the record data
+3. If the HTTPS query fails, fall back to SVCB (type 64)
+4. Print the result to the console (cached per domain) and connect with normal TLS — v0.1 does not do an encrypted ECH handshake
 
-**`vpn` 모드**
+**`vpn` mode**
 
-- 엔드포인트(`host:port`), 공개키(base64 32바이트), AllowedIPs(CIDR), MTU를 검증하고 상태를 출력합니다.
-- 터널을 열지 않으며, `VPNTunnel.Start`는 `ErrVPNNotImplemented`를 반환합니다. (v0.2에서 WireGuard 터널 구현 예정)
-
----
-
-## 안전 / 한계
-
-- NetMode는 **교육·개인정보 보호 목적의 일반 네트워크 유틸리티**입니다. 특정 우회 사이트 목록이나 통신사별 회피 페이로드를 내장하지 않으며, 표준 DNS/TLS 동작만 다룹니다.
-- v0.1 프록시에는 인증이 없으므로 **`127.0.0.1`(로컬) 바인딩만 권장**합니다.
-- 로컬 HTTP CONNECT 프록시이므로 `curl`·앱 설정으로 직접 프록시를 지정해야 합니다. 시스템 전체 트래픽을 자동으로 가로채지 않습니다.
-- DoH JSON API(`application/dns-json`)를 사용합니다. 일부 DoH 서버는 이 형식을 지원하지 않을 수 있습니다(Cloudflare·Google·Quad9 등은 지원).
+- Validates endpoint (`host:port`), public key (base64, 32 bytes), allowed IPs (CIDR), and MTU, then prints the status.
+- Does not open a tunnel; `VPNTunnel.Start` returns `ErrVPNNotImplemented`. The actual WireGuard tunnel is planned for v0.2.
 
 ---
 
-## 로드맵
+## Security & Limitations
 
-- [x] **v0.1** — Go 코어(DoH / SNI 분할 / ECH 광고 확인 / VPN 설정 스텁) + Windows 콘솔 `.exe` + GitHub Actions CI(`core-and-windows`, `netmode-windows-exe` 아티팩트)
+- NetMode is a **general-purpose, educational/privacy network utility**. It does not embed lists of circumvention sites or ISP-specific evasion payloads; it only implements standard DNS/TLS behaviour.
+- The v0.1 proxy has no authentication, so binding it to **`127.0.0.1` (localhost) only** is recommended.
+- It is a local HTTP CONNECT proxy: `curl` and apps must be configured to use it. It does not transparently intercept system-wide traffic.
+- It uses the DoH JSON API (`application/dns-json`). Some DoH servers do not implement this format; Cloudflare, Google, and Quad9 do.
+
+---
+
+## Roadmap
+
+- [x] **v0.1** — Go core (DoH / SNI split / ECH advertisement check / VPN config stub) + Windows console `.exe` + GitHub Actions CI (`core-and-windows`, `netmode-windows-exe` artifact)
 - [ ] **v0.2**
-  - WireGuard 터널 통합: 사용자 제공 설정으로 UDP 핸드셰이크·암호화 터널 구현 (예: AWS `t4g.nano` 같은 자가 호스팅 서버 연결)
-  - Windows 트레이/GUI (디자인 확정 후)
-  - ECH 암호화 핸드셰이크 지원 검토 (Go 표준 라이브러리 범위 밖이면 별도 라이브러리 검토)
+  - WireGuard tunnel integration: UDP handshake and encrypted transport using a user-supplied configuration (for example, connecting to a self-hosted server such as an AWS `t4g.nano`)
+  - Windows tray / GUI (once the design is settled)
+  - Evaluate real ECH handshake support (if it is out of reach for the Go standard library, consider a dedicated library)
 - [ ] **Phase 2 — Android `.apk`**
-  - Android Gradle/Kotlin 앱(minSdk 26, targetSdk 35)에 **`gomobile bind`**로 `core`를 바인딩해 같은 4가지 모드를 제공
-  - Kotlin `VpnService`(`NetModeVpnService`)로 VPN 권한·인터페이스 연동
-  - GitHub Actions에 `android-apk` 잡을 추가해 debug `.apk` 아티팩트 생성
+  - Android Gradle/Kotlin app (minSdk 26, targetSdk 35) that provides the same four modes by binding `core` with **`gomobile bind`**
+  - Kotlin `VpnService` (`NetModeVpnService`) for VPN permission and interface wiring
+  - Add an `android-apk` job to GitHub Actions that produces a debug `.apk` artifact
 
 ---
 
-## 라이선스
+## License
 
 [MIT](LICENSE) © 2026 anormal-kim
-
----
-
-## English summary
-
-**NetMode** is a mode-selectable network utility: a dependency-free Go core plus a Windows console `.exe` that runs a local HTTP CONNECT proxy with four modes:
-
-- **`doh`** — resolves every CONNECT target via DNS-over-HTTPS (JSON API, `application/dns-json`) and dials the resolved IP directly.
-- **`split`** — splits each TLS ClientHello across multiple TCP writes (default: two segments cut inside the SNI hostname; `--split-size 3..64` for finer chunks).
-- **`ech`** — checks HTTPS (type 65) records for the `ech` SvcParam (with SVCB type 64 fallback) and reports whether the domain advertises ECH, then relays as normal TLS. **v0.1 does not perform the encrypted ECH handshake.**
-- **`vpn`** — validates and reports a user-supplied WireGuard configuration (endpoint, public key, allowed IPs, MTU). **v0.1 is a configuration/status stub only; no tunnel is opened.**
-
-Also included: `--check <domain>` DNS/ECH diagnostics, comprehensive unit tests (`go test ./...`), and a GitHub Actions workflow (`core-and-windows`) that tests the code and publishes the `netmode-windows-amd64.exe` build as the `netmode-windows-exe` artifact.
-
-The Windows GUI/tray and the Android `.apk` (via `gomobile bind` + Kotlin `VpnService`) are planned for later phases. Licensed under MIT.

@@ -136,7 +136,7 @@ func TestProxyModesEndToEnd(t *testing.T) {
 			if !strings.Contains(logText, "CONNECT netmode.test:"+originPort) {
 				t.Errorf("proxy log missing CONNECT line:\n%s", logText)
 			}
-			if mode == ModeECH && !strings.Contains(logText, "ECH 광고됨") {
+			if mode == ModeECH && !strings.Contains(logText, "ECH advertised") {
 				t.Errorf("ech mode log missing ECH advertisement report:\n%s", logText)
 			}
 		})
@@ -192,7 +192,7 @@ func TestProxyUnknownDomainReturnsBadGateway(t *testing.T) {
 		_ = resp.Body.Close()
 		t.Fatal("expected an error for an unresolvable domain")
 	}
-	if !strings.Contains(logs.String(), "연결 실패") {
+	if !strings.Contains(logs.String(), "connection failed") {
 		t.Errorf("proxy log missing connection failure:\n%s", logs.String())
 	}
 }

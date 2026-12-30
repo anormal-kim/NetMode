@@ -102,7 +102,7 @@ func (t *VPNTunnel) Status() VPNStatus {
 			Configured: true,
 			Endpoint:   t.cfg.Endpoint,
 			PublicKey:  t.cfg.PublicKey,
-			Message:    "WireGuard 설정 확인됨. 실제 터널 연결은 v0.2에서 지원됩니다 (v0.1은 설정/상태 스텁).",
+			Message:    "WireGuard configuration looks valid. The actual tunnel connection is planned for v0.2 (v0.1 is a configuration/status stub).",
 		}
 	}
 	return VPNStatus{
@@ -110,7 +110,7 @@ func (t *VPNTunnel) Status() VPNStatus {
 		Configured: false,
 		Endpoint:   t.cfg.Endpoint,
 		PublicKey:  t.cfg.PublicKey,
-		Message:    "WireGuard 엔드포인트가 설정되지 않았습니다 (v0.1은 설정/상태 스텁). --vpn-endpoint 와 --vpn-public-key 로 설정을 확인할 수 있습니다.",
+		Message:    "WireGuard endpoint is not configured (v0.1 is a configuration/status stub). Use --vpn-endpoint and --vpn-public-key to validate a configuration.",
 	}
 }
 

@@ -95,7 +95,7 @@ func TestCheckECHAdvertises(t *testing.T) {
 	if len(info.HTTPSRecords) != 1 {
 		t.Errorf("HTTPSRecords = %+v", info.HTTPSRecords)
 	}
-	if !strings.Contains(info.Summary(), "ECH 광고됨") {
+	if !strings.Contains(info.Summary(), "ECH advertised") {
 		t.Errorf("Summary() = %q", info.Summary())
 	}
 }
@@ -124,7 +124,7 @@ func TestCheckECHNotAdvertised(t *testing.T) {
 	if len(info.HTTPSRecords) != 1 {
 		t.Errorf("HTTPSRecords = %+v", info.HTTPSRecords)
 	}
-	if !strings.Contains(info.Summary(), "광고 없음") {
+	if !strings.Contains(info.Summary(), "no ECH advertised") {
 		t.Errorf("Summary() = %q", info.Summary())
 	}
 }

@@ -35,7 +35,7 @@ func TestRunHelp(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit code = %d, want 0", code)
 	}
-	for _, want := range []string{"사용법", "--mode", "--check", "--split-size", "vpn"} {
+	for _, want := range []string{"Usage", "--mode", "--check", "--split-size", "vpn"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("help output missing %q", want)
 		}
@@ -51,12 +51,12 @@ func TestRunRejectsBadInput(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"invalid mode", []string{"--mode", "bogus"}, "설정 오류"},
-		{"invalid split size", []string{"--mode", "split", "--split-size", "1"}, "설정 오류"},
-		{"invalid listen", []string{"--listen", "127.0.0.1"}, "설정 오류"},
-		{"invalid vpn endpoint", []string{"--mode", "vpn", "--vpn-endpoint", "vpn.example.com"}, "설정 오류"},
-		{"invalid vpn key", []string{"--mode", "vpn", "--vpn-public-key", "not-base64"}, "설정 오류"},
-		{"unknown positional argument", []string{"extra"}, "알 수 없는 인자"},
+		{"invalid mode", []string{"--mode", "bogus"}, "Configuration error"},
+		{"invalid split size", []string{"--mode", "split", "--split-size", "1"}, "Configuration error"},
+		{"invalid listen", []string{"--listen", "127.0.0.1"}, "Configuration error"},
+		{"invalid vpn endpoint", []string{"--mode", "vpn", "--vpn-endpoint", "vpn.example.com"}, "Configuration error"},
+		{"invalid vpn key", []string{"--mode", "vpn", "--vpn-public-key", "not-base64"}, "Configuration error"},
+		{"unknown positional argument", []string{"extra"}, "Unknown argument"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -77,7 +77,7 @@ func TestRunVPNStatusStub(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit code = %d, want 0 (stderr: %s)", code, errOut)
 	}
-	for _, want := range []string{"WireGuard VPN", "설정 확인됨", "vpn.example.com:51820", "v0.2", "v0.1"} {
+	for _, want := range []string{"WireGuard VPN", "Status       : configured", "vpn.example.com:51820", "v0.2", "v0.1"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("vpn status output missing %q:\n%s", want, out)
 		}
@@ -87,8 +87,8 @@ func TestRunVPNStatusStub(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("unconfigured vpn exit code = %d, want 0", code)
 	}
-	if !strings.Contains(out, "미설정") {
-		t.Errorf("unconfigured vpn output missing 미설정:\n%s", out)
+	if !strings.Contains(out, "Status       : not configured") {
+		t.Errorf("unconfigured vpn output missing 'not configured':\n%s", out)
 	}
 }
 
@@ -129,11 +129,11 @@ func TestRunCheckWithDoH(t *testing.T) {
 		t.Fatalf("check ech.test exit code = %d, stderr=%s", code, errOut)
 	}
 	for _, want := range []string{
-		"DNS/ECH 진단: ech.test",
-		"A        : 203.0.113.10",
-		`HTTPS    : 1 . alpn=h2 ech="AEn+FAKECONFIG"`,
-		"ECH      : 광고됨 - ech=AEn+FAKECONFIG",
-		"실제 ECH 암호화 핸드셰이크는 하지 않습니다",
+		"DNS/ECH diagnostics: ech.test",
+		"A          : 203.0.113.10",
+		`HTTPS      : 1 . alpn=h2 ech="AEn+FAKECONFIG"`,
+		"ECH        : advertised - ech=AEn+FAKECONFIG",
+		"encrypted ECH handshake",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("check output missing %q:\n%s", want, out)
@@ -144,7 +144,7 @@ func TestRunCheckWithDoH(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("check noech.test exit code = %d", code)
 	}
-	if !strings.Contains(out, "ECH      : 광고 안 함") {
+	if !strings.Contains(out, "ECH        : not advertised") {
 		t.Errorf("check output for no-ECH domain:\n%s", out)
 	}
 }
@@ -157,7 +157,7 @@ func TestRunCheckFailureReturnsNonZero(t *testing.T) {
 	if code != 1 {
 		t.Errorf("exit code = %d, want 1", code)
 	}
-	for _, want := range []string{"조회 실패", "NXDOMAIN"} {
+	for _, want := range []string{"lookup failed", "NXDOMAIN"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("failure output missing %q:\n%s", want, out)
 		}

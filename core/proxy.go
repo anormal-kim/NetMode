@@ -107,7 +107,7 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	upstream, err := p.dialUpstream(dialCtx, host, port)
 	if err != nil {
-		p.logger.Printf("[%s] %s:%s 연결 실패: %v", p.cfg.Mode, host, port, err)
+		p.logger.Printf("[%s] %s:%s connection failed: %v", p.cfg.Mode, host, port, err)
 		http.Error(w, "NetMode upstream connection failed: "+err.Error(), http.StatusBadGateway)
 		return
 	}
@@ -194,16 +194,16 @@ func (p *Proxy) reportECH(ctx context.Context, host string) {
 	defer cancel()
 	info, err := CheckECH(checkCtx, p.resolver, host)
 	if err != nil {
-		p.logger.Printf("[ech] %s: ECH 조회 실패 (%v) -> 일반 TLS로 연결합니다", host, err)
+		p.logger.Printf("[ech] %s: ECH lookup failed (%v) -> connecting with normal TLS", host, err)
 		return
 	}
 	p.mu.Lock()
 	p.echCache[host] = info
 	p.mu.Unlock()
 	if info.AdvertisesECH {
-		p.logger.Printf("[ech] %s: HTTPS 레코드에 ECH 광고됨 (ech=%s...) -> v0.1은 광고만 확인하고 일반 TLS로 연결합니다", host, shortValue(info.ECHConfigList, 24))
+		p.logger.Printf("[ech] %s: ECH advertised in HTTPS record (ech=%s...) -> v0.1 only reports the advertisement and connects with normal TLS", host, shortValue(info.ECHConfigList, 24))
 	} else {
-		p.logger.Printf("[ech] %s: HTTPS/SVCB 레코드에 ECH 광고 없음 -> 일반 TLS로 연결합니다", host)
+		p.logger.Printf("[ech] %s: no ECH advertised in HTTPS/SVCB records -> connecting with normal TLS", host)
 	}
 }
 
