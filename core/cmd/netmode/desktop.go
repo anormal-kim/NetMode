@@ -44,8 +44,8 @@ var (
 	startHeartbeatWatch     = watchFirstHeartbeat
 	desktopLogInit          = initDesktopLog
 	startDesktopUpdateCheck = func(srv *gui.Server) { go srv.CheckUpdateInBackground(context.Background()) }
-	firstHeartbeatTimeout   = 12 * time.Second
-	secondHeartbeatTimeout  = 15 * time.Second
+	firstHeartbeatTimeout   = 18 * time.Second
+	secondHeartbeatTimeout  = 18 * time.Second
 	heartbeatPollInterval   = 200 * time.Millisecond
 
 	// desktopConfigDir overrides the settings directory (used by tests).

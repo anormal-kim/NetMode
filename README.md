@@ -92,7 +92,7 @@ When a newer GitHub release exists (or after pressing **Check for updates**), a 
 - The window loads `http://127.0.0.1:<random port>/?token=<session token>` in an Edge/Chrome `--app` window (`--window-size=1120,630`).
 - NetMode does **not** tie its lifetime to the browser process. If Edge or Chrome is already running, the launched process hands the URL to the existing instance and exits within a second — the server keeps running and waits for the page.
 - The page sends a heartbeat every 2 seconds. Closing the window sends a goodbye beacon; NetMode waits 2.5 s for fresh heartbeats (a page reload keeps the app alive) and then shuts down, stopping the proxy. A reload does not quit the app.
-- If no page heartbeat arrives within 12 s after launch, NetMode opens the address in the system default browser; if that still does not connect, it shows a native dialog with the address to open manually.
+- If no page heartbeat arrives within 18 s after launch, NetMode opens the address in the system default browser; if that still does not connect, it shows a native dialog with the address to open manually.
 
 **Desktop startup errors are never silent**: failures go to stderr, to `startup.log` in the NetMode settings folder, and to a native Windows `MessageBoxW` dialog.
 
