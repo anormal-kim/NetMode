@@ -4,6 +4,8 @@
 
 **A mode-selectable network utility** — one dependency-free Go core with native Windows desktop and Android apps, for DNS-over-HTTPS, TLS ClientHello (SNI) splitting, and ECH advertisement checks.
 
+**Website:** [https://netmode.dpdns.org](https://netmode.dpdns.org) — source in [`docs/`](docs/) (static HTML/CSS/JS, no trackers).
+
 > **v0.3** replaces the v0.2 browser-hosted UI with a native **C# / .NET 8 WPF** Windows desktop app (`windows-wpf/`) that ships as one self-contained `NetMode.exe`, adds a **safe automatic Windows System Proxy** (with crash recovery), a **system tray icon**, and bundles the Go proxy engine `netmode-core.exe` inside `NetMode-Setup.exe`.
 >
 > **v0.4.0 (Android)** adds a native Android app (`android/`, Kotlin, Android 10+) built from the very same Go core through `gomobile bind` — a `VpnService` that advertises NetMode's local HTTP proxy to Android, with the same Welcome screen, signature line, Connect circle, mode selector, timer and menu. See [The Android App](#the-android-app-vpnservice--go-core).
@@ -234,6 +236,10 @@ NetMode/
 │   ├── bind/                        # Go module binding ../core with gomobile (package mobile: Start/Stop/IsRunning/Protector)
 │   ├── scripts/build-core-aar.sh    # gomobile bind -> app/libs/netmode.aar (not checked in)
 │   └── README.md                    # Android architecture, honest scope and build steps
+├── docs/                            # Official website (https://netmode.dpdns.org) — static HTML/CSS/JS, no trackers
+│   ├── index.html                   # Single-page site: hero, download cards (Windows + Android), modes, FAQ
+│   ├── styles.css / app.js          # Styles and GitHub Releases lookup (no dependencies, no cookies)
+│   └── assets/                      # Icons, illustrations, OG card, self-hosted Inter font
 ├── .gitignore
 ├── LICENSE                          # MIT
 └── README.md

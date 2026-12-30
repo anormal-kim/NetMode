@@ -1,8 +1,8 @@
 /* ==========================================================================
    NetMode — official site script
-   - Live GitHub Releases lookup with a static v0.3.1 fallback
-   - Copyable SHA-256 checksum
-   - Interactive Connect / Disconnect demo with the signature arch -> mint line
+   - Live GitHub Releases lookup for both platform assets (NetMode-Setup.exe
+     and NetMode.apk) with a static v0.4.0 fallback and /releases/latest links
+   - Copyable SHA-256 checksums, one per platform
    - Header scroll state, scroll-spy, and scroll reveal
    No dependencies. No trackers. No cookies.
    ========================================================================== */
@@ -12,18 +12,42 @@
 
   const REPO = 'anormal-kim/NetMode';
   const API_URL = `https://api.github.com/repos/${REPO}/releases/latest`;
+  const RELEASES_URL = `https://github.com/${REPO}/releases/latest`;
 
   // Static fallback so the page works offline and when the API is rate-limited.
   const FALLBACK = {
-    version: 'v0.3.1',
-    size: 50621133,
-    sha256: 'e4c2e06049dd0781facf3efb06d80e98fa3f321d4b5501a31c7b024ff69e7bbc',
-    url: `https://github.com/${REPO}/releases/download/v0.3.1/NetMode-Setup.exe`,
-    name: 'NetMode v0.3.1',
-    publishedAt: '2026-12-30T08:29:46Z',
+    version: 'v0.4.0',
+    name: 'NetMode v0.4.0',
+    publishedAt: '2026-12-30T10:57:52Z',
+    windows: {
+      size: 50106448,
+      sha256: '3bca1c2757341d4312ceed71c012d846f67cf05ce6cbcf24083b0c98997f9945',
+      url: `https://github.com/${REPO}/releases/download/v0.4.0/NetMode-Setup.exe`,
+    },
+    android: {
+      size: 18481078,
+      sha256: 'cd2aa08623692ac8ce81f1fa4c63b8c3f515d7c21f91005477e5ad98113f383d',
+      url: `https://github.com/${REPO}/releases/download/v0.4.0/NetMode.apk`,
+    },
   };
 
-  const release = { ...FALLBACK };
+  const PLATFORMS = ['windows', 'android'];
+  const ASSET_PATTERNS = {
+    windows: /^NetMode-Setup\.exe$/i,
+    android: /^NetMode\.apk$/i,
+  };
+  const ASSET_NAMES = {
+    windows: 'NetMode-Setup.exe',
+    android: 'NetMode.apk',
+  };
+
+  const release = {
+    version: FALLBACK.version,
+    name: FALLBACK.name,
+    publishedAt: FALLBACK.publishedAt,
+    windows: { ...FALLBACK.windows, version: FALLBACK.version },
+    android: { ...FALLBACK.android, version: FALLBACK.version },
+  };
 
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
@@ -66,59 +90,82 @@
     }
   }
 
+  function assetFrom(assets, platform, tag) {
+    const pattern = ASSET_PATTERNS[platform];
+    const asset = assets.find((a) => a && typeof a.name === 'string' && pattern.test(a.name));
+    if (!asset || !isSafeReleaseUrl(asset.browser_download_url)) return null;
+
+    let sha256 = '';
+    if (typeof asset.digest === 'string' && /^sha256:[0-9a-f]{64}$/i.test(asset.digest)) {
+      sha256 = asset.digest.slice('sha256:'.length).toLowerCase();
+    } else if (tag === FALLBACK.version) {
+      sha256 = FALLBACK[platform].sha256;
+    }
+
+    return {
+      version: tag,
+      size: Number(asset.size) || 0,
+      sha256,
+      url: asset.browser_download_url,
+    };
+  }
+
   function normalizeRelease(api) {
     if (!api || typeof api !== 'object' || api.draft || api.prerelease) return null;
     const tag = String(api.tag_name || '').trim();
     if (!/^v\d+(\.\d+)*([-.][0-9A-Za-z.-]+)?$/.test(tag)) return null;
 
     const assets = Array.isArray(api.assets) ? api.assets : [];
-    const setup =
-      assets.find((a) => a && typeof a.name === 'string' && /^NetMode-Setup\.exe$/i.test(a.name)) ||
-      assets.find((a) => a && typeof a.name === 'string' && /\.exe$/i.test(a.name));
-    if (!setup || !isSafeReleaseUrl(setup.browser_download_url)) return null;
-
-    let sha256 = '';
-    if (typeof setup.digest === 'string' && /^sha256:[0-9a-f]{64}$/i.test(setup.digest)) {
-      sha256 = setup.digest.slice('sha256:'.length).toLowerCase();
-    } else if (tag === FALLBACK.version) {
-      sha256 = FALLBACK.sha256;
-    }
+    const windows = assetFrom(assets, 'windows', tag);
+    const android = assetFrom(assets, 'android', tag);
+    if (!windows && !android) return null;
 
     return {
       version: tag,
-      size: Number(setup.size) || 0,
-      sha256,
-      url: setup.browser_download_url,
       name: typeof api.name === 'string' && api.name.trim() ? api.name.trim() : tag,
       publishedAt: typeof api.published_at === 'string' ? api.published_at : '',
+      windows,
+      android,
     };
+  }
+
+  function applyPlatform(platform, data) {
+    // Without a matching asset the button keeps working via the Releases page.
+    $$(`[data-download-${platform}]`).forEach((a) => { a.href = data ? data.url : RELEASES_URL; });
+    if (!data) return;
+
+    if (data.version) {
+      $$(`[data-version-${platform}]`).forEach((el) => { el.textContent = data.version; });
+    }
+
+    const sizeText = formatSize(data.size);
+    if (sizeText) $$(`[data-size-${platform}]`).forEach((el) => { el.textContent = sizeText; });
+
+    const hasSha = Boolean(data.sha256);
+    $$(`[data-sha-${platform}]`).forEach((el) => {
+      el.textContent = hasSha ? data.sha256 : 'Not published yet';
+    });
+    $$(`[data-copy="${platform}"]`).forEach((btn) => {
+      btn.disabled = !hasSha;
+      btn.setAttribute(
+        'aria-label',
+        hasSha
+          ? `Copy SHA-256 checksum of ${ASSET_NAMES[platform]} (${data.version || release.version})`
+          : 'No checksum published yet'
+      );
+    });
   }
 
   function applyRelease(rel) {
     release.version = rel.version;
-    release.url = rel.url;
     release.name = rel.name || rel.version;
-    if (rel.size > 0) release.size = rel.size;
-    if (rel.sha256) release.sha256 = rel.sha256;
     if (rel.publishedAt) release.publishedAt = rel.publishedAt;
 
     $$('[data-version]').forEach((el) => { el.textContent = release.version; });
 
-    const sizeText = formatSize(release.size);
-    if (sizeText) $$('[data-size]').forEach((el) => { el.textContent = sizeText; });
-
-    $$('[data-download]').forEach((a) => { a.href = release.url; });
-
-    const hasSha = Boolean(rel.sha256);
-    $$('[data-sha]').forEach((el) => {
-      el.textContent = hasSha ? release.sha256 : 'Not published yet';
-    });
-    $$('[data-copy]').forEach((btn) => {
-      btn.disabled = !hasSha;
-      btn.setAttribute(
-        'aria-label',
-        hasSha ? `Copy SHA-256 checksum of ${release.version}` : 'No checksum published yet'
-      );
+    PLATFORMS.forEach((platform) => {
+      if (rel[platform]) release[platform] = { ...rel[platform] };
+      applyPlatform(platform, rel[platform] || null);
     });
   }
 
@@ -190,7 +237,7 @@
         prependReleaseNote(rel);
       }
     } catch (_) {
-      /* Offline or rate-limited — the static v0.3.1 fallback stays in place. */
+      /* Offline or rate-limited — the static v0.4.0 fallback stays in place. */
     } finally {
       clearTimeout(timer);
     }
@@ -228,16 +275,18 @@
   function initCopy() {
     const live = $('#copy-live');
     $$('[data-copy]').forEach((btn) => {
+      const platform = btn.getAttribute('data-copy');
       let resetTimer = 0;
       const label = $('.copy-label', btn);
       btn.addEventListener('click', async () => {
-        if (!release.sha256) return;
-        const ok = await copyText(release.sha256);
+        const entry = release[platform];
+        if (!entry || !entry.sha256) return;
+        const ok = await copyText(entry.sha256);
         btn.classList.toggle('copied', ok);
         if (label) label.textContent = ok ? 'Copied!' : 'Ctrl+C';
         if (live) {
           live.textContent = ok
-            ? 'SHA-256 checksum copied to clipboard.'
+            ? `SHA-256 checksum of ${ASSET_NAMES[platform]} copied to clipboard.`
             : 'Copy failed. Select the checksum and copy it manually.';
         }
         clearTimeout(resetTimer);
@@ -248,206 +297,6 @@
         }, 1800);
       });
     });
-  }
-
-  /* ------------------------------------------------------------------
-     Interactive demo: arch -> flat glowing mint dashed line + timer
-     Geometry mirrors the WPF app (560 x 262 scene, arch height 152).
-     ------------------------------------------------------------------ */
-
-  const GEO = { W: 560, YB: 238, CX: 280, R: 84, H: 152, S: 46, K: 0.5523 };
-  const ARCH_LIFT = 1;
-  const FLAT_LIFT = 0;
-  const MORPH_MS = 620;
-  const MODE_LABEL = { doh: 'DoH', split: 'SNI Split', ech: 'ECH' };
-
-  function linePath(lift) {
-    const { W, YB, CX, R, H, S, K } = GEO;
-    const xl = CX - R;
-    const xr = CX + R;
-    const n = (v) => String(Math.round(v * 100) / 100);
-    const Y = (h) => n(YB - lift * h);
-    return [
-      'M 0', Y(0),
-      'L', n(xl - S), Y(0),
-      'C', n(xl - S * 0.45), Y(0), n(xl), Y(S * 0.45), n(xl), Y(S),
-      'L', n(xl), Y(H - R),
-      'C', n(xl), Y(H - R + R * K), n(CX - R * K), Y(H), n(CX), Y(H),
-      'C', n(CX + R * K), Y(H), n(xr), Y(H - R + R * K), n(xr), Y(H - R),
-      'L', n(xr), Y(S),
-      'C', n(xr), Y(S * 0.45), n(xr + S * 0.45), Y(0), n(xr + S), Y(0),
-      'L', n(W), Y(0),
-    ].join(' ');
-  }
-
-  // cubic-bezier(0.65, 0, 0.35, 1) — the app's morph curve.
-  function cubicBezier(x1, y1, x2, y2) {
-    const cx = 3 * x1;
-    const bx = 3 * (x2 - x1) - cx;
-    const ax = 1 - cx - bx;
-    const cy = 3 * y1;
-    const by = 3 * (y2 - y1) - cy;
-    const ay = 1 - cy - by;
-    const sampleX = (t) => ((ax * t + bx) * t + cx) * t;
-    const sampleY = (t) => ((ay * t + by) * t + cy) * t;
-    const slopeX = (t) => (3 * ax * t + 2 * bx) * t + cx;
-    return (x) => {
-      if (x <= 0) return 0;
-      if (x >= 1) return 1;
-      let t = x;
-      for (let i = 0; i < 6; i += 1) {
-        const d = sampleX(t) - x;
-        if (Math.abs(d) < 1e-5) break;
-        const s = slopeX(t);
-        if (Math.abs(s) < 1e-6) break;
-        t -= d / s;
-      }
-      t = Math.min(1, Math.max(0, t));
-      return sampleY(t);
-    };
-  }
-  const easeMorph = cubicBezier(0.65, 0, 0.35, 1);
-
-  function initDemo() {
-    const demo = $('#demo');
-    if (!demo) return;
-
-    const line = $('#demoLine');
-    const glow = $('#demoGlow');
-    const connectBtn = $('#demo-connect');
-    const title = $('#demo-status-title');
-    const timerEl = $('#demo-timer');
-    const modeButtons = $$('.demo-mode', demo);
-
-    let state = 'disconnected';
-    let mode = 'doh';
-    let lift = ARCH_LIFT;
-    let morphRaf = 0;
-    let connectingTimer = 0;
-    let tickTimer = 0;
-    let startedAt = 0;
-
-    const drawLine = () => {
-      const d = linePath(lift);
-      if (line) line.setAttribute('d', d);
-      if (glow) glow.setAttribute('d', d);
-    };
-
-    const animateLift = (target) => {
-      if (reduceMotion.matches) {
-        lift = target;
-        drawLine();
-        return;
-      }
-      cancelAnimationFrame(morphRaf);
-      const from = lift;
-      const start = performance.now();
-      const step = (now) => {
-        const k = Math.min(1, (now - start) / MORPH_MS);
-        lift = from + (target - from) * easeMorph(k);
-        drawLine();
-        if (k < 1) morphRaf = requestAnimationFrame(step);
-      };
-      morphRaf = requestAnimationFrame(step);
-    };
-
-    const formatElapsed = (ms) => {
-      const total = Math.max(0, Math.floor(ms / 1000));
-      const h = String(Math.floor(total / 3600)).padStart(2, '0');
-      const m = String(Math.floor((total % 3600) / 60)).padStart(2, '0');
-      const s = String(total % 60).padStart(2, '0');
-      return `${h}:${m}:${s}`;
-    };
-
-    const paintTimer = () => {
-      if (!timerEl) return;
-      timerEl.textContent = formatElapsed(state === 'connected' ? Date.now() - startedAt : 0);
-    };
-
-    const stopTimer = () => {
-      clearInterval(tickTimer);
-      tickTimer = 0;
-    };
-
-    const startTimer = () => {
-      stopTimer();
-      startedAt = Date.now();
-      paintTimer();
-      tickTimer = window.setInterval(paintTimer, 250);
-    };
-
-    const flashTitle = () => {
-      if (!title) return;
-      title.classList.remove('swap');
-      void title.offsetWidth; /* restart the animation */
-      title.classList.add('swap');
-    };
-
-    const render = () => {
-      demo.dataset.state = state;
-      demo.dataset.mode = mode;
-      if (title) {
-        if (state === 'connected') title.textContent = `Connected · ${MODE_LABEL[mode]}`;
-        else if (state === 'connecting') title.textContent = 'Connecting...';
-        else title.textContent = 'Not connected...';
-      }
-      if (connectBtn) {
-        connectBtn.setAttribute('aria-label', state === 'connected' ? 'Disconnect demo' : 'Connect demo');
-      }
-      modeButtons.forEach((b) => {
-        const on = b.dataset.mode === mode;
-        b.classList.toggle('is-active', on);
-        b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      });
-    };
-
-    const setMode = (next) => {
-      if (!MODE_LABEL[next] || next === mode) return;
-      mode = next;
-      render();
-      flashTitle();
-    };
-
-    const disconnect = () => {
-      clearTimeout(connectingTimer);
-      stopTimer();
-      state = 'disconnected';
-      paintTimer();
-      animateLift(ARCH_LIFT);
-      render();
-      flashTitle();
-    };
-
-    const connect = () => {
-      if (state !== 'disconnected') return;
-      state = 'connecting';
-      render();
-      flashTitle();
-      animateLift(FLAT_LIFT);
-      clearTimeout(connectingTimer);
-      connectingTimer = window.setTimeout(() => {
-        if (state !== 'connecting') return;
-        state = 'connected';
-        startTimer();
-        render();
-        flashTitle();
-      }, 700);
-    };
-
-    if (connectBtn) {
-      connectBtn.addEventListener('click', () => {
-        if (state === 'disconnected') connect();
-        else disconnect();
-      });
-    }
-
-    modeButtons.forEach((b) => {
-      b.addEventListener('click', () => setMode(b.dataset.mode));
-    });
-
-    drawLine();
-    paintTimer();
-    render();
   }
 
   /* ------------------------------------------------------------------
@@ -523,7 +372,6 @@
      ------------------------------------------------------------------ */
 
   initCopy();
-  initDemo();
   initHeader();
   initScrollSpy();
   initReveal();
