@@ -2,9 +2,11 @@
 
 [![Build](https://github.com/anormal-kim/NetMode/actions/workflows/build.yml/badge.svg)](https://github.com/anormal-kim/NetMode/actions/workflows/build.yml)
 
-**A mode-selectable network utility** — one dependency-free Go core with a native Windows desktop app, for DNS-over-HTTPS, TLS ClientHello (SNI) splitting, and ECH advertisement checks.
+**A mode-selectable network utility** — one dependency-free Go core with native Windows desktop and Android apps, for DNS-over-HTTPS, TLS ClientHello (SNI) splitting, and ECH advertisement checks.
 
 > **v0.3** replaces the v0.2 browser-hosted UI with a native **C# / .NET 8 WPF** Windows desktop app (`windows-wpf/`) that ships as one self-contained `NetMode.exe`, adds a **safe automatic Windows System Proxy** (with crash recovery), a **system tray icon**, and bundles the Go proxy engine `netmode-core.exe` inside `NetMode-Setup.exe`.
+>
+> **v0.4.0 (Android)** adds a native Android app (`android/`, Kotlin, Android 10+) built from the very same Go core through `gomobile bind` — a `VpnService` that advertises NetMode's local HTTP proxy to Android, with the same Welcome screen, signature line, Connect circle, mode selector, timer and menu. See [The Android App](#the-android-app-vpnservice--go-core).
 
 ---
 
@@ -23,7 +25,7 @@
 | Go core supervisor | ✅ Working | `NetMode.exe` launches `netmode-core.exe` from its own folder, waits until `127.0.0.1:<port>` is listening, reports crashes, and kills the engine on Disconnect / Exit |
 | Update check | ✅ Working | `Check for updates` calls `https://api.github.com/repos/anormal-kim/NetMode/releases/latest`; when a newer release exists a native Yes/No dialog offers to open the release page — only URLs under `https://github.com/anormal-kim/NetMode/` are ever opened |
 | `NetMode-Setup.exe` installer | ✅ Working | `installer/NetMode.iss` (Inno Setup 6) packages `NetMode.exe` + `netmode-core.exe` + `NetMode.ico`; built by the `windows-wpf-installer` CI job |
-| Android `.apk` | 🚧 Phase 2 (roadmap) | See [Roadmap](#roadmap) |
+| Android app (`.apk`) | ✅ Working (v0.4.0, Android 10+) | `android/` — Kotlin app + `VpnService` that advertises `127.0.0.1:<port>` as the system HTTP proxy (API 29+) + the Go core bound with `gomobile bind`; see [The Android App](#the-android-app-vpnservice--go-core) |
 
 **What v0.3 does NOT do (honest scope)**
 
@@ -32,6 +34,12 @@
 - It does **not** proxy plain HTTP requests (`GET http://...` returns 405). It is an HTTPS `CONNECT` tunnel proxy.
 - It does **not** save browsing history or traffic logs to disk.
 - It does **not** change or delete your existing proxy settings on uninstall — the Windows proxy is restored whenever NetMode disconnects or exits (see below).
+
+**What the Android app does NOT do (honest scope)**
+
+- **It does not forward raw packets.** The `VpnService` interface exists to publish NetMode's local HTTP proxy to Android (`VpnService.Builder.setHttpProxy`, Android 10 / API 29+). Only an unused reserved `/32` is routed into the TUN and that traffic is drained and discarded. Apps that **ignore the Android HTTP proxy setting** — many games, raw-socket tools, custom stacks and QUIC/HTTP-3-only traffic — connect directly and do **not** go through NetMode. System DNS is not captured either.
+- It needs **Android 10 (API 29) or newer** for the tunnel. The app still installs on Android 8.0+ (API 26) and says so when you press Connect on an older device.
+- Like the Windows build, `ech` mode only **reports** ECH advertisement and connects with standard TLS.
 
 ---
 
@@ -101,6 +109,22 @@ Settings are validated in the UI (DoH URL must be `https://` or `http://` with a
 
 ---
 
+## The Android App (VpnService + Go core)
+
+Native Android app in `android/` (Kotlin + AndroidX, `minSdk 26`, `targetSdk 35`, version `0.4.0`), backed by the same dependency-free Go core through **`gomobile bind`** (`android/bind/` → `netmode.aar`, ABIs `arm64-v8a` and `armeabi-v7a`).
+
+- **Same look, mobile layout** — first-launch **`Welcome to Net. MODE`** screen with the bundled illustration and the navy **`Let's Go`** button (stored in private `SharedPreferences`, **Reset Welcome Screen** in the menu brings it back); sky-blue main screen with the **`NET. Mode`** mark, the signature line that morphs in 0.62 s from a rounded arch into a flowing mint dashed line, the circular **Connect** button with mint ring and pulse rings, the mode pill (`DoH` / `SNI Split` / `ECH`), the **`Connected · <mode>`** status with `Local proxy · 127.0.0.1:<port>`, the live `00:00:00` timer and the `home` / `menu` bottom bar.
+- **Menu sheet** — default mode, DoH server URL, SNI split segment size (stepper 2–64), local proxy port (1024–65535), **Save changes**, **Check for updates** (GitHub latest release; a newer release offers to open its release page, only `https://github.com/anormal-kim/NetMode/...` URLs are ever opened), **Open Releases**, version + honest scope note, **Reset Welcome Screen** and the GitHub repository link. Saving while connected restarts the engine with the new settings.
+- **How the VPN is wired** — `NetModeVpnService` calls `VpnService.Builder.setHttpProxy(ProxyInfo.buildDirectProxy("127.0.0.1", port))` (API 29+), adds an unused reserved `/32` route (`198.51.100.0/32`) whose traffic a drain thread reads and discards (no packet forwarding), excludes NetMode itself with `addDisallowedApplication`, and starts the Go proxy on `127.0.0.1:<port>` in the selected mode. The engine's own sockets go through a `Protector` callback into `VpnService.protect(fd)` so they always bypass the VPN.
+- **Foreground service** — `foregroundServiceType="specialUse"` (subtype `vpn`) with the `FOREGROUND_SERVICE_SPECIAL_USE` permission; the ongoing notification shows the mode and a live chronometer and has a **Disconnect** action.
+- **Clean cleanup** — **Disconnect**, revoking the VPN, switching to another VPN, or swiping the app away from Recents stops the Go engine, closes the TUN descriptor and removes the notification.
+- **Privacy** — no logs, no telemetry; settings stay in private `SharedPreferences` and are excluded from backup and device transfer.
+- **Traffic that goes through NetMode** — apps that follow the Android system HTTP proxy: Chrome, WebView, `HttpURLConnection`, OkHttp and most SDKs. Apps that ignore the system proxy (many games, raw-socket tools, QUIC/HTTP-3-only traffic) bypass it (see the honest-scope notes under [v0.3 Status](#v03-status)).
+
+See [`android/README.md`](android/README.md) for the build steps.
+
+---
+
 ## Safe Windows System Proxy
 
 Implemented in `windows-wpf/Services/SystemProxyService.cs`. The default toggle is **ON**.
@@ -166,12 +190,14 @@ NetMode stores only app data in the OS user configuration folder — never insid
 NetMode/
 ├── .github/
 │   └── workflows/
-│       └── build.yml                # CI: core-tests-linux (fmt/vet/test) + windows-wpf-installer (WPF publish + Inno Setup)
+│       ├── build.yml                # CI: core-tests-linux (fmt/vet/test) + windows-wpf-installer (WPF publish + Inno Setup)
+│       └── android-build.yml        # CI: gomobile bind + Android Gradle build -> netmode-apk artifact (see NetMode-android-workflow.yml)
 ├── core/                            # Go module: github.com/anormal-kim/NetMode/core (stdlib only)
 │   ├── go.mod
-│   ├── config.go                    # Version (v0.3.1), Mode enum (doh/split/ech), defaults, validation
+│   ├── config.go                    # Version (v0.3.1), Mode enum (doh/split/ech), defaults, validation (+ optional Protect hook)
 │   ├── doh.go / split.go / ech.go   # the three modes
 │   ├── proxy.go                     # local HTTP CONNECT proxy
+│   ├── protect.go                   # socket protector adapter for Config.Protect (used by the Android app)
 │   ├── update.go                    # GitHub release check, semver comparison, URL allow-list
 │   └── cmd/netmode/                 # Go entry point -> netmode-core.exe
 │       ├── main.go                  # console CLI proxy (--mode/--listen/--doh-url/--split-size/--no-update-check/--check/--version/--help)
@@ -197,6 +223,17 @@ NetMode/
 ├── installer/
 │   ├── NetMode.iss                  # Inno Setup script -> installer\dist\NetMode-Setup.exe
 │   └── assets/NetMode.ico           # multi-resolution icon (16-256 px), also embedded in NetMode.exe
+├── android/                         # v0.4.0 native Android app (Kotlin + AndroidX, Android 10+)
+│   ├── app/                         # com.netmode.app: MainActivity, NetModeVpnService, views, resources, adaptive icons
+│   │   └── src/main/java/com/netmode/app/
+│   │       ├── MainActivity.kt          # welcome, home, menu sheet, update check, timer
+│   │       ├── NetModeVpnService.kt     # VpnService (+ setHttpProxy) + Go engine + foreground notification
+│   │       ├── NetModeConfig.kt / NetModeState.kt
+│   │       ├── SignatureLineView.kt / ConnectButtonView.kt / SkyBackgroundView.kt
+│   │       └── UpdateChecker.kt
+│   ├── bind/                        # Go module binding ../core with gomobile (package mobile: Start/Stop/IsRunning/Protector)
+│   ├── scripts/build-core-aar.sh    # gomobile bind -> app/libs/netmode.aar (not checked in)
+│   └── README.md                    # Android architecture, honest scope and build steps
 ├── .gitignore
 ├── LICENSE                          # MIT
 └── README.md
@@ -223,6 +260,14 @@ NetMode/
 Download: repository **[Actions](https://github.com/anormal-kim/NetMode/actions/workflows/build.yml)** → latest **Build** run → **Artifacts** → `netmode-setup-exe`.
 
 > The executables are unsigned, so Windows SmartScreen may show an "Unknown publisher" warning until a code-signing certificate is configured.
+
+### Android build (`.github/workflows/android-build.yml`)
+
+A separate workflow (`android-build.yml`, `ubuntu-latest`) keeps the Windows pipeline untouched. It runs `go test ./...` on `android/bind`, builds the Go core with `gomobile bind -target=android/arm64,android/arm` into `android/app/libs/netmode.aar`, then runs `./gradlew assembleDebug assembleRelease` and uploads the **`netmode-apk`** artifact with `NetMode.apk` (debug-signed, directly installable) and `NetMode-release-unsigned.apk`.
+
+Because tokens without the `workflow` scope cannot push files under `.github/workflows/`, the same file is distributed as **`NetMode-android-workflow.yml`**; add it as `.github/workflows/android-build.yml` through the GitHub web UI (Add file → Create new file → paste → Commit) to enable Android CI.
+
+Download: repository **[Actions](https://github.com/anormal-kim/NetMode/actions)** → latest **Android** run → **Artifacts** → `netmode-apk`.
 
 ---
 
@@ -265,6 +310,23 @@ iscc installer\NetMode.iss /DAppVersion=0.3.1
 # Output: installer\dist\NetMode-Setup.exe
 ```
 
+### 4. Android app (`.apk`)
+
+Requires **JDK 17**, **Go 1.26+**, Android SDK platform 35 + build-tools 35.0.0 + **NDK r27** (`27.0.12077973`) and `gomobile`:
+
+```bash
+go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261210021432-8278c22f72ca
+export ANDROID_HOME=/path/to/android-sdk
+export ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973
+
+cd android/bind && gomobile init && go test ./... -count=1 && cd ..
+./scripts/build-core-aar.sh          # -> android/app/libs/netmode.aar (arm64-v8a + armeabi-v7a)
+./gradlew assembleDebug             # -> app/build/outputs/apk/debug/app-debug.apk (debug-signed, installable)
+./gradlew assembleRelease           # -> app/build/outputs/apk/release/app-release-unsigned.apk
+```
+
+See [`android/README.md`](android/README.md) for details and the honest traffic-routing scope.
+
 ---
 
 ## How It Works
@@ -304,9 +366,7 @@ iscc installer\NetMode.iss /DAppVersion=0.3.1
 - [x] **v0.3** — Native C# / .NET 8 WPF app (`windows-wpf/`) with onboarding, Connect screen, signature line morph + dash flow, settings drawer, system tray, safe automatic Windows system proxy with crash recovery, Go core process manager, `NetMode-Setup.exe` bundling `NetMode.exe` + `netmode-core.exe`, `windows-wpf-installer` CI job
 - [x] **v0.3.1** — Hide to system tray on window close (`X` / `Alt+F4`) with a one-time balloon tip; single-click or double-click on the tray icon restores the window; tray `Exit` and Windows session end remain the only exits that stop the engine and restore the system proxy
 - [ ] **v0.4+** — Kernel-mode driver (WFP/TUN) so games and non-proxy-aware apps can be covered, optional
-- [ ] **Phase 2 — Android `.apk`**
-  - Android Gradle/Kotlin app (minSdk 26, targetSdk 35) that provides the same three modes by binding `core` with **`gomobile bind`**
-  - Kotlin `VpnService` (`NetModeVpnService`) for VPN permission and interface wiring
+- [x] **v0.4.0 (Android)** — native Kotlin app (`android/`) for Android 10+: `NetModeVpnService` (`VpnService` + `setHttpProxy`, Android 14+ `specialUse` foreground service) + the same Go core bound with **`gomobile bind`**, matching mobile UI (Welcome screen, signature line, Connect circle, mode pill, timer, menu sheet with settings, update check and Reset Welcome Screen), build workflow `android-build.yml`
 
 ---
 

@@ -79,6 +79,32 @@ func NewDoHResolver(endpoint string) *DoHResolver {
 	}
 }
 
+// SetSocketProtector replaces the resolver's HTTP client with one whose
+// outbound sockets are passed to protect before they connect. A nil protect
+// function leaves the resolver unchanged.
+func (r *DoHResolver) SetSocketProtector(protect func(fd int) bool) {
+	control := protectControl(protect)
+	if control == nil {
+		return
+	}
+	dialer := &net.Dialer{
+		Timeout:   6 * time.Second,
+		KeepAlive: 30 * time.Second,
+		Control:   control,
+	}
+	r.Client = &http.Client{
+		Timeout: 8 * time.Second,
+		Transport: &http.Transport{
+			DialContext:           dialer.DialContext,
+			ForceAttemptHTTP2:     true,
+			MaxIdleConns:          16,
+			IdleConnTimeout:       90 * time.Second,
+			TLSHandshakeTimeout:   10 * time.Second,
+			ExpectContinueTimeout: time.Second,
+		},
+	}
+}
+
 // Query asks the DoH endpoint for records of qtype belonging to name.
 func (r *DoHResolver) Query(ctx context.Context, name string, qtype int) ([]DNSRecord, error) {
 	name = strings.TrimSpace(name)

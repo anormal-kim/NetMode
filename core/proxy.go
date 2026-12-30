@@ -35,9 +35,11 @@ func NewProxy(cfg Config, logger *log.Logger) (*Proxy, error) {
 	if logger == nil {
 		logger = log.New(io.Discard, "", 0)
 	}
+	resolver := NewDoHResolver(cfg.DoHURL)
+	resolver.SetSocketProtector(cfg.Protect)
 	return &Proxy{
 		cfg:       cfg,
-		resolver:  NewDoHResolver(cfg.DoHURL),
+		resolver:  resolver,
 		logger:    logger,
 		splitOpts: SplitOptions{Segments: cfg.SplitSize, Delay: cfg.SplitDelay},
 		echCache:  make(map[string]ECHInfo),
@@ -144,7 +146,11 @@ func (p *Proxy) dialUpstream(ctx context.Context, host, port string) (net.Conn, 
 	if err != nil {
 		return nil, fmt.Errorf("DoH resolve %s: %w", host, err)
 	}
-	dialer := &net.Dialer{Timeout: 6 * time.Second, KeepAlive: 30 * time.Second}
+	dialer := &net.Dialer{
+		Timeout:   6 * time.Second,
+		KeepAlive: 30 * time.Second,
+		Control:   protectControl(p.cfg.Protect),
+	}
 	var lastErr error
 	for _, ip := range ips {
 		conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(ip.String(), port))

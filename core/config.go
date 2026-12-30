@@ -84,6 +84,13 @@ type Config struct {
 	DoHURL     string        `json:"doh_url"`
 	SplitSize  int           `json:"split_size"`
 	SplitDelay time.Duration `json:"-"`
+
+	// Protect, when set, is called with the file descriptor of every outbound
+	// socket the proxy opens (DoH queries and upstream connections) right
+	// before it connects. Returning false aborts that dial. The Android app
+	// uses it to protect the proxy's own sockets from its VpnService; the
+	// desktop builds leave it nil.
+	Protect func(fd int) bool `json:"-"`
 }
 
 // DefaultConfig returns a Config populated with NetMode's default values.
