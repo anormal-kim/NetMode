@@ -1,0 +1,20 @@
+# Build output
+dist/
+core/dist/
+*.exe
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Go
+core/vendor/
+*.prof
+*.test
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
