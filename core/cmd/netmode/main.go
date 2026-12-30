@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/signal"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -26,18 +27,16 @@ Usage:
 Modes (--mode):
   doh     Resolve hostnames via DoH (JSON API) and connect directly to the resolved IP
   split   Split the TLS ClientHello across multiple TCP segments (2-segment split by default)
-  ech     Check HTTPS/SVCB records for ECH advertisement (v0.1 connects with normal TLS)
-  vpn     Validate and display a WireGuard configuration (v0.1 stub; tunnel planned for v0.2)
+  ech     Check HTTPS/SVCB records for ECH advertisement, then connect with standard TLS
 
 Options:
-  --mode string            Operating mode: doh | split | ech | vpn (default "doh")
+  --mode string            Operating mode: doh | split | ech (default "doh")
   --listen string          Local proxy address (default "127.0.0.1:8080")
   --doh-url string         DoH endpoint URL (default "https://cloudflare-dns.com/dns-query")
   --split-size int         Number of TCP segments for the ClientHello, 2-64 (default 2)
   --split-delay-ms int     Delay between split segments in milliseconds (default 10)
   --check string           Inspect DNS (A/AAAA) and HTTPS/ECH support for a domain, then exit
-  --vpn-endpoint string    WireGuard endpoint host:port (v0.1 config stub)
-  --vpn-public-key string  WireGuard server public key, base64 (v0.1 config stub)
+  --no-update-check        Skip the GitHub latest-release check on launch
   --version                Print version
   --help                   Print this help
 
@@ -46,7 +45,6 @@ Examples:
   netmode --mode split --split-size 2
   netmode --mode ech
   netmode --check example.com
-  netmode --mode vpn --vpn-endpoint vpn.example.com:51820 --vpn-public-key <base64>
 
 Using the proxy (from another terminal):
   curl -x http://127.0.0.1:8080 https://example.com
@@ -71,8 +69,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	splitSizeFlag := fs.Int("split-size", core.DefaultSplitSize, "")
 	splitDelayFlag := fs.Int("split-delay-ms", int(core.DefaultSplitDelay/time.Millisecond), "")
 	checkFlag := fs.String("check", "", "")
-	vpnEndpointFlag := fs.String("vpn-endpoint", "", "")
-	vpnPublicKeyFlag := fs.String("vpn-public-key", "", "")
+	noUpdateCheckFlag := fs.Bool("no-update-check", false, "")
 	versionFlag := fs.Bool("version", false, "")
 
 	if err := fs.Parse(args); err != nil {
@@ -104,8 +101,6 @@ func run(args []string, stdout, stderr io.Writer) int {
 	cfg.DoHURL = *dohURLFlag
 	cfg.SplitSize = *splitSizeFlag
 	cfg.SplitDelay = time.Duration(*splitDelayFlag) * time.Millisecond
-	cfg.VPN.Endpoint = strings.TrimSpace(*vpnEndpointFlag)
-	cfg.VPN.PublicKey = strings.TrimSpace(*vpnPublicKeyFlag)
 	cfg.Normalize()
 
 	if err := cfg.Validate(); err != nil {
@@ -117,17 +112,20 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runCheck(stdout, cfg.DoHURL, domain)
 	}
 
-	if cfg.Mode == core.ModeVPN {
-		return runVPNStatus(stdout, cfg)
-	}
-
-	p, err := core.NewProxy(cfg, log.New(stdout, "", 0))
+	out := &syncWriter{w: stdout}
+	p, err := core.NewProxy(cfg, log.New(out, "", 0))
 	if err != nil {
 		fmt.Fprintf(stderr, "[NetMode] Proxy configuration error: %v\n", err)
 		return 2
 	}
 
-	printBanner(stdout, cfg)
+	printBanner(out, cfg)
+
+	// Check GitHub for a newer release in the background so proxy startup is
+	// never delayed (for example when offline).
+	if !*noUpdateCheckFlag {
+		go notifyUpdate(context.Background(), out, core.Version)
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -136,9 +134,22 @@ func run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "[NetMode] Proxy error: %v\n", err)
 		return 1
 	}
-	fmt.Fprintln(stdout, "")
-	fmt.Fprintln(stdout, "[NetMode] Shut down.")
+	fmt.Fprintln(out, "")
+	fmt.Fprintln(out, "[NetMode] Shut down.")
 	return 0
+}
+
+// syncWriter serializes writes to stdout so proxy logs and the asynchronous
+// update notice never interleave mid-line.
+type syncWriter struct {
+	mu sync.Mutex
+	w  io.Writer
+}
+
+func (s *syncWriter) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.w.Write(p)
 }
 
 func printBanner(w io.Writer, cfg core.Config) {
@@ -162,7 +173,7 @@ func printBanner(w io.Writer, cfg core.Config) {
 		fmt.Fprintln(w, "  The default 2-segment split cuts inside the SNI hostname.")
 	case core.ModeECH:
 		fmt.Fprintln(w, "  Checks HTTPS/SVCB records for ECH advertisement before connecting.")
-		fmt.Fprintln(w, "  v0.1 only reports the advertisement and connects with normal TLS.")
+		fmt.Fprintln(w, "  v0.1 reports the advertisement and connects with standard TLS.")
 	}
 	fmt.Fprintln(w, line)
 	fmt.Fprintf(w, "[NetMode] Proxy listening on http://%s - set it as your HTTPS proxy.\n", cfg.Listen)
@@ -212,7 +223,7 @@ func runCheck(stdout io.Writer, dohURL, domain string) int {
 			fmt.Fprintf(stdout, "  ECH        : advertised - ech=%s\n", info.ECHConfigList)
 			fmt.Fprintln(stdout, "               (v0.1 only checks the advertisement; it does not perform an encrypted ECH handshake)")
 		} else {
-			fmt.Fprintln(stdout, "  ECH        : not advertised - connects with normal TLS")
+			fmt.Fprintln(stdout, "  ECH        : not advertised - connects with standard TLS")
 		}
 	}
 
@@ -222,40 +233,9 @@ func runCheck(stdout io.Writer, dohURL, domain string) int {
 	return 0
 }
 
-func runVPNStatus(stdout io.Writer, cfg core.Config) int {
-	tunnel := core.NewVPNTunnel(cfg.VPN)
-	status := tunnel.Status()
-	line := strings.Repeat("-", 62)
-
-	fmt.Fprintln(stdout, strings.Repeat("=", 62))
-	fmt.Fprintf(stdout, " NetMode %s - WireGuard VPN (v0.1 config/status stub)\n", core.Version)
-	fmt.Fprintln(stdout, strings.Repeat("=", 62))
-	stateText := "not configured"
-	if status.Configured {
-		stateText = "configured"
-	}
-	fmt.Fprintf(stdout, "  Status       : %s\n", stateText)
-	fmt.Fprintf(stdout, "  Endpoint     : %s\n", orNone(status.Endpoint))
-	fmt.Fprintf(stdout, "  Public key   : %s\n", orNone(status.PublicKey))
-	fmt.Fprintf(stdout, "  AllowedIPs   : %s\n", listOrNone(cfg.VPN.AllowedIPs))
-	fmt.Fprintf(stdout, "  DNS          : %s\n", orNone(cfg.VPN.DNS))
-	fmt.Fprintf(stdout, "  MTU          : %d\n", cfg.VPN.MTU)
-	fmt.Fprintln(stdout, line)
-	fmt.Fprintf(stdout, "  Note         : %s\n", status.Message)
-	fmt.Fprintln(stdout, "  Info         : WireGuard tunnel transport (handshake and encryption) is planned for v0.2.")
-	return 0
-}
-
 func listOrNone(items []string) string {
 	if len(items) == 0 {
 		return "none"
 	}
 	return strings.Join(items, ", ")
-}
-
-func orNone(s string) string {
-	if strings.TrimSpace(s) == "" {
-		return "not set"
-	}
-	return s
 }

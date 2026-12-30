@@ -2,13 +2,16 @@ package main
 
 import (
 	"bytes"
-	"encoding/base64"
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/anormal-kim/NetMode/core"
 )
 
 func runCLI(args ...string) (code int, stdout, stderr string) {
@@ -35,10 +38,13 @@ func TestRunHelp(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit code = %d, want 0", code)
 	}
-	for _, want := range []string{"Usage", "--mode", "--check", "--split-size", "vpn"} {
+	for _, want := range []string{"Usage", "--mode", "--check", "--split-size", "--no-update-check", "doh", "split", "ech"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("help output missing %q", want)
 		}
+	}
+	if strings.Contains(strings.ToLower(out), "vpn") || strings.Contains(strings.ToLower(out), "wireguard") {
+		t.Errorf("help output should not mention VPN mode:\n%s", out)
 	}
 	if strings.TrimSpace(errOut) != "" {
 		t.Errorf("stderr = %q, want empty", errOut)
@@ -52,10 +58,11 @@ func TestRunRejectsBadInput(t *testing.T) {
 		want string
 	}{
 		{"invalid mode", []string{"--mode", "bogus"}, "Configuration error"},
+		{"removed vpn mode", []string{"--mode", "vpn"}, "Configuration error"},
+		{"unknown mode flag with no-update-check", []string{"--no-update-check", "--mode", "vpn"}, "Configuration error"},
 		{"invalid split size", []string{"--mode", "split", "--split-size", "1"}, "Configuration error"},
+		{"negative split delay", []string{"--split-delay-ms", "-1"}, "Configuration error"},
 		{"invalid listen", []string{"--listen", "127.0.0.1"}, "Configuration error"},
-		{"invalid vpn endpoint", []string{"--mode", "vpn", "--vpn-endpoint", "vpn.example.com"}, "Configuration error"},
-		{"invalid vpn key", []string{"--mode", "vpn", "--vpn-public-key", "not-base64"}, "Configuration error"},
 		{"unknown positional argument", []string{"extra"}, "Unknown argument"},
 	}
 	for _, tc := range cases {
@@ -68,27 +75,6 @@ func TestRunRejectsBadInput(t *testing.T) {
 				t.Errorf("stderr = %q, want it to contain %q", errOut, tc.want)
 			}
 		})
-	}
-}
-
-func TestRunVPNStatusStub(t *testing.T) {
-	key := base64.StdEncoding.EncodeToString(make([]byte, 32))
-	code, out, errOut := runCLI("--mode", "vpn", "--vpn-endpoint", "vpn.example.com:51820", "--vpn-public-key", key)
-	if code != 0 {
-		t.Fatalf("exit code = %d, want 0 (stderr: %s)", code, errOut)
-	}
-	for _, want := range []string{"WireGuard VPN", "Status       : configured", "vpn.example.com:51820", "v0.2", "v0.1"} {
-		if !strings.Contains(out, want) {
-			t.Errorf("vpn status output missing %q:\n%s", want, out)
-		}
-	}
-
-	code, out, _ = runCLI("--mode", "vpn")
-	if code != 0 {
-		t.Fatalf("unconfigured vpn exit code = %d, want 0", code)
-	}
-	if !strings.Contains(out, "Status       : not configured") {
-		t.Errorf("unconfigured vpn output missing 'not configured':\n%s", out)
 	}
 }
 
@@ -161,5 +147,129 @@ func TestRunCheckFailureReturnsNonZero(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("failure output missing %q:\n%s", want, out)
 		}
+	}
+}
+
+func TestRunCheckAcceptsNoUpdateCheckFlag(t *testing.T) {
+	srv := newTestDoH(t, func(name string, qtype int) (int, []map[string]any) {
+		if name == "plain.test" && qtype == 1 {
+			return 0, []map[string]any{{"name": name, "type": 1, "TTL": 60, "data": "203.0.113.10"}}
+		}
+		return 0, nil
+	})
+	code, _, _ := runCLI("--no-update-check", "--check", "plain.test", "--doh-url", srv.URL+"/dns-query")
+	if code != 0 {
+		t.Fatalf("exit code = %d, want 0", code)
+	}
+}
+
+func TestUpdateMessageBody(t *testing.T) {
+	got := updateMessageBody("v0.2.0", "v0.1.0")
+	want := "A new version of NetMode is available (v0.2.0).\nYou are currently running v0.1.0.\n\nOpen the download page now?"
+	if got != want {
+		t.Errorf("updateMessageBody = %q, want %q", got, want)
+	}
+}
+
+func TestIsAllowedReleaseURL(t *testing.T) {
+	allowed := []string{
+		"https://github.com/anormal-kim/NetMode/releases/tag/v0.2.0",
+		"https://github.com/anormal-kim/NetMode/releases/latest",
+		"https://github.com/anormal-kim/NetMode/",
+	}
+	for _, u := range allowed {
+		if !isAllowedReleaseURL(u) {
+			t.Errorf("isAllowedReleaseURL(%q) = false, want true", u)
+		}
+	}
+	rejected := []string{
+		"",
+		"http://github.com/anormal-kim/NetMode/releases/tag/v0.2.0",
+		"https://evil.example/anormal-kim/NetMode/releases",
+		"https://github.com/anormal-kim/NetMode-evil/releases",
+		"https://github.com/anormal-kim/NetMode/../other/repo",
+		"https://github.com@evil.example/anormal-kim/NetMode/",
+		"javascript:alert(1)",
+		"file:///C:/Windows/System32/calc.exe",
+		"https://github.com/other/repo/releases",
+	}
+	for _, u := range rejected {
+		if isAllowedReleaseURL(u) {
+			t.Errorf("isAllowedReleaseURL(%q) = true, want false", u)
+		}
+	}
+}
+
+func TestNotifyUpdatePrintsNoticeAndPrompts(t *testing.T) {
+	origCheck, origPrompt := checkForUpdate, showUpdatePrompt
+	defer func() {
+		checkForUpdate, showUpdatePrompt = origCheck, origPrompt
+	}()
+
+	releaseURL := "https://github.com/anormal-kim/NetMode/releases/tag/v0.2.0"
+	checkForUpdate = func(ctx context.Context, current string) (core.UpdateInfo, error) {
+		return core.UpdateInfo{
+			CurrentVersion:  current,
+			LatestVersion:   "v0.2.0",
+			ReleaseURL:      releaseURL,
+			UpdateAvailable: true,
+		}, nil
+	}
+	var prompted []string
+	showUpdatePrompt = func(latest, current, url string) bool {
+		prompted = []string{latest, current, url}
+		return true
+	}
+
+	var buf bytes.Buffer
+	notifyUpdate(context.Background(), &buf, "v0.1.0")
+	out := buf.String()
+	for _, want := range []string{
+		"Update available: v0.2.0 (current: v0.1.0)",
+		"Download: " + releaseURL,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("console notice missing %q:\n%s", want, out)
+		}
+	}
+	if len(prompted) != 3 || prompted[0] != "v0.2.0" || prompted[1] != "v0.1.0" || prompted[2] != releaseURL {
+		t.Errorf("showUpdatePrompt args = %v, want [v0.2.0 v0.1.0 %s]", prompted, releaseURL)
+	}
+}
+
+func TestNotifyUpdateStaysQuiet(t *testing.T) {
+	origCheck, origPrompt := checkForUpdate, showUpdatePrompt
+	defer func() {
+		checkForUpdate, showUpdatePrompt = origCheck, origPrompt
+	}()
+
+	cases := []struct {
+		name string
+		info core.UpdateInfo
+		err  error
+	}{
+		{"up to date", core.UpdateInfo{CurrentVersion: "v0.1.0", LatestVersion: "v0.1.0", UpdateAvailable: false}, nil},
+		{"no release yet (404)", core.UpdateInfo{}, core.ErrNoRelease},
+		{"network error", core.UpdateInfo{}, errors.New("network unreachable")},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			checkForUpdate = func(ctx context.Context, current string) (core.UpdateInfo, error) {
+				return tc.info, tc.err
+			}
+			prompted := false
+			showUpdatePrompt = func(latest, current, url string) bool {
+				prompted = true
+				return false
+			}
+			var buf bytes.Buffer
+			notifyUpdate(context.Background(), &buf, "v0.1.0")
+			if buf.Len() != 0 {
+				t.Errorf("expected no output, got %q", buf.String())
+			}
+			if prompted {
+				t.Error("showUpdatePrompt must not be called when there is no newer release")
+			}
+		})
 	}
 }

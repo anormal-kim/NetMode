@@ -194,16 +194,16 @@ func (p *Proxy) reportECH(ctx context.Context, host string) {
 	defer cancel()
 	info, err := CheckECH(checkCtx, p.resolver, host)
 	if err != nil {
-		p.logger.Printf("[ech] %s: ECH lookup failed (%v) -> connecting with normal TLS", host, err)
+		p.logger.Printf("[ech] %s: ECH lookup failed (%v) -> connecting with standard TLS", host, err)
 		return
 	}
 	p.mu.Lock()
 	p.echCache[host] = info
 	p.mu.Unlock()
 	if info.AdvertisesECH {
-		p.logger.Printf("[ech] %s: ECH advertised in HTTPS record (ech=%s...) -> v0.1 only reports the advertisement and connects with normal TLS", host, shortValue(info.ECHConfigList, 24))
+		p.logger.Printf("[ech] %s: ECH advertised in HTTPS record (ech=%s...) -> v0.1 only reports the advertisement and connects with standard TLS", host, shortValue(info.ECHConfigList, 24))
 	} else {
-		p.logger.Printf("[ech] %s: no ECH advertised in HTTPS/SVCB records -> connecting with normal TLS", host)
+		p.logger.Printf("[ech] %s: no ECH advertised in HTTPS/SVCB records -> connecting with standard TLS", host)
 	}
 }
 

@@ -25,11 +25,8 @@ const (
 	// multiple TCP write segments.
 	ModeSplit Mode = "split"
 	// ModeECH checks whether target domains advertise ECH in HTTPS/SVCB
-	// records before relaying the connection as normal TLS.
+	// records before relaying the connection as standard TLS.
 	ModeECH Mode = "ech"
-	// ModeVPN validates a user-supplied WireGuard configuration and reports
-	// status. Tunnel transport is planned for v0.2.
-	ModeVPN Mode = "vpn"
 )
 
 // Default settings used when a Config field is left zero.
@@ -44,7 +41,7 @@ const (
 
 // AllModes lists the supported modes in display order.
 func AllModes() []Mode {
-	return []Mode{ModeDoH, ModeSplit, ModeECH, ModeVPN}
+	return []Mode{ModeDoH, ModeSplit, ModeECH}
 }
 
 // Valid reports whether m is one of the supported modes.
@@ -61,7 +58,7 @@ func (m Mode) Valid() bool {
 func ParseMode(s string) (Mode, error) {
 	m := Mode(strings.ToLower(strings.TrimSpace(s)))
 	if !m.Valid() {
-		return "", fmt.Errorf("unknown mode %q (choose one of: doh, split, ech, vpn)", s)
+		return "", fmt.Errorf("unknown mode %q (choose one of: doh, split, ech)", s)
 	}
 	return m, nil
 }
@@ -75,22 +72,9 @@ func (m Mode) Label() string {
 		return "SNI split (TLS ClientHello TCP chunking)"
 	case ModeECH:
 		return "ECH check (HTTPS/SVCB record diagnostics)"
-	case ModeVPN:
-		return "WireGuard VPN (v0.1 config/status stub)"
 	default:
 		return string(m)
 	}
-}
-
-// VPNConfig is the v0.1 configuration schema for a user-supplied WireGuard
-// endpoint. It is validated and reported, but no tunnel is opened in v0.1.
-type VPNConfig struct {
-	Endpoint   string   `json:"endpoint,omitempty"`
-	PublicKey  string   `json:"public_key,omitempty"`
-	Address    string   `json:"address,omitempty"`
-	AllowedIPs []string `json:"allowed_ips,omitempty"`
-	DNS        string   `json:"dns,omitempty"`
-	MTU        int      `json:"mtu,omitempty"`
 }
 
 // Config is the complete runtime configuration for NetMode.
@@ -100,7 +84,6 @@ type Config struct {
 	DoHURL     string        `json:"doh_url"`
 	SplitSize  int           `json:"split_size"`
 	SplitDelay time.Duration `json:"-"`
-	VPN        VPNConfig     `json:"vpn"`
 }
 
 // DefaultConfig returns a Config populated with NetMode's default values.
@@ -111,11 +94,6 @@ func DefaultConfig() Config {
 		DoHURL:     DefaultDoHURL,
 		SplitSize:  DefaultSplitSize,
 		SplitDelay: DefaultSplitDelay,
-		VPN: VPNConfig{
-			AllowedIPs: []string{"0.0.0.0/0", "::/0"},
-			DNS:        "1.1.1.1",
-			MTU:        1420,
-		},
 	}
 }
 
@@ -133,13 +111,12 @@ func (c *Config) Normalize() {
 	if c.SplitSize == 0 {
 		c.SplitSize = DefaultSplitSize
 	}
-	c.VPN.Normalize()
 }
 
 // Validate checks that every field holds a usable value.
 func (c Config) Validate() error {
 	if !c.Mode.Valid() {
-		return fmt.Errorf("invalid mode %q (choose one of: doh, split, ech, vpn)", c.Mode)
+		return fmt.Errorf("invalid mode %q (choose one of: doh, split, ech)", c.Mode)
 	}
 	if err := validateListen(c.Listen); err != nil {
 		return err
@@ -152,9 +129,6 @@ func (c Config) Validate() error {
 	}
 	if c.SplitDelay < 0 {
 		return fmt.Errorf("invalid split delay %s (must not be negative)", c.SplitDelay)
-	}
-	if err := c.VPN.Validate(); err != nil {
-		return err
 	}
 	return nil
 }

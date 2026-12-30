@@ -1,9 +1,6 @@
 package core
 
 import (
-	"context"
-	"encoding/base64"
-	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -14,7 +11,6 @@ func TestParseMode(t *testing.T) {
 		"doh":   ModeDoH,
 		"SPLIT": ModeSplit,
 		" ech ": ModeECH,
-		"Vpn":   ModeVPN,
 	}
 	for in, want := range cases {
 		got, err := ParseMode(in)
@@ -25,21 +21,42 @@ func TestParseMode(t *testing.T) {
 			t.Errorf("ParseMode(%q) = %q, want %q", in, got, want)
 		}
 	}
-	for _, bad := range []string{"", "http", "wireguard", "doh split", "dns"} {
+	for _, bad := range []string{"", "http", "vpn", "wireguard", "doh split", "dns"} {
 		if _, err := ParseMode(bad); err == nil {
 			t.Errorf("ParseMode(%q) expected an error", bad)
 		}
 	}
+	errText := func() string {
+		_, err := ParseMode("vpn")
+		if err == nil {
+			return ""
+		}
+		return err.Error()
+	}()
+	if !strings.Contains(errText, "doh, split, ech") {
+		t.Errorf("ParseMode error should list the three modes, got %q", errText)
+	}
 }
 
-func TestModeValidAndLabel(t *testing.T) {
-	for _, mode := range AllModes() {
-		if !mode.Valid() {
-			t.Errorf("mode %q should be valid", mode)
+func TestAllModesHasExactlyThreeRealModes(t *testing.T) {
+	modes := AllModes()
+	want := []Mode{ModeDoH, ModeSplit, ModeECH}
+	if len(modes) != len(want) {
+		t.Fatalf("AllModes() has %d modes (%v), want %d", len(modes), modes, len(want))
+	}
+	for i, w := range want {
+		if modes[i] != w {
+			t.Errorf("AllModes()[%d] = %q, want %q", i, modes[i], w)
 		}
-		if strings.TrimSpace(mode.Label()) == "" {
-			t.Errorf("mode %q has an empty label", mode)
+		if !w.Valid() {
+			t.Errorf("mode %q should be valid", w)
 		}
+		if strings.TrimSpace(w.Label()) == "" {
+			t.Errorf("mode %q has an empty label", w)
+		}
+	}
+	if Mode("vpn").Valid() {
+		t.Error("vpn mode must not exist")
 	}
 	if Mode("unknown").Valid() {
 		t.Error("unknown mode should not be valid")
@@ -80,9 +97,6 @@ func TestNormalizeFillsDefaults(t *testing.T) {
 	if cfg.Mode != ModeDoH || cfg.Listen != DefaultListen || cfg.DoHURL != DefaultDoHURL || cfg.SplitSize != DefaultSplitSize {
 		t.Errorf("Normalize did not fill defaults: %+v", cfg)
 	}
-	if cfg.VPN.MTU != 1420 || cfg.VPN.DNS != "1.1.1.1" || len(cfg.VPN.AllowedIPs) != 2 {
-		t.Errorf("VPN defaults not filled: %+v", cfg.VPN)
-	}
 }
 
 func TestConfigValidateErrors(t *testing.T) {
@@ -91,6 +105,7 @@ func TestConfigValidateErrors(t *testing.T) {
 		mutate func(*Config)
 	}{
 		{"invalid mode", func(c *Config) { c.Mode = "bogus" }},
+		{"removed vpn mode", func(c *Config) { c.Mode = "vpn" }},
 		{"listen without port", func(c *Config) { c.Listen = "127.0.0.1" }},
 		{"listen port out of range", func(c *Config) { c.Listen = "127.0.0.1:70000" }},
 		{"listen non numeric port", func(c *Config) { c.Listen = "127.0.0.1:http" }},
@@ -100,15 +115,6 @@ func TestConfigValidateErrors(t *testing.T) {
 		{"split size below minimum", func(c *Config) { c.SplitSize = 1 }},
 		{"split size above maximum", func(c *Config) { c.SplitSize = MaxSplitSize + 1 }},
 		{"negative split delay", func(c *Config) { c.SplitDelay = -time.Millisecond }},
-		{"vpn endpoint without port", func(c *Config) { c.VPN.Endpoint = "vpn.example.com" }},
-		{"vpn endpoint bad port", func(c *Config) { c.VPN.Endpoint = "vpn.example.com:70000" }},
-		{"vpn key not base64", func(c *Config) { c.VPN.PublicKey = "!!!not-base64!!!" }},
-		{"vpn key wrong length", func(c *Config) {
-			c.VPN.PublicKey = base64.StdEncoding.EncodeToString([]byte("too-short"))
-		}},
-		{"vpn allowed IP invalid", func(c *Config) { c.VPN.AllowedIPs = []string{"not-a-cidr"} }},
-		{"vpn mtu too large", func(c *Config) { c.VPN.MTU = 20000 }},
-		{"vpn mtu negative", func(c *Config) { c.VPN.MTU = -1 }},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -118,37 +124,5 @@ func TestConfigValidateErrors(t *testing.T) {
 				t.Fatalf("expected validation error for %s, config=%+v", tc.name, cfg)
 			}
 		})
-	}
-}
-
-func TestVPNConfigConfiguredAndStatus(t *testing.T) {
-	key := base64.StdEncoding.EncodeToString(make([]byte, 32))
-
-	empty := NewVPNTunnel(VPNConfig{})
-	if st := empty.Status(); st.Configured || st.State != VPNStateUnconfigured {
-		t.Fatalf("empty VPN status = %+v, want unconfigured", st)
-	}
-	if _, err := empty.Start(context.Background()); !errors.Is(err, ErrVPNNotImplemented) {
-		t.Fatalf("empty Start error = %v, want ErrVPNNotImplemented", err)
-	}
-
-	cfg := VPNConfig{Endpoint: "vpn.example.com:51820", PublicKey: key}
-	if err := cfg.Validate(); err != nil {
-		t.Fatalf("valid VPN config rejected: %v", err)
-	}
-	tunnel := NewVPNTunnel(cfg)
-	st := tunnel.Status()
-	if !st.Configured || st.State != VPNStateConfigured {
-		t.Fatalf("configured VPN status = %+v", st)
-	}
-	if st.Endpoint != "vpn.example.com:51820" {
-		t.Errorf("status endpoint = %q", st.Endpoint)
-	}
-	gotCfg := tunnel.Config()
-	if gotCfg.MTU != 1420 || gotCfg.DNS != "1.1.1.1" || len(gotCfg.AllowedIPs) != 2 {
-		t.Errorf("NewVPNTunnel did not normalize defaults: %+v", gotCfg)
-	}
-	if _, err := tunnel.Start(context.Background()); !errors.Is(err, ErrVPNNotImplemented) {
-		t.Fatalf("Start error = %v, want ErrVPNNotImplemented", err)
 	}
 }
