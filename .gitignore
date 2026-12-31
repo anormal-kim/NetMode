@@ -32,7 +32,5 @@ Thumbs.db
 
 # Native packaging outputs
 linux/dist/
-macos/dist/
 *.deb
-*.dmg
 *.tar.gz
