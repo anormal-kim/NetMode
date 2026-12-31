@@ -37,16 +37,16 @@ func TestDefaultsMatchCore(t *testing.T) {
 }
 
 func TestStartRejectsInvalidSettings(t *testing.T) {
-	if err := Start("bogus", "127.0.0.1:0", DefaultDoHURL(), DefaultSplitSize(), DefaultSplitDelayMs(), false, true, nil); err == nil {
+	if err := Start("bogus", "127.0.0.1:0", DefaultDoHURL(), DefaultSplitSize(), DefaultSplitDelayMs(), false, true, true, nil); err == nil {
 		t.Fatal("expected an error for an unknown mode")
 	}
-	if err := Start("doh", "127.0.0.1:0", "ftp://example.com", DefaultSplitSize(), DefaultSplitDelayMs(), false, true, nil); err == nil {
+	if err := Start("doh", "127.0.0.1:0", "ftp://example.com", DefaultSplitSize(), DefaultSplitDelayMs(), false, true, true, nil); err == nil {
 		t.Fatal("expected an error for an invalid DoH URL")
 	}
-	if err := Start("doh", "not-an-address", DefaultDoHURL(), DefaultSplitSize(), DefaultSplitDelayMs(), false, true, nil); err == nil {
+	if err := Start("doh", "not-an-address", DefaultDoHURL(), DefaultSplitSize(), DefaultSplitDelayMs(), false, true, true, nil); err == nil {
 		t.Fatal("expected an error for an invalid listen address")
 	}
-	if err := Start("split", "127.0.0.1:0", DefaultDoHURL(), 1, DefaultSplitDelayMs(), false, true, nil); err == nil || !strings.Contains(err.Error(), "split size") {
+	if err := Start("split", "127.0.0.1:0", DefaultDoHURL(), 1, DefaultSplitDelayMs(), false, true, true, nil); err == nil || !strings.Contains(err.Error(), "split size") {
 		t.Fatalf("expected a split size error, got %v", err)
 	}
 }
@@ -59,13 +59,13 @@ func TestStartStopLifecycle(t *testing.T) {
 	}
 
 	protector := &countingProtector{}
-	if err := Start("doh", "127.0.0.1:0", DefaultDoHURL(), DefaultSplitSize(), DefaultSplitDelayMs(), false, true, protector); err != nil {
+	if err := Start("doh", "127.0.0.1:0", DefaultDoHURL(), DefaultSplitSize(), DefaultSplitDelayMs(), false, true, true, protector); err != nil {
 		t.Fatalf("Start: %v", err)
 	}
 	if !IsRunning() {
 		t.Fatal("engine should be running after Start")
 	}
-	if err := Start("doh", "127.0.0.1:0", DefaultDoHURL(), DefaultSplitSize(), DefaultSplitDelayMs(), false, true, protector); err == nil {
+	if err := Start("doh", "127.0.0.1:0", DefaultDoHURL(), DefaultSplitSize(), DefaultSplitDelayMs(), false, true, true, protector); err == nil {
 		t.Fatal("expected an error when starting while already running")
 	}
 
@@ -77,7 +77,7 @@ func TestStartStopLifecycle(t *testing.T) {
 	Stop()
 
 	// The engine can be started again after stopping.
-	if err := Start("split", "127.0.0.1:0", DefaultDoHURL(), 2, 0, false, true, protector); err != nil {
+	if err := Start("split", "127.0.0.1:0", DefaultDoHURL(), 2, 0, false, true, true, protector); err != nil {
 		t.Fatalf("restart: %v", err)
 	}
 	Stop()

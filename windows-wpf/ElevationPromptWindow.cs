@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using NetMode.Services;
+using Localization = NetMode.Services.Localization;
 
 namespace NetMode;
 
@@ -28,7 +29,7 @@ public sealed class ElevationPromptWindow : Window
 
     public ElevationPromptWindow()
     {
-        Title = TitleText;
+        Title = Localization.T(TitleText);
         Width = 440;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
@@ -44,7 +45,7 @@ public sealed class ElevationPromptWindow : Window
 
         var heading = new TextBlock
         {
-            Text = TitleText,
+            Text = Localization.T(TitleText),
             FontSize = 19,
             FontWeight = FontWeights.ExtraBold,
             Foreground = ThemeService.Resource("NavyInkBrush"),
@@ -55,7 +56,7 @@ public sealed class ElevationPromptWindow : Window
 
         var body = new TextBlock
         {
-            Text = BodyText,
+            Text = Localization.T(BodyText),
             FontSize = 13,
             Foreground = ThemeService.Resource("MutedBrush"),
             TextWrapping = TextWrapping.Wrap,
@@ -73,7 +74,7 @@ public sealed class ElevationPromptWindow : Window
 
         var browserOnly = new Button
         {
-            Content = BrowserOnlyLabel,
+            Content = Localization.T(BrowserOnlyLabel),
             MinWidth = 108,
             Margin = new Thickness(0, 0, 10, 0),
             Style = Application.Current.TryFindResource("SecondaryButtonStyle") as Style,
@@ -84,7 +85,7 @@ public sealed class ElevationPromptWindow : Window
 
         var allow = new Button
         {
-            Content = AllowLabel,
+            Content = Localization.T(AllowLabel),
             MinWidth = 164,
             Style = Application.Current.TryFindResource("PrimaryButtonStyle") as Style,
             FocusVisualStyle = null,

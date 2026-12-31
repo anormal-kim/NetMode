@@ -69,6 +69,23 @@ class NetModeConfig(context: Context) {
         get() = prefs.getBoolean(KEY_RANDOM_SPLIT_PATTERN, true)
         set(value) = prefs.edit().putBoolean(KEY_RANDOM_SPLIT_PATTERN, value).apply()
 
+    /**
+     * Built-in ad, tracker, malware and scam domain blocking (ShadowWhisperer
+     * blocklist, Unlicense / public domain). On by default.
+     */
+    var adBlockEnabled: Boolean
+        get() = prefs.getBoolean(KEY_AD_BLOCK_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_AD_BLOCK_ENABLED, value).apply()
+
+    /**
+     * App language: "system" follows the device language, otherwise an
+     * explicit two-letter tag ("en", "ko", "ja"). Chosen during the first
+     * launch onboarding step and changeable in Advanced options.
+     */
+    var appLanguage: String
+        get() = normalizeLanguage(prefs.getString(KEY_APP_LANGUAGE, LANGUAGE_SYSTEM))
+        set(value) = prefs.edit().putString(KEY_APP_LANGUAGE, normalizeLanguage(value)).apply()
+
     var welcomeCompleted: Boolean
         get() = prefs.getBoolean(KEY_WELCOME_COMPLETED, false)
         set(value) = prefs.edit().putBoolean(KEY_WELCOME_COMPLETED, value).apply()
@@ -95,6 +112,13 @@ class NetModeConfig(context: Context) {
         const val THEME_DARK = "dark"
         const val THEME_SYSTEM = "system"
 
+        const val LANGUAGE_SYSTEM = "system"
+        const val LANGUAGE_EN = "en"
+        const val LANGUAGE_KO = "ko"
+        const val LANGUAGE_JA = "ja"
+        const val PREFS_NAME = "netmode_settings"
+        const val KEY_APP_LANGUAGE = "app_language"
+
         const val MIN_SPLIT_SIZE = 2
         const val MAX_SPLIT_SIZE = 64
         const val DEFAULT_SPLIT_SIZE = 2
@@ -109,7 +133,6 @@ class NetModeConfig(context: Context) {
 
         const val DEFAULT_DOH_URL = "https://cloudflare-dns.com/dns-query"
 
-        private const val PREFS_NAME = "netmode_settings"
         private const val KEY_MODE = "mode"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_DOH_URL = "doh_url"
@@ -122,6 +145,7 @@ class NetModeConfig(context: Context) {
         private const val KEY_BYPASSED_PACKAGES = "bypassed_packages"
         private const val KEY_AUTO_DNS_SWITCH = "auto_dns_switch"
         private const val KEY_RANDOM_SPLIT_PATTERN = "random_split_pattern"
+        private const val KEY_AD_BLOCK_ENABLED = "ad_block_enabled"
 
         fun normalizeMode(raw: String?): String = when (raw?.lowercase()) {
             MODE_SPLIT -> MODE_SPLIT
@@ -133,6 +157,13 @@ class NetModeConfig(context: Context) {
             THEME_DARK -> THEME_DARK
             THEME_SYSTEM -> THEME_SYSTEM
             else -> THEME_LIGHT
+        }
+
+        fun normalizeLanguage(raw: String?): String = when (raw?.lowercase()) {
+            LANGUAGE_EN -> LANGUAGE_EN
+            LANGUAGE_KO -> LANGUAGE_KO
+            LANGUAGE_JA -> LANGUAGE_JA
+            else -> LANGUAGE_SYSTEM
         }
 
         fun modeLabel(mode: String): String = when (normalizeMode(mode)) {

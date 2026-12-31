@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -134,11 +135,29 @@ type DoHResolver struct {
 	refreshMu      sync.Mutex
 	refreshJSONSet map[dnsCacheKey]bool
 	refreshWireSet map[dnsWireCacheKey]bool
+
+	// adblock is the optional built-in ad/tracker blocker for this resolver.
+	adblock atomic.Pointer[AdBlocker]
+
+	// inflight deduplicates concurrent cold network lookups for the same
+	// (host, qtype) so parallel connections or background fill share one DoH
+	// query instead of racing duplicates.
+	inflightMu sync.Mutex
+	inflight   map[dnsCacheKey]*inflightLookup
+}
+
+type inflightLookup struct {
+	done    chan struct{}
+	records []DNSRecord
+	err     error
 }
 
 // LookupGraceWindow is how long LookupIP waits for the other address family
-// (A or AAAA) after one family has already produced usable addresses.
-const LookupGraceWindow = 30 * time.Millisecond
+// (A or AAAA) after one family has already produced usable addresses. It is
+// deliberately short: a fast A answer must not sit behind a slow IPv6
+// resolver. The slow family keeps resolving in the background and fills the
+// cache for the next visit.
+const LookupGraceWindow = 8 * time.Millisecond
 
 // NewDoHResolver creates a resolver for the given JSON DoH endpoint. Its HTTP
 // client keeps a pool of keep-alive connections (HTTP/2 when offered) so
@@ -334,6 +353,52 @@ func (r *DoHResolver) SetSocketProtector(protect func(fd int) bool) {
 	r.protect = protect
 	r.autoClients = nil
 	r.autoMu.Unlock()
+}
+
+// SetAdBlocker attaches (or replaces) the ad/tracker blocker used by this
+// resolver. A nil blocker disables ad blocking on the resolver.
+func (r *DoHResolver) SetAdBlocker(b *AdBlocker) {
+	if r == nil {
+		return
+	}
+	r.adblock.Store(b)
+}
+
+// SetAdBlockEnabled turns ad blocking on or off, creating the blocker on
+// first use when needed.
+func (r *DoHResolver) SetAdBlockEnabled(enabled bool) {
+	if r == nil {
+		return
+	}
+	if b := r.adblock.Load(); b != nil {
+		b.SetEnabled(enabled)
+		return
+	}
+	r.adblock.Store(NewAdBlocker(enabled))
+}
+
+// AdBlocker returns the resolver's ad blocker, or nil when none is attached.
+func (r *DoHResolver) AdBlocker() *AdBlocker {
+	if r == nil {
+		return nil
+	}
+	return r.adblock.Load()
+}
+
+// BlockedCount returns how many ad/tracker lookups this resolver blocked.
+func (r *DoHResolver) BlockedCount() int64 {
+	if b := r.AdBlocker(); b != nil {
+		return b.BlockedCount()
+	}
+	return 0
+}
+
+// isBlockedName reports whether host is blocked and counts the hit.
+func (r *DoHResolver) isBlockedName(host string) bool {
+	if b := r.AdBlocker(); b != nil {
+		return b.ShouldBlock(host)
+	}
+	return false
 }
 
 func (r *DoHResolver) dnsCache() *dnsCache {
@@ -699,6 +764,9 @@ func (r *DoHResolver) Query(ctx context.Context, name string, qtype int) ([]DNSR
 	if name == "" {
 		return nil, fmt.Errorf("empty DNS name")
 	}
+	if r.isBlockedName(name) {
+		return blockedJSONRecords(name, qtype), nil
+	}
 	cache := r.dnsCache()
 	cached, fresh, stale, found := cache.getState(name, qtype)
 	if found && fresh {
@@ -725,30 +793,149 @@ type lookupResult struct {
 	err     error
 }
 
+// queryColdShared performs one network lookup for (name, qtype) and stores a
+// successful answer in the cache, sharing a single in-flight query among
+// concurrent callers (and background fills). The leader runs with its own
+// context so that a slow family keeps resolving after LookupIP has already
+// returned the fast family's answer.
+func (r *DoHResolver) queryColdShared(ctx context.Context, name string, qtype int) ([]DNSRecord, error) {
+	key := dnsCacheKey{host: name, qtype: qtype}
+	r.inflightMu.Lock()
+	if r.inflight == nil {
+		r.inflight = make(map[dnsCacheKey]*inflightLookup)
+	}
+	if call, ok := r.inflight[key]; ok {
+		r.inflightMu.Unlock()
+		select {
+		case <-call.done:
+			return call.records, call.err
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+	call := &inflightLookup{done: make(chan struct{})}
+	r.inflight[key] = call
+	r.inflightMu.Unlock()
+
+	records, err := r.queryNetworkJSON(ctx, name, qtype)
+	if err == nil && len(records) > 0 {
+		r.dnsCache().put(name, qtype, records)
+	}
+	call.records, call.err = records, err
+	r.inflightMu.Lock()
+	delete(r.inflight, key)
+	r.inflightMu.Unlock()
+	close(call.done)
+	return records, err
+}
+
+// backgroundFill starts (or joins) the cached lookup of one address family
+// without blocking the caller, so a slow family still populates the cache.
+func (r *DoHResolver) backgroundFill(name string, qtype int) {
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), autoDNSRequestTimeout)
+		defer cancel()
+		_, _ = r.queryColdShared(ctx, name, qtype)
+	}()
+}
+
+func parseIPRecords(records []DNSRecord) []net.IP {
+	var ips []net.IP
+	for _, rec := range records {
+		if ip := net.ParseIP(strings.TrimSpace(rec.Data)); ip != nil {
+			ips = append(ips, ip)
+		}
+	}
+	return ips
+}
+
 // LookupIP resolves host to A and AAAA addresses. Literal IP addresses are
-// returned unchanged without a network query. The two queries run in parallel
-// and a cached answer returns without touching the network.
+// returned unchanged without a network query.
+//
+// Revisit path: when at least one family is already in the fresh cache (or
+// its stale-while-revalidate window) its addresses are returned immediately
+// without waiting for the other family; any missing family is filled in the
+// background. This keeps repeat connections around a millisecond even when
+// the IPv6 resolver is very slow.
+//
+// Cold path: A and AAAA run in parallel. As soon as one family yields usable
+// addresses, the other gets only LookupGraceWindow (8 ms) to arrive; a slow
+// family is left running in the background so it updates the cache for the
+// next visit instead of stalling this one.
 func (r *DoHResolver) LookupIP(ctx context.Context, host string) ([]net.IP, error) {
 	host = strings.Trim(strings.TrimSpace(host), "[]")
 	if ip := net.ParseIP(host); ip != nil {
 		return []net.IP{ip}, nil
 	}
-
-	lookupCtx, cancel := context.WithCancel(ctx)
-	defer cancel()
+	if r.isBlockedName(host) {
+		return []net.IP{net.IPv4zero, net.IPv6zero}, nil
+	}
 
 	qtypes := []int{TypeA, TypeAAAA}
+	cache := r.dnsCache()
+	freshIPs := make(map[int][]net.IP, len(qtypes))
+	staleIPs := make(map[int][]net.IP, len(qtypes))
+	var missing []int
+	for _, qt := range qtypes {
+		records, fresh, stale, found := cache.getState(host, qt)
+		if found && fresh {
+			if ips := parseIPRecords(records); len(ips) > 0 {
+				freshIPs[qt] = ips
+				continue
+			}
+		}
+		if found && stale {
+			if ips := parseIPRecords(records); len(ips) > 0 {
+				staleIPs[qt] = ips
+				r.refreshJSON(host, qt)
+				continue
+			}
+		}
+		missing = append(missing, qt)
+	}
+	collect := func(primary, secondary map[int][]net.IP) []net.IP {
+		var ips []net.IP
+		for _, qt := range qtypes {
+			ips = append(ips, primary[qt]...)
+		}
+		for _, qt := range qtypes {
+			ips = append(ips, secondary[qt]...)
+		}
+		return ips
+	}
+	if len(freshIPs) > 0 {
+		// Instant revisit: serve the cached family now and fill any missing
+		// family in the background without delaying this lookup.
+		for _, qt := range missing {
+			r.backgroundFill(host, qt)
+		}
+		return collect(freshIPs, nil), nil
+	}
+	if len(staleIPs) > 0 {
+		for _, qt := range missing {
+			r.backgroundFill(host, qt)
+		}
+		return collect(staleIPs, nil), nil
+	}
+
+	// Cold lookup: A and AAAA in parallel. Each query runs with a context
+	// detached from the caller's cancellation so the slow family can keep
+	// running and populate the cache after LookupIP returns early.
 	ch := make(chan lookupResult, len(qtypes))
 	for _, qt := range qtypes {
-		go func(qtype int) {
-			records, err := r.Query(lookupCtx, host, qtype)
-			ch <- lookupResult{qtype: qtype, records: records, err: err}
-		}(qt)
+		qt := qt
+		go func() {
+			qctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), autoDNSRequestTimeout)
+			defer cancel()
+			records, err := r.queryColdShared(qctx, host, qt)
+			ch <- lookupResult{qtype: qt, records: records, err: err}
+		}()
 	}
 
 	perType := make(map[int][]net.IP, len(qtypes))
 	var firstErr error
 	gotAddresses := false
+	pending := len(qtypes)
 	var grace <-chan time.Time
 	var graceTimer *time.Timer
 	defer func() {
@@ -757,7 +944,7 @@ func (r *DoHResolver) LookupIP(ctx context.Context, host string) ([]net.IP, erro
 		}
 	}()
 
-	for pending := len(qtypes); pending > 0; {
+	for pending > 0 {
 		select {
 		case res := <-ch:
 			pending--
@@ -767,14 +954,11 @@ func (r *DoHResolver) LookupIP(ctx context.Context, host string) ([]net.IP, erro
 				}
 				continue
 			}
-			for _, rec := range res.records {
-				if ip := net.ParseIP(strings.TrimSpace(rec.Data)); ip != nil {
-					perType[res.qtype] = append(perType[res.qtype], ip)
-				}
-			}
-			if len(perType[res.qtype]) > 0 {
-				gotAddresses = true
-				if grace == nil && pending > 0 {
+			ips := parseIPRecords(res.records)
+			if len(ips) > 0 {
+				perType[res.qtype] = ips
+				if !gotAddresses {
+					gotAddresses = true
 					graceTimer = time.NewTimer(LookupGraceWindow)
 					grace = graceTimer.C
 				}
@@ -787,9 +971,6 @@ func (r *DoHResolver) LookupIP(ctx context.Context, host string) ([]net.IP, erro
 				break
 			}
 			return nil, ctx.Err()
-		}
-		if gotAddresses && pending == 0 {
-			break
 		}
 	}
 

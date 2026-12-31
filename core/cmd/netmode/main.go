@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -11,15 +12,17 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"runtime/debug"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
 	"github.com/anormal-kim/NetMode/core"
 )
 
-const usageText = `NetMode v0.5.2 - mode-selectable network utility (local HTTP CONNECT proxy / full-device TUN tunnel)
+const usageText = `NetMode v0.5.3 - mode-selectable network utility (local HTTP CONNECT proxy / full-device TUN tunnel)
 
 On Windows, NetMode.exe (the desktop app) launches this proxy engine automatically.
 Run netmode from a console to use the proxy directly with the options below.
@@ -38,6 +41,7 @@ Options:
   --doh-url string         DoH endpoint URL (default "https://cloudflare-dns.com/dns-query")
   --auto-dns               Race the built-in DoH resolvers (Cloudflare, Google, Quad9) and use the fastest (default true)
   --random-split           Vary the TLS split pattern and timing on every connection in split mode (default true)
+  --adblock                Block ad, tracker, malware and scam domains with the built-in ShadowWhisperer (Unlicense) list (default true)
   --split-size int         Number of TCP segments for the ClientHello, 2-64 (default 2)
   --split-delay-ms int     Delay between split segments in milliseconds (default 1)
   --tunnel                 Route all device traffic through a full-device TUN tunnel (fallback: HTTP proxy)
@@ -60,6 +64,13 @@ Using the proxy (from another terminal):
 `
 
 func main() {
+	// Tune the garbage collector for a long-lived network relay: a higher GC
+	// target cuts GC CPU time and pauses while a soft memory limit keeps the
+	// heap bounded on desktop machines. Both are safe: Go never refuses an
+	// allocation when a soft limit is reached.
+	debug.SetGCPercent(200)
+	debug.SetMemoryLimit(768 << 20)
+
 	// Prepare console output first so os.Stdout/os.Stderr are attached before
 	// run captures them (the Windows build is GUI-subsystem to avoid a console
 	// flash on double-click; CLI runs attach to the parent terminal here).
@@ -90,6 +101,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	splitDelayFlag := fs.Int("split-delay-ms", int(core.DefaultSplitDelay/time.Millisecond), "")
 	autoDNSFlag := fs.Bool("auto-dns", true, "")
 	randomSplitFlag := fs.Bool("random-split", true, "")
+	adBlockFlag := fs.Bool("adblock", true, "")
 	checkFlag := fs.String("check", "", "")
 	noUpdateCheckFlag := fs.Bool("no-update-check", false, "")
 	tunnelFlag := fs.Bool("tunnel", false, "")
@@ -133,6 +145,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	cfg.SplitDelay = time.Duration(*splitDelayFlag) * time.Millisecond
 	cfg.AutoDNS = *autoDNSFlag
 	cfg.RandomSplit = *randomSplitFlag
+	cfg.AdBlock = *adBlockFlag
 	cfg.Normalize()
 
 	if err := cfg.Validate(); err != nil {
@@ -174,6 +187,15 @@ func run(args []string, stdout, stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	// Emit one JSON status line per second so the desktop apps can show the
+	// live winning DNS resolver and the blocked counter. The status line is
+	// local stdout only; nothing is logged or persisted.
+	startStatusEmitter(ctx, out,
+		func() core.DNSStatus { return p.DNSStatus() },
+		func() int64 { return p.BlockedCount() },
+		func() { p.RefreshAutoDNS(ctx) },
+	)
+
 	if err := p.ListenAndServe(ctx); err != nil {
 		fmt.Fprintf(stderr, "[NetMode] Proxy error: %v\n", err)
 		return 1
@@ -181,6 +203,61 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fmt.Fprintln(out, "")
 	fmt.Fprintln(out, "[NetMode] Shut down.")
 	return 0
+}
+
+// statusSnapshot is the JSON payload of the "[NetMode] STATUS {...}" stdout
+// line consumed by the Windows and Linux desktop apps.
+type statusSnapshot struct {
+	Auto    bool   `json:"auto"`
+	Name    string `json:"name"`
+	URL     string `json:"url"`
+	RTTMs   int64  `json:"rtt_ms"`
+	Blocked int64  `json:"blocked"`
+}
+
+// writeStatusLine prints one machine-readable status line. The GUI apps parse
+// the JSON after the "[NetMode] STATUS " prefix; humans can ignore it.
+func writeStatusLine(w io.Writer, dns core.DNSStatus, blocked int64) {
+	payload, err := json.Marshal(statusSnapshot{
+		Auto:    dns.Auto,
+		Name:    dns.Name,
+		URL:     dns.URL,
+		RTTMs:   dns.RTTMs,
+		Blocked: blocked,
+	})
+	if err != nil {
+		return
+	}
+	fmt.Fprintf(w, "[NetMode] STATUS %s\n", payload)
+}
+
+// startStatusEmitter prints a status line every second and, while real-time
+// DNS switching is on, re-races the built-in resolvers in the background so
+// the active resolver follows the fastest one live (same cadence as Android).
+func startStatusEmitter(ctx context.Context, w io.Writer, dns func() core.DNSStatus, blocked func() int64, refresh func()) {
+	go func() {
+		writeStatusLine(w, dns(), blocked())
+		ticker := time.NewTicker(time.Second)
+		defer ticker.Stop()
+		var refreshing atomic.Bool
+		tick := 0
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+			}
+			tick++
+			status := dns()
+			if status.Auto && refresh != nil && tick%2 == 0 && refreshing.CompareAndSwap(false, true) {
+				go func() {
+					defer refreshing.Store(false)
+					refresh()
+				}()
+			}
+			writeStatusLine(w, dns(), blocked())
+		}
+	}()
 }
 
 // syncWriter serializes writes to stdout so proxy logs and the asynchronous
@@ -204,6 +281,11 @@ func printBanner(w io.Writer, cfg core.Config) {
 	fmt.Fprintf(w, "  Mode         : %s\n", cfg.Mode.Label())
 	fmt.Fprintf(w, "  Local proxy  : http://%s\n", cfg.Listen)
 	fmt.Fprintf(w, "  DoH server   : %s\n", dohDisplay(cfg))
+	adblock := "off"
+	if cfg.AdBlock {
+		adblock = "on (ShadowWhisperer, Unlicense)"
+	}
+	fmt.Fprintf(w, "  Ad blocking  : %s\n", adblock)
 	if cfg.Mode == core.ModeSplit {
 		mode := "fixed"
 		if cfg.RandomSplit {

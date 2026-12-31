@@ -50,6 +50,7 @@ type Stats struct {
 	WritePackets   uint64 `json:"write_packets"`
 	TCPDialErrors  uint64 `json:"tcp_dial_errors"`
 	ProtectRejects uint64 `json:"protect_rejects"`
+	Blocked        uint64 `json:"blocked"`
 	LastError      string `json:"last_error"`
 }
 
@@ -63,6 +64,7 @@ type Engine struct {
 	cfg         Config
 	dnsAddr     netip.Addr
 	resolver    *core.DoHResolver
+	blocker     *core.AdBlocker
 	dialContext dialContextFunc
 	udpDial     dialContextFunc
 
@@ -122,6 +124,12 @@ func New(cfg Config) (*Engine, error) {
 		resolver.EnableAutoDNS(nil)
 	}
 	resolver.SetSocketProtector(e.cfg.Protect)
+	blocker := core.NewAdBlocker(cfg.AdBlockEnabled())
+	resolver.SetAdBlocker(blocker)
+	if blocker.Enabled() {
+		core.WarmBlocklist()
+	}
+	e.blocker = blocker
 	tcpDialer := &net.Dialer{
 		Timeout:   10 * time.Second,
 		KeepAlive: 30 * time.Second,
@@ -227,6 +235,10 @@ func (e *Engine) Stop() error {
 
 // Stats returns a snapshot of the in-memory counters and the last error.
 func (e *Engine) Stats() Stats {
+	var blocked uint64
+	if e.blocker != nil {
+		blocked = uint64(e.blocker.BlockedCount())
+	}
 	return Stats{
 		DNSQueries:     e.dnsQueries.Load(),
 		TCPFlows:       e.tcpFlows.Load(),
@@ -235,8 +247,18 @@ func (e *Engine) Stats() Stats {
 		WritePackets:   e.writePackets.Load(),
 		TCPDialErrors:  e.tcpDialErrors.Load(),
 		ProtectRejects: e.protectRejects.Load(),
+		Blocked:        blocked,
 		LastError:      e.lastErrorString(),
 	}
+}
+
+// BlockedCount returns how many ad/tracker domains the tunnel has blocked in
+// this session.
+func (e *Engine) BlockedCount() int64 {
+	if e == nil || e.blocker == nil {
+		return 0
+	}
+	return e.blocker.BlockedCount()
 }
 
 // DNSStatus returns the DNS resolver status (active resolver name, URL and
@@ -439,6 +461,10 @@ func (e *Engine) writeLoop(ctx context.Context, link *channel.Endpoint) {
 }
 
 func (e *Engine) answerDNSQuery(q udpDNSPacket, query []byte) {
+	if resp, blocked := e.blockedDNSResponse(query); blocked {
+		e.writeDevice(buildUDPDNSPacket(q, resp))
+		return
+	}
 	resp, err := e.resolver.QueryWire(e.ctx, query)
 	if err != nil || len(resp) == 0 {
 		if err != nil {
@@ -460,6 +486,41 @@ func (e *Engine) answerDNSQuery(q udpDNSPacket, query []byte) {
 		resp = truncateDNSResponse(resp)
 	}
 	e.writeDevice(buildUDPDNSPacket(q, resp))
+}
+
+// blockedDNSResponse returns the synthetic sinkhole DNS response when the
+// queried name is on the ad/tracker blocklist. It also bumps the blocked
+// counter once per query.
+func (e *Engine) blockedDNSResponse(query []byte) ([]byte, bool) {
+	if e.blocker == nil {
+		return nil, false
+	}
+	host, _, ok := core.DNSQuestionName(query)
+	if !ok || !e.blocker.ShouldBlock(host) {
+		return nil, false
+	}
+	resp := core.BlockedDNSResponse(query)
+	if len(resp) == 0 {
+		return nil, false
+	}
+	return resp, true
+}
+
+// isUnspecifiedAddr reports whether addr is the all-zeros sinkhole address
+// (0.0.0.0 or ::) returned for blocked names. Connections to it are refused
+// immediately instead of being dialed (0.0.0.0 would otherwise reach the
+// local host).
+func isUnspecifiedAddr(addr tcpip.Address) bool {
+	b := addr.AsSlice()
+	if len(b) == 0 {
+		return false
+	}
+	for _, v := range b {
+		if v != 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // isVirtualDNSPort853 reports whether a flow targets port 853 on the tunnel's
@@ -492,6 +553,11 @@ func (e *Engine) handleTCP(r *tcp.ForwarderRequest) {
 		// Complete(true) without CreateEndpoint sends a TCP RST, so the
 		// client gets an immediate connection refused instead of waiting
 		// for a dial timeout. This is an expected probe, not a dial error.
+		r.Complete(true)
+		return
+	}
+	if isUnspecifiedAddr(id.LocalAddress) {
+		// Blocked sinkhole destination (0.0.0.0 / ::): refuse at once.
 		r.Complete(true)
 		return
 	}
@@ -538,9 +604,7 @@ func (e *Engine) serveTCP(client *gonet.TCPConn, id stack.TransportEndpointID, a
 		_ = upstream.Close()
 		untrackUpstream()
 	}()
-	if tc, ok := upstream.(*net.TCPConn); ok {
-		_ = tc.SetNoDelay(true)
-	}
+	core.TuneTCPConn(upstream)
 
 	var wg sync.WaitGroup
 	wg.Add(2)
@@ -583,6 +647,18 @@ func (e *Engine) serveTCPDNS(client *gonet.TCPConn) {
 			return
 		}
 		e.dnsQueries.Add(1)
+		if resp, blocked := e.blockedDNSResponse(query); blocked {
+			if len(resp) > 65535 {
+				return
+			}
+			out := make([]byte, 2+len(resp))
+			binary.BigEndian.PutUint16(out[:2], uint16(len(resp)))
+			copy(out[2:], resp)
+			if _, err := client.Write(out); err != nil {
+				return
+			}
+			continue
+		}
 		resp, err := e.resolver.QueryWire(e.ctx, query)
 		if err != nil || len(resp) == 0 {
 			if err != nil {
@@ -678,6 +754,10 @@ func (e *Engine) handleUDP(r *udp.ForwarderRequest) bool {
 		// dialing out and stalling until timeout.
 		return false
 	}
+	if isUnspecifiedAddr(id.LocalAddress) {
+		// Blocked sinkhole destination (0.0.0.0 / ::): drop silently.
+		return false
+	}
 	e.udpFlows.Add(1)
 	var wq waiter.Queue
 	ep, terr := r.CreateEndpoint(&wq)
@@ -725,7 +805,9 @@ func (e *Engine) serveUDP(client *gonet.UDPConn, id stack.TransportEndpointID) {
 	go func() {
 		defer wg.Done()
 		defer closeBoth()
-		buf := make([]byte, udpBufferSize)
+		bufp := udpRelayPool.Get().(*[]byte)
+		defer udpRelayPool.Put(bufp)
+		buf := *bufp
 		for {
 			_ = client.SetReadDeadline(time.Now().Add(idle))
 			n, rerr := client.Read(buf)
@@ -742,7 +824,9 @@ func (e *Engine) serveUDP(client *gonet.UDPConn, id stack.TransportEndpointID) {
 	go func() {
 		defer wg.Done()
 		defer closeBoth()
-		buf := make([]byte, udpBufferSize)
+		bufp := udpRelayPool.Get().(*[]byte)
+		defer udpRelayPool.Put(bufp)
+		buf := *bufp
 		for {
 			_ = hostConn.SetReadDeadline(time.Now().Add(idle))
 			n, rerr := hostConn.Read(buf)
@@ -757,6 +841,15 @@ func (e *Engine) serveUDP(client *gonet.UDPConn, id stack.TransportEndpointID) {
 		}
 	}()
 	wg.Wait()
+}
+
+// udpRelayPool recycles the 64 KiB per-direction buffers used by UDP flows so
+// busy game/QUIC traffic does not allocate on every session.
+var udpRelayPool = sync.Pool{
+	New: func() any {
+		b := make([]byte, udpBufferSize)
+		return &b
+	},
 }
 
 const relayBufSize = 256 * 1024

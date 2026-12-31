@@ -1,10 +1,10 @@
 # Third-Party Notices
 
-NetMode (v0.5.2) is distributed under the MIT License (see `LICENSE`). This
+NetMode (v0.5.3) is distributed under the MIT License (see `LICENSE`). This
 file lists every third-party component that is linked into, bundled with, or
 served by NetMode, together with its license and attribution.
 
-## License audit summary (v0.5.2)
+## License audit summary (v0.5.3)
 
 **No GPL, AGPL, LGPL, or non-commercial (NC) licensed code is linked into or
 bundled with any NetMode binary or package.**
@@ -61,6 +61,29 @@ is not an open-source license). Wintun is a trademark of Jason A. Donenfeld;
 NetMode does not use the WireGuard or Wintun names to endorse or promote
 itself (clause 3.e).
 
+### Built-in ad & tracker blocklist (`ShadowWhisperer/BlockLists`, Unlicense)
+
+NetMode v0.5.3 embeds a deduplicated, gzip-compressed snapshot of the
+**ShadowWhisperer BlockLists** `Ads`, `Tracking`, `Malware` and `Scam` lists as
+`core/data/blocklist.txt.gz` (matched by NetMode's own MIT-licensed Go engine in
+`core/adblock.go`, zero external dependencies).
+
+| Item | Value |
+| --- | --- |
+| Source repository | <https://github.com/ShadowWhisperer/BlockLists> |
+| Raw lists for this snapshot | `RAW/Ads`, `RAW/Tracking`, `RAW/Malware`, `RAW/Scam` on `master` (fetched 2026-12-31) |
+| License | **The Unlicense** (public domain dedication) — <https://github.com/ShadowWhisperer/BlockLists/blob/master/LICENSE> |
+| Attribution | ShadowWhisperer BlockLists (https://github.com/ShadowWhisperer/BlockLists), dedicated to the public domain under The Unlicense |
+| Domains in snapshot | 200,118 unique domains (Ads 31,893 + Tracking 134,821 + Malware 27,239 + Scam 6,188 source lines, cleaned and deduplicated) |
+| Uncompressed size | 4,051,650 bytes (4.05 MB, one domain per line) |
+| Embedded file | `core/data/blocklist.txt.gz` — 1,427,147 bytes (1.36 MiB, gzip -9, deterministic mtime 0) |
+| SHA-256 of embedded file | `8ba6ab15e1abf73a3af1de796649526129e054a868999a4fdecd372ffc77ddeb` |
+| Compatible with paid/commercial use | Yes — Unlicense is a public-domain dedication with no copyleft or non-commercial restriction |
+
+Not used (excluded on purpose for commercial licensing safety): AdGuard DNS
+filter (GPL-3.0), StevenBlack/hosts (contains MVPS CC BY-NC-SA), HaGeZi
+(GPL-3.0), and OISD (commercial redistribution restriction).
+
 ### .NET / WPF (Windows app)
 
 | Component | Version | License |
@@ -99,6 +122,35 @@ into NetMode).
 ---
 
 ## Full license texts
+
+### The Unlicense (ShadowWhisperer BlockLists)
+
+```
+This is free and unencumbered software released into the public domain.
+
+Anyone is free to copy, modify, publish, use, compile, sell, or
+distribute this software, either in source code form or as a compiled
+binary, for any purpose, commercial or non-commercial, and by any
+means.
+
+In jurisdictions that recognize copyright laws, the author or authors
+of this software dedicate any and all copyright interest in the
+software to the public domain. We make this dedication for the benefit
+of the public at large and to the detriment of our heirs and
+successors. We intend this dedication to be an overt act of
+relinquishment in perpetuity of all present and future rights to this
+software under copyright law.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
+IN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR
+OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+OTHER DEALINGS IN THE SOFTWARE.
+
+For more information, please refer to <https://unlicense.org/>
+```
 
 ### Apache License 2.0
 

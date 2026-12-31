@@ -46,6 +46,12 @@
     <string name="theme_dark">Dark</string>
     <string name="theme_system">System</string>
     <string name="help_theme">Light keeps the classic sky-blue look. Dark uses a calm sky-night palette. System follows your device setting.</string>
+    <string name="label_language">Language</string>
+    <string name="language_system">System</string>
+    <string name="language_en">English</string>
+    <string name="language_ko">한국어</string>
+    <string name="language_ja">日本語</string>
+    <string name="help_language">Follow your device language (System), or pick English, 한국어 or 日本語. Changes apply immediately everywhere.</string>
     <string name="advanced_title">Advanced options</string>
     <string name="advanced_summary">Tunnel or proxy mode, bypass apps, custom DNS server, split pieces, local port, and diagnostics</string>
     <string name="cd_advanced_toggle">Show or hide advanced options</string>
@@ -54,6 +60,10 @@
     <string name="label_default_mode">Default mode</string>
     <string name="label_tunnel_mode">Full-device tunnel</string>
     <string name="help_tunnel_mode">On: every app, game and QUIC flow goes through the VPN TUN engine with private DoH DNS. Off: system HTTP proxy only (apps that ignore the proxy connect directly). Falls back automatically to the proxy if the tunnel cannot start.</string>
+    <string name="label_adblock">Ad &amp; tracker blocking</string>
+    <string name="help_adblock">Blocks ad, tracker, malware and scam domains using NetMode\'s own engine and the ShadowWhisperer blocklist (Unlicense / public domain). On by default.</string>
+    <string name="adblock_status_fmt">Blocked: %1$d</string>
+    <string name="adblock_status_idle">Blocks ads and trackers while connected</string>
     <string name="label_bypass_apps">Bypass apps</string>
     <string name="help_bypass_apps">Apps on this list skip NetMode and connect directly. Handy for banking or game apps that do not work through a VPN.</string>
     <string name="bypass_summary_none">None</string>
@@ -139,6 +149,7 @@
     <string name="action_ok">OK</string>
     <string name="action_later">Later</string>
     <string name="error_vpn_permission">VPN permission was not granted.</string>
+    <string name="error_foreground_service">Android rejected the foreground service.</string>
     <string name="error_all_modes_failed">NetMode could not start the full-device tunnel or the system HTTP proxy fallback.</string>
     <string name="error_needs_android10">NetMode\'s whole-device VPN needs Android 10 (API 29) or newer.</string>
 

@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NetMode</string>
+    <string name="brand_mark">NET. Mode</string>
+
+    <!-- Welcome screen -->
+    <string name="welcome_title">Welcome to Net. MODE</string>
+    <string name="lets_go">Let\'s Go</string>
+    <string name="cd_welcome_illustration">자물쇠 아래에서 각자 휴대폰을 쓰는 세 사람</string>
+
+    <!-- Home screen -->
+    <string name="status_not_connected">연결 안 됨...</string>
+    <string name="status_connecting">연결 중...</string>
+    <string name="status_connected_fmt">연결됨 · %1$s</string>
+    <string name="detail_local_proxy_fmt">로컬 프록시 · 127.0.0.1:%1$d</string>
+    <string name="detail_proxy_fallback_fmt">시스템 HTTP 프록시 (전체 터널 사용 불가) · 127.0.0.1:%1$d</string>
+    <string name="detail_full_tunnel">전체 기기 터널 · DNS 10.0.0.2</string>
+    <string name="detail_idle_fmt">로컬 프록시 · 127.0.0.1:%1$d</string>
+    <string name="btn_connect">연결</string>
+    <string name="btn_connecting">연결 중...</string>
+    <string name="btn_connected">연결됨</string>
+    <string name="cd_connect_button">NetMode 연결</string>
+    <string name="cd_disconnect_button">NetMode 연결 해제</string>
+    <string name="mode_doh">DoH</string>
+    <string name="mode_split">SNI 분할</string>
+    <string name="mode_ech">ECH</string>
+    <string name="mode_doh_option">DoH — 비공개 DNS (권장)</string>
+    <string name="mode_split_option">SNI 분할 — 사이트 이름 숨김</string>
+    <string name="mode_ech_option">ECH — 핸드셰이크 확인</string>
+    <string name="cd_signature_line">연결 상태선</string>
+    <string name="nav_home">홈</string>
+    <string name="nav_menu">메뉴</string>
+    <string name="cd_nav_home">홈</string>
+    <string name="cd_nav_menu">메뉴 열기</string>
+    <string name="timer_zero">00:00:00</string>
+    <string name="latency_placeholder">· -- ms</string>
+    <string name="latency_value_fmt">· %1$d ms</string>
+
+    <!-- Menu sheet -->
+    <string name="menu_kicker">NET. MODE</string>
+    <string name="menu_title">메뉴</string>
+    <string name="cd_close_menu">메뉴 닫기</string>
+    <string name="section_appearance">화면</string>
+    <string name="label_theme">테마</string>
+    <string name="theme_light">라이트</string>
+    <string name="theme_dark">다크</string>
+    <string name="theme_system">시스템</string>
+    <string name="help_theme">라이트는 클래식 하늘색, 다크는 차분한 밤하늘 팔레트입니다. 시스템은 기기 설정을 따릅니다.</string>
+    <string name="label_language">언어</string>
+    <string name="language_system">시스템</string>
+    <string name="language_en">English</string>
+    <string name="language_ko">한국어</string>
+    <string name="language_ja">日本語</string>
+    <string name="help_language">기기 언어를 따르거나(System) English · 한국어 · 日本語 중에서 고르세요. 앱 전체에 바로 적용됩니다.</string>
+    <string name="advanced_title">고급 옵션</string>
+    <string name="advanced_summary">터널·프록시 모드, 광고 차단, 예외 앱, 사용자 지정 DNS 서버, 분할 조각, 로컬 포트, 진단</string>
+    <string name="cd_advanced_toggle">고급 옵션 표시 또는 숨기기</string>
+    <string name="section_advanced">고급</string>
+    <string name="section_local_proxy">로컬 프록시</string>
+    <string name="label_default_mode">기본 모드</string>
+    <string name="label_tunnel_mode">전체 기기 터널</string>
+    <string name="help_tunnel_mode">켜짐: 모든 앱·게임·QUIC 흐름이 비공개 DoH DNS가 있는 VPN TUN 엔진을 거칩니다. 꺼짐: 시스템 HTTP 프록시만 사용(프록시를 무시하는 앱은 직접 연결). 터널을 시작할 수 없으면 자동으로 프록시로 전환됩니다.</string>
+    <string name="label_adblock">광고 및 추적 차단</string>
+    <string name="help_adblock">NetMode 자체 엔진과 ShadowWhisperer 차단 목록(Unlicense / 퍼블릭 도메인)으로 광고·추적·악성코드·사기 도메인을 차단합니다. 기본값 켜짐.</string>
+    <string name="adblock_status_fmt">차단됨: %1$d</string>
+    <string name="adblock_status_idle">연결하면 광고와 추적을 차단합니다</string>
+    <string name="label_bypass_apps">예외 앱</string>
+    <string name="help_bypass_apps">이 목록의 앱은 NetMode를 건너뛰고 직접 연결합니다. VPN을 지원하지 않는 은행·게임 앱에 유용합니다.</string>
+    <string name="bypass_summary_none">없음</string>
+    <string name="bypass_summary_one">1개 앱</string>
+    <string name="bypass_summary_count_fmt">%1$d개 앱</string>
+    <string name="cd_bypass_apps">NetMode를 건너뛸 앱 선택</string>
+    <string name="bypass_dialog_title">예외 앱</string>
+    <string name="bypass_dialog_subtitle">선택한 앱은 NetMode 밖에서 직접 연결합니다.</string>
+    <string name="bypass_search_hint">앱 검색</string>
+    <string name="bypass_show_system">시스템 앱 표시</string>
+    <string name="bypass_selected_count_fmt">%1$d개 선택됨</string>
+    <string name="bypass_clear_all">모두 지우기</string>
+    <string name="bypass_done">완료</string>
+    <string name="bypass_loading">앱 불러오는 중…</string>
+    <string name="bypass_empty_filtered">일치하는 앱이 없습니다</string>
+    <string name="bypass_empty_none">실행 가능한 앱이 없습니다</string>
+    <string name="bypass_reconnect_title">예외 앱이 바뀌었습니다</string>
+    <string name="bypass_reconnect_message">변경 사항을 적용하려면 다시 연결하세요.</string>
+    <string name="bypass_action_reconnect">다시 연결</string>
+    <string name="label_doh_url">DoH 서버 URL</string>
+    <string name="label_doh_url_live">DoH 서버 (실시간)</string>
+    <string name="label_auto_dns">실시간 DNS 전환</string>
+    <string name="help_auto_dns">켜짐: 가장 빠른 DoH 해석기(Cloudflare · Google · Quad9)를 실시간으로 고릅니다. 꺼짐: 아래 DoH 서버 URL을 사용합니다.</string>
+    <string name="dns_auto_status_live_fmt">● 실시간 · %1$s · %2$d ms</string>
+    <string name="dns_auto_status_live_nofmt">● 실시간 · %1$s</string>
+    <string name="dns_auto_status_waiting">가장 빠른 해석기를 찾는 중…</string>
+    <string name="dns_auto_status_idle">연결하면 가장 빠른 해석기를 고릅니다</string>
+    <string name="label_random_split">무작위 분할 패턴</string>
+    <string name="help_random_split">연결할 때마다 TLS 분할 크기와 타이밍을 바꿉니다(분할 모드 전용).</string>
+    <string name="hint_doh_url">https://cloudflare-dns.com/dns-query</string>
+    <string name="help_doh_url">웹사이트 주소를 조회하는 DNS-over-HTTPS 서버입니다. 기본값은 어디서나 작동합니다.</string>
+    <string name="help_doh_url_live">지금 가장 빠르게 응답한 해석기이며 연결 중 실시간으로 바뀝니다. 직접 DoH 서버를 고정하려면 스위치를 끄세요.</string>
+    <string name="label_split_size">SNI 분할 조각</string>
+    <string name="help_split_size">2 = 기본값. 숫자가 클수록 첫 패킷을 더 잘게 나눕니다(최대 64).</string>
+    <string name="label_split_delay">분할 지연 (ms)</string>
+    <string name="hint_split_delay">1</string>
+    <string name="help_split_delay">분할 조각 사이의 멈춤 시간입니다. 1 ms면 빠르고, 네트워크가 필요로 할 때만 올리세요(0–1000).</string>
+    <string name="cd_split_minus">분할 크기 줄이기</string>
+    <string name="cd_split_plus">분할 크기 늘리기</string>
+    <string name="label_proxy_port">로컬 프록시 포트</string>
+    <string name="hint_proxy_port">8080</string>
+    <string name="help_proxy_port">127.0.0.1에서만 수신합니다. VPN이 앱에 127.0.0.1 : &lt;port&gt;를 HTTP 프록시로 알려 줍니다(1024–65535).</string>
+    <string name="note_loopback">루프백 전용 — 프록시는 127.0.0.1에서만 수신하며 로컬 네트워크에 노출되지 않습니다.</string>
+    <string name="note_android_scope">전체 기기 터널은 모든 앱·게임·QUIC을 NetMode의 사용자 공간 TUN 엔진으로 보내고, DNS 10.0.0.2는 캐시된 DoH 해석기가 답합니다(ISP DNS 유출 없음). 스위치를 끄면 시스템 HTTP 프록시 대체 모드를 써서 프록시를 지원하는 앱만 보호됩니다.</string>
+    <string name="btn_save">변경 사항 저장</string>
+    <string name="tunnel_stats_idle">터널 활동 · 유휴</string>
+    <string name="tunnel_stats_proxy">터널 활동 · 프록시 모드 (TUN 카운터 없음)</string>
+    <string name="tunnel_stats_fmt">터널 · rx %1$d · tx %2$d · dns %3$d · tcp %4$d · udp %5$d · 연결 오류 %6$d · 보호 거절 %7$d</string>
+    <string name="tunnel_stats_error_fmt">마지막 오류 · %1$s</string>
+    <string name="error_stop_timeout">터널 엔진이 제때 멈추지 않았습니다. 연결 해제를 다시 눌러 보세요.</string>
+
+    <string name="section_updates">업데이트</string>
+    <string name="label_update_check">GitHub 릴리스 확인</string>
+    <string name="update_not_checked">아직 확인하지 않았습니다.</string>
+    <string name="update_checking">GitHub 확인 중...</string>
+    <string name="btn_check_updates">업데이트 확인</string>
+    <string name="label_auto_update">실행 시 자동 업데이트 확인</string>
+    <string name="help_auto_update">앱을 열 때 조용히 확인하고 새 버전이 준비됐을 때만 알려 줍니다.</string>
+    <string name="link_open_releases">릴리스 열기 ↗</string>
+
+    <string name="section_about">정보</string>
+    <string name="about_version_fmt">버전 v%1$s · 엔진 %2$s</string>
+    <string name="about_privacy">로그 없음, 텔레메트리 없음. 설정은 이 기기에만 저장됩니다.</string>
+    <string name="about_scope">Android의 NetMode는 기본적으로 전체 기기 사용자 공간 TUN 터널을 실행합니다. 모든 앱의 TCP·UDP·DNS가 보호된 소켓을 통해 전달되고, DNS는 DoH로 해석되며, 분할 모드에서는 SNI 분할이 적용되고 ECH 모드에서는 ECH 광고를 확인합니다. 고급 옵션의 시스템 HTTP 프록시 모드는 대체 수단으로 남아 있습니다.</string>
+    <string name="btn_reset_welcome">시작 화면 초기화</string>
+    <string name="link_github">GitHub 저장소 ↗</string>
+
+    <!-- Feedback -->
+    <string name="toast_settings_saved">설정이 저장되었습니다</string>
+    <string name="error_doh_url">올바른 http:// 또는 https:// DoH URL을 입력하세요.</string>
+    <string name="error_port">1024에서 65535 사이의 포트를 입력하세요.</string>
+    <string name="error_split_size">분할 크기는 2에서 64 사이여야 합니다.</string>
+    <string name="error_split_delay">0에서 1000 ms 사이의 분할 지연을 입력하세요.</string>
+    <string name="update_up_to_date_fmt">최신 상태 — 최신 릴리스 %1$s.</string>
+    <string name="update_available_fmt">업데이트 가능: %1$s</string>
+    <string name="update_failed">업데이트를 확인하지 못했습니다.</string>
+    <string name="update_dialog_title">업데이트 가능</string>
+    <string name="update_dialog_message_fmt">NetMode %1$s이(가) 준비되었습니다. GitHub에서 내려받아 이 버전 위에 설치할까요?</string>
+    <string name="action_update">업데이트</string>
+    <string name="update_up_to_date_title">최신 버전입니다</string>
+    <string name="update_up_to_date_message_fmt">NetMode v%1$s이(가) 최신 버전입니다.</string>
+    <string name="action_open_download">다운로드 열기</string>
+    <string name="action_ok">확인</string>
+    <string name="action_later">나중에</string>
+    <string name="error_vpn_permission">VPN 권한이 허용되지 않았습니다.</string>
+    <string name="error_foreground_service">Android가 포그라운드 서비스를 거부했습니다.</string>
+    <string name="error_all_modes_failed">NetMode가 전체 기기 터널과 시스템 HTTP 프록시 대체 모드를 모두 시작하지 못했습니다.</string>
+    <string name="error_needs_android10">NetMode의 전체 기기 VPN은 Android 10 (API 29) 이상이 필요합니다.</string>
+
+    <!-- Notification -->
+    <string name="notif_channel_name">NetMode 연결</string>
+    <string name="notif_channel_desc">활성 NetMode 연결과 타이머를 표시합니다.</string>
+    <string name="notif_title_connecting">NetMode · 연결 중...</string>
+    <string name="notif_title_connected">NetMode · 연결됨</string>
+    <string name="notif_text_fmt">%1$s · VPN HTTP 프록시 127.0.0.1:%2$d</string>
+    <string name="notif_text_tunnel_fmt">%1$s · 전체 기기 터널</string>
+    <string name="notif_action_disconnect">연결 해제</string>
+    <string name="notif_title_stop_timeout">NetMode · 연결 해제 시간 초과</string>
+    <string name="notif_text_stop_timeout">터널 엔진이 아직 멈추는 중입니다. 연결 해제를 눌러 다시 시도하세요.</string>
+
+    <!-- Quick Settings tile -->
+    <string name="tile_label_connected_fmt">연결됨 · %1$s</string>
+    <string name="tile_subtitle_connected">눌러서 연결 해제</string>
+    <string name="tile_subtitle_connecting">연결 중...</string>
+    <string name="tile_subtitle_off">꺼짐</string>
+
+    <!-- Home screen widget -->
+    <string name="widget_description">NetMode VPN 연결 전환</string>
+    <string name="widget_title_default">NetMode</string>
+    <string name="widget_title_fmt">NetMode · %1$s</string>
+    <string name="widget_status_connected">연결됨</string>
+    <string name="widget_status_connecting">연결 중...</string>
+    <string name="widget_status_tap_to_connect">눌러서 연결</string>
+</resources>

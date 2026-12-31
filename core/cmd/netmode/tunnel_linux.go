@@ -41,6 +41,11 @@ func tryRunTunnel(cfg core.Config, out *syncWriter) (bool, int) {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	startStatusEmitter(ctx, out,
+		func() core.DNSStatus { return lt.DNSStatus() },
+		func() int64 { return lt.BlockedCount() },
+		func() { lt.RefreshAutoDNS() },
+	)
 	<-ctx.Done()
 
 	if err := lt.Stop(); err != nil {

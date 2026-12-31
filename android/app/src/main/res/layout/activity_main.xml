@@ -70,6 +70,116 @@
             android:textStyle="bold" />
     </LinearLayout>
 
+    <!-- Language selection step (shown after Let's Go on first launch) -->
+    <LinearLayout
+        android:id="@+id/languageRoot"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingStart="26dp"
+        android:paddingEnd="26dp"
+        android:visibility="gone">
+
+        <Space
+            android:layout_width="1dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <ImageView
+            android:layout_width="40dp"
+            android:layout_height="46dp"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter"
+            android:src="@drawable/logo_mark" />
+
+        <TextView
+            android:id="@+id/tvLangTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:gravity="center"
+            android:text="Choose your language"
+            android:textColor="@color/navy_ink"
+            android:textSize="27sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvLangSubtitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:text="You can change this anytime in Advanced options."
+            android:textColor="@color/muted"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/langCardEn"
+            android:layout_width="match_parent"
+            android:layout_height="64dp"
+            android:layout_marginTop="26dp"
+            android:background="@drawable/bg_lang_card"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:gravity="center"
+            android:text="English"
+            android:textColor="@color/navy_ink"
+            android:textSize="19sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/langCardKo"
+            android:layout_width="match_parent"
+            android:layout_height="64dp"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_lang_card"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:gravity="center"
+            android:text="한국어"
+            android:textColor="@color/navy_ink"
+            android:textSize="19sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/langCardJa"
+            android:layout_width="match_parent"
+            android:layout_height="64dp"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_lang_card"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:gravity="center"
+            android:text="日本語"
+            android:textColor="@color/navy_ink"
+            android:textSize="19sp"
+            android:textStyle="bold" />
+
+        <Space
+            android:layout_width="1dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <TextView
+            android:id="@+id/btnLangContinue"
+            android:layout_width="match_parent"
+            android:layout_height="58dp"
+            android:layout_marginBottom="28dp"
+            android:background="@drawable/bg_navy_button"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:gravity="center"
+            android:text="Continue"
+            android:textColor="@color/cta_text"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
     <!-- Main screen -->
     <LinearLayout
         android:id="@+id/homeRoot"
@@ -477,6 +587,98 @@
                             android:text="@string/help_theme"
                             android:textColor="@color/muted"
                             android:textSize="13sp" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="14dp"
+                            android:text="@string/label_language"
+                            android:textColor="@color/navy_ink"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/chipLangSystem"
+                                android:layout_width="0dp"
+                                android:layout_height="42dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_mode_chip"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:gravity="center"
+                                android:text="@string/language_system"
+                                android:textColor="@color/navy_ink"
+                                android:textSize="12.5sp"
+                                android:textStyle="bold" />
+
+                            <Space
+                                android:layout_width="6dp"
+                                android:layout_height="1dp" />
+
+                            <TextView
+                                android:id="@+id/chipLangEn"
+                                android:layout_width="0dp"
+                                android:layout_height="42dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_mode_chip"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:gravity="center"
+                                android:text="@string/language_en"
+                                android:textColor="@color/navy_ink"
+                                android:textSize="12.5sp"
+                                android:textStyle="bold" />
+
+                            <Space
+                                android:layout_width="6dp"
+                                android:layout_height="1dp" />
+
+                            <TextView
+                                android:id="@+id/chipLangKo"
+                                android:layout_width="0dp"
+                                android:layout_height="42dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_mode_chip"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:gravity="center"
+                                android:text="@string/language_ko"
+                                android:textColor="@color/navy_ink"
+                                android:textSize="12.5sp"
+                                android:textStyle="bold" />
+
+                            <Space
+                                android:layout_width="6dp"
+                                android:layout_height="1dp" />
+
+                            <TextView
+                                android:id="@+id/chipLangJa"
+                                android:layout_width="0dp"
+                                android:layout_height="42dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_mode_chip"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:gravity="center"
+                                android:text="@string/language_ja"
+                                android:textColor="@color/navy_ink"
+                                android:textSize="12.5sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="@string/help_language"
+                            android:textColor="@color/muted"
+                            android:textSize="13sp" />
                     </LinearLayout>
 
                     <!-- UPDATES -->
@@ -722,6 +924,34 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
                             android:text="@string/help_tunnel_mode"
+                            android:textColor="@color/muted"
+                            android:textSize="13sp" />
+
+                        <androidx.appcompat.widget.SwitchCompat
+                            android:id="@+id/switchAdBlock"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:minHeight="44dp"
+                            android:text="@string/label_adblock"
+                            android:textColor="@color/navy_ink"
+                            android:textSize="14.5sp" />
+
+                        <TextView
+                            android:id="@+id/tvAdBlockStatus"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="@string/adblock_status_idle"
+                            android:textColor="@color/note_ink"
+                            android:textSize="12.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:text="@string/help_adblock"
                             android:textColor="@color/muted"
                             android:textSize="13sp" />
 

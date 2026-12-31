@@ -15,6 +15,8 @@ func tunnelConfigFrom(cfg core.Config) tunnel.Config {
 	tcfg.SplitDelay = cfg.SplitDelay
 	tcfg.AutoDNS = cfg.AutoDNS
 	tcfg.RandomSplit = cfg.RandomSplit
+	adBlock := cfg.AdBlock
+	tcfg.AdBlock = &adBlock
 	return tcfg
 }
 

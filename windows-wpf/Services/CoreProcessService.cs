@@ -4,12 +4,26 @@ using System.IO;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Threading;
 using NetMode.Models;
 
 namespace NetMode.Services;
 
 public sealed record CoreStartResult(bool Ok, string? Error);
+
+/// <summary>Live engine status emitted once per second by netmode-core.</summary>
+public sealed record CoreStatus(bool Auto, string Name, string Url, long RttMs, long Blocked);
+
+internal sealed class CoreStatusPayload
+{
+    [JsonPropertyName("auto")] public bool Auto { get; set; }
+    [JsonPropertyName("name")] public string? Name { get; set; }
+    [JsonPropertyName("url")] public string? Url { get; set; }
+    [JsonPropertyName("rtt_ms")] public long RttMs { get; set; }
+    [JsonPropertyName("blocked")] public long Blocked { get; set; }
+}
 
 /// <summary>
 /// Launches and supervises the bundled Go proxy engine (netmode-core.exe)
@@ -20,6 +34,10 @@ public sealed class CoreProcessService : IDisposable
     private readonly object _gate = new();
     private readonly StringBuilder _log = new();
     private Process? _process;
+    private const string StatusPrefix = "[NetMode] STATUS ";
+
+    /// <summary>Raised on a background thread whenever the engine prints a status line.</summary>
+    public event Action<CoreStatus>? StatusUpdated;
 
     public static string CoreExePath => Path.Combine(AppContext.BaseDirectory, "netmode-core.exe");
 
@@ -122,6 +140,9 @@ public sealed class CoreProcessService : IDisposable
             startInfo.ArgumentList.Add(config.SplitSize.ToString());
             startInfo.ArgumentList.Add("--split-delay-ms");
             startInfo.ArgumentList.Add(config.SplitDelayMs.ToString());
+            startInfo.ArgumentList.Add("--auto-dns=" + (config.AutoDNS ? "true" : "false"));
+            startInfo.ArgumentList.Add("--random-split=" + (config.RandomSplit ? "true" : "false"));
+            startInfo.ArgumentList.Add("--adblock=" + (config.AdBlock ? "true" : "false"));
             startInfo.ArgumentList.Add("--no-update-check");
             if (tunnel)
             {
@@ -293,6 +314,29 @@ public sealed class CoreProcessService : IDisposable
 
     private void AppendLog(string line)
     {
+        if (line.StartsWith(StatusPrefix, StringComparison.Ordinal))
+        {
+            try
+            {
+                CoreStatusPayload? payload = JsonSerializer.Deserialize<CoreStatusPayload>(line[StatusPrefix.Length..]);
+                if (payload != null)
+                {
+                    StatusUpdated?.Invoke(new CoreStatus(
+                        payload.Auto,
+                        payload.Name ?? string.Empty,
+                        payload.Url ?? string.Empty,
+                        payload.RttMs,
+                        payload.Blocked));
+                }
+            }
+            catch
+            {
+                // A malformed status line must never break the log stream.
+            }
+
+            return;
+        }
+
         lock (_gate)
         {
             if (_log.Length > 4000)

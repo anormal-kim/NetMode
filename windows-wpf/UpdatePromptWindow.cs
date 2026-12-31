@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using NetMode.Services;
+using Localization = NetMode.Services.Localization;
 
 namespace NetMode;
 
@@ -16,7 +17,7 @@ public sealed class UpdatePromptWindow : Window
 
     public UpdatePromptWindow(string latestVersion)
     {
-        Title = "NetMode Update";
+        Title = Localization.T("NetMode Update");
         Width = 420;
         SizeToContent = SizeToContent.Height;
         ResizeMode = ResizeMode.NoResize;
@@ -32,7 +33,7 @@ public sealed class UpdatePromptWindow : Window
 
         var heading = new TextBlock
         {
-            Text = "NetMode " + latestVersion + " is ready",
+            Text = Localization.F("NetMode {0} is ready", latestVersion),
             FontSize = 19,
             FontWeight = FontWeights.ExtraBold,
             Foreground = ThemeService.Resource("NavyInkBrush"),
@@ -43,8 +44,7 @@ public sealed class UpdatePromptWindow : Window
 
         var body = new TextBlock
         {
-            Text = "A newer version is available. NetMode will download the official installer from GitHub, "
-                + "then close and run the setup so the update finishes on its own. Your settings stay as they are.",
+            Text = Localization.T("A newer version is available. NetMode will download the official installer from GitHub, then close and run the setup so the update finishes on its own. Your settings stay as they are."),
             FontSize = 13,
             Foreground = ThemeService.Resource("MutedBrush"),
             TextWrapping = TextWrapping.Wrap,
@@ -62,7 +62,7 @@ public sealed class UpdatePromptWindow : Window
 
         var later = new Button
         {
-            Content = "Later",
+            Content = Localization.T("Later"),
             MinWidth = 96,
             Margin = new Thickness(0, 0, 10, 0),
             Style = Application.Current.TryFindResource("SecondaryButtonStyle") as Style,
@@ -73,7 +73,7 @@ public sealed class UpdatePromptWindow : Window
 
         var update = new Button
         {
-            Content = "Update now",
+            Content = Localization.T("Update now"),
             MinWidth = 128,
             Style = Application.Current.TryFindResource("PrimaryButtonStyle") as Style,
             FocusVisualStyle = null,

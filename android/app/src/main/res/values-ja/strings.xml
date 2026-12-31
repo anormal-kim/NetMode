@@ -1,0 +1,180 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NetMode</string>
+    <string name="brand_mark">NET. Mode</string>
+
+    <!-- Welcome screen -->
+    <string name="welcome_title">Welcome to Net. MODE</string>
+    <string name="lets_go">Let\'s Go</string>
+    <string name="cd_welcome_illustration">鍵の下でそれぞれスマートフォンを使う3人</string>
+
+    <!-- Home screen -->
+    <string name="status_not_connected">未接続...</string>
+    <string name="status_connecting">接続中...</string>
+    <string name="status_connected_fmt">接続済み · %1$s</string>
+    <string name="detail_local_proxy_fmt">ローカルプロキシ · 127.0.0.1:%1$d</string>
+    <string name="detail_proxy_fallback_fmt">システムHTTPプロキシ（フルデバイストンネル不可） · 127.0.0.1:%1$d</string>
+    <string name="detail_full_tunnel">フルデバイストンネル · DNS 10.0.0.2</string>
+    <string name="detail_idle_fmt">ローカルプロキシ · 127.0.0.1:%1$d</string>
+    <string name="btn_connect">接続</string>
+    <string name="btn_connecting">接続中...</string>
+    <string name="btn_connected">接続済み</string>
+    <string name="cd_connect_button">NetModeを接続</string>
+    <string name="cd_disconnect_button">NetModeの接続を切る</string>
+    <string name="mode_doh">DoH</string>
+    <string name="mode_split">SNI分割</string>
+    <string name="mode_ech">ECH</string>
+    <string name="mode_doh_option">DoH — プライベートDNS（推奨）</string>
+    <string name="mode_split_option">SNI分割 — サイト名を隠す</string>
+    <string name="mode_ech_option">ECH — ハンドシェイクを確認</string>
+    <string name="cd_signature_line">接続状態のライン</string>
+    <string name="nav_home">ホーム</string>
+    <string name="nav_menu">メニュー</string>
+    <string name="cd_nav_home">ホーム</string>
+    <string name="cd_nav_menu">メニューを開く</string>
+    <string name="timer_zero">00:00:00</string>
+    <string name="latency_placeholder">· -- ms</string>
+    <string name="latency_value_fmt">· %1$d ms</string>
+
+    <!-- Menu sheet -->
+    <string name="menu_kicker">NET. MODE</string>
+    <string name="menu_title">メニュー</string>
+    <string name="cd_close_menu">メニューを閉じる</string>
+    <string name="section_appearance">外観</string>
+    <string name="label_theme">テーマ</string>
+    <string name="theme_light">ライト</string>
+    <string name="theme_dark">ダーク</string>
+    <string name="theme_system">システム</string>
+    <string name="help_theme">ライトは定番のスカイブルー、ダークは落ち着いた夜空の配色です。システムは端末の設定に従います。</string>
+    <string name="label_language">言語</string>
+    <string name="language_system">システム</string>
+    <string name="language_en">English</string>
+    <string name="language_ko">한국어</string>
+    <string name="language_ja">日本語</string>
+    <string name="help_language">端末の言語に従う（システム）か、English・한국어・日本語から選択できます。アプリ全体にすぐ反映されます。</string>
+    <string name="advanced_title">詳細オプション</string>
+    <string name="advanced_summary">トンネル／プロキシモード、広告ブロック、除外アプリ、カスタムDNSサーバー、分割数、ローカルポート、診断</string>
+    <string name="cd_advanced_toggle">詳細オプションの表示／非表示</string>
+    <string name="section_advanced">詳細</string>
+    <string name="section_local_proxy">ローカルプロキシ</string>
+    <string name="label_default_mode">既定のモード</string>
+    <string name="label_tunnel_mode">フルデバイストンネル</string>
+    <string name="help_tunnel_mode">オン：すべてのアプリ・ゲーム・QUIC通信がプライベートDoH DNS付きのVPN TUNエンジンを通ります。オフ：システムHTTPプロキシのみ（プロキシに対応しないアプリは直接接続）。トンネルを開始できない場合は自動でプロキシに切り替わります。</string>
+    <string name="label_adblock">広告・トラッカー遮断</string>
+    <string name="help_adblock">NetMode独自のエンジンとShadowWhispererブロックリスト（Unlicense／パブリックドメイン）で広告・トラッカー・マルウェア・詐欺ドメインを遮断します。既定はオン。</string>
+    <string name="adblock_status_fmt">遮断済み: %1$d</string>
+    <string name="adblock_status_idle">接続中は広告とトラッカーを遮断します</string>
+    <string name="label_bypass_apps">除外アプリ</string>
+    <string name="help_bypass_apps">この一覧のアプリはNetModeを通らず直接接続します。VPNで動かない銀行系・ゲームアプリに便利です。</string>
+    <string name="bypass_summary_none">なし</string>
+    <string name="bypass_summary_one">1アプリ</string>
+    <string name="bypass_summary_count_fmt">%1$dアプリ</string>
+    <string name="cd_bypass_apps">NetModeを除外するアプリを選ぶ</string>
+    <string name="bypass_dialog_title">除外アプリ</string>
+    <string name="bypass_dialog_subtitle">選択したアプリはNetModeの外で直接接続します。</string>
+    <string name="bypass_search_hint">アプリを検索</string>
+    <string name="bypass_show_system">システムアプリを表示</string>
+    <string name="bypass_selected_count_fmt">%1$d件選択中</string>
+    <string name="bypass_clear_all">すべて解除</string>
+    <string name="bypass_done">完了</string>
+    <string name="bypass_loading">アプリを読み込み中…</string>
+    <string name="bypass_empty_filtered">一致するアプリがありません</string>
+    <string name="bypass_empty_none">起動可能なアプリが見つかりません</string>
+    <string name="bypass_reconnect_title">除外アプリが変更されました</string>
+    <string name="bypass_reconnect_message">変更を適用するには再接続してください。</string>
+    <string name="bypass_action_reconnect">再接続</string>
+    <string name="label_doh_url">DoHサーバーURL</string>
+    <string name="label_doh_url_live">DoHサーバー（ライブ）</string>
+    <string name="label_auto_dns">リアルタイムDNS切替</string>
+    <string name="help_auto_dns">オン：最速のDoHリゾルバー（Cloudflare · Google · Quad9）をリアルタイムに選びます。オフ：下のDoHサーバーURLを使用します。</string>
+    <string name="dns_auto_status_live_fmt">● ライブ · %1$s · %2$d ms</string>
+    <string name="dns_auto_status_live_nofmt">● ライブ · %1$s</string>
+    <string name="dns_auto_status_waiting">最速のリゾルバーを探しています…</string>
+    <string name="dns_auto_status_idle">接続すると最速のリゾルバーを選びます</string>
+    <string name="label_random_split">ランダム分割パターン</string>
+    <string name="help_random_split">接続のたびにTLS分割サイズとタイミングを変えます（分割モードのみ）。</string>
+    <string name="hint_doh_url">https://cloudflare-dns.com/dns-query</string>
+    <string name="help_doh_url">ウェブサイトのアドレスを調べるDNS-over-HTTPSサーバーです。既定値はどこでも動作します。</string>
+    <string name="help_doh_url_live">今もっとも速く応答したリゾルバーで、接続中はライブに切り替わります。独自のDoHサーバーを固定するにはスイッチをオフにしてください。</string>
+    <string name="label_split_size">SNI分割ピース</string>
+    <string name="help_split_size">2 = 既定。数値が大きいほど最初のパケットを細かく分割します（最大64）。</string>
+    <string name="label_split_delay">分割遅延 (ms)</string>
+    <string name="hint_split_delay">1</string>
+    <string name="help_split_delay">分割ピース間の待ち時間です。1 msで軽快に動き、ネットワークが必要とする場合のみ上げてください（0–1000）。</string>
+    <string name="cd_split_minus">分割サイズを減らす</string>
+    <string name="cd_split_plus">分割サイズを増やす</string>
+    <string name="label_proxy_port">ローカルプロキシポート</string>
+    <string name="hint_proxy_port">8080</string>
+    <string name="help_proxy_port">127.0.0.1のみで待ち受けます。VPNがアプリに 127.0.0.1 : &lt;port&gt; をHTTPプロキシとして通知します（1024–65535）。</string>
+    <string name="note_loopback">ループバック専用 — プロキシは127.0.0.1のみで待ち受け、ローカルネットワークには公開されません。</string>
+    <string name="note_android_scope">フルデバイストンネルはすべてのアプリ・ゲーム・QUIC通信をNetModeのユーザー空間TUNエンジンを通し、DNS 10.0.0.2はキャッシュ付きDoHリゾルバーが応答します（ISP DNS漏洩なし）。スイッチをオフにするとシステムHTTPプロキシのフォールバックモードになり、プロキシ対応アプリのみが保護されます。</string>
+    <string name="btn_save">変更を保存</string>
+    <string name="tunnel_stats_idle">トンネル動作 · アイドル</string>
+    <string name="tunnel_stats_proxy">トンネル動作 · プロキシモード（TUNカウンターなし）</string>
+    <string name="tunnel_stats_fmt">トンネル · rx %1$d · tx %2$d · dns %3$d · tcp %4$d · udp %5$d · 接続エラー %6$d · 保護拒否 %7$d</string>
+    <string name="tunnel_stats_error_fmt">最後のエラー · %1$s</string>
+    <string name="error_stop_timeout">トンネルエンジンが時間内に停止しませんでした。切断をもう一度押してください。</string>
+
+    <string name="section_updates">アップデート</string>
+    <string name="label_update_check">GitHubリリース確認</string>
+    <string name="update_not_checked">まだ確認していません。</string>
+    <string name="update_checking">GitHubを確認中...</string>
+    <string name="btn_check_updates">アップデートを確認</string>
+    <string name="label_auto_update">起動時に自動でアップデート確認</string>
+    <string name="help_auto_update">アプリを開いたときに静かに確認し、新しいバージョンがあるときだけ知らせます。</string>
+    <string name="link_open_releases">リリースを開く ↗</string>
+
+    <string name="section_about">情報</string>
+    <string name="about_version_fmt">バージョン v%1$s · エンジン %2$s</string>
+    <string name="about_privacy">ログなし、テレメトリーなし。設定はこの端末にのみ保存されます。</string>
+    <string name="about_scope">Android版のNetModeは既定でフルデバイスのユーザー空間TUNトンネルを実行します。すべてのアプリのTCP・UDP・DNSが保護されたソケットで転送され、DNSはDoHで解決され、分割モードではSNI分割、ECHモードではECH広告を確認します。詳細オプションのシステムHTTPプロキシモードはフォールバックとして残っています。</string>
+    <string name="btn_reset_welcome">ウェルカム画面をリセット</string>
+    <string name="link_github">GitHubリポジトリ ↗</string>
+
+    <!-- Feedback -->
+    <string name="toast_settings_saved">設定を保存しました</string>
+    <string name="error_doh_url">有効なhttp://またはhttps://のDoH URLを入力してください。</string>
+    <string name="error_port">1024から65535のポートを入力してください。</string>
+    <string name="error_split_size">分割サイズは2から64の間で指定してください。</string>
+    <string name="error_split_delay">0から1000 msの分割遅延を入力してください。</string>
+    <string name="update_up_to_date_fmt">最新です — 最新リリース %1$s。</string>
+    <string name="update_available_fmt">アップデートあり: %1$s</string>
+    <string name="update_failed">アップデートを確認できませんでした。</string>
+    <string name="update_dialog_title">アップデートあり</string>
+    <string name="update_dialog_message_fmt">NetMode %1$sの準備ができました。GitHubからダウンロードしてこのバージョンに上書きインストールしますか？</string>
+    <string name="action_update">アップデート</string>
+    <string name="update_up_to_date_title">最新バージョンです</string>
+    <string name="update_up_to_date_message_fmt">NetMode v%1$sが最新バージョンです。</string>
+    <string name="action_open_download">ダウンロードを開く</string>
+    <string name="action_ok">OK</string>
+    <string name="action_later">あとで</string>
+    <string name="error_vpn_permission">VPNの許可が得られませんでした。</string>
+    <string name="error_foreground_service">Androidがフォアグラウンドサービスを拒否しました。</string>
+    <string name="error_all_modes_failed">NetModeはフルデバイストンネルもシステムHTTPプロキシのフォールバックも開始できませんでした。</string>
+    <string name="error_needs_android10">NetModeのフルデバイスVPNにはAndroid 10（API 29）以上が必要です。</string>
+
+    <!-- Notification -->
+    <string name="notif_channel_name">NetModeの接続</string>
+    <string name="notif_channel_desc">有効なNetMode接続とタイマーを表示します。</string>
+    <string name="notif_title_connecting">NetMode · 接続中...</string>
+    <string name="notif_title_connected">NetMode · 接続済み</string>
+    <string name="notif_text_fmt">%1$s · VPN HTTPプロキシ 127.0.0.1:%2$d</string>
+    <string name="notif_text_tunnel_fmt">%1$s · フルデバイストンネル</string>
+    <string name="notif_action_disconnect">切断</string>
+    <string name="notif_title_stop_timeout">NetMode · 切断がタイムアウト</string>
+    <string name="notif_text_stop_timeout">トンネルエンジンはまだ停止中です。切断を押して再試行してください。</string>
+
+    <!-- Quick Settings tile -->
+    <string name="tile_label_connected_fmt">接続済み · %1$s</string>
+    <string name="tile_subtitle_connected">タップで切断</string>
+    <string name="tile_subtitle_connecting">接続中...</string>
+    <string name="tile_subtitle_off">オフ</string>
+
+    <!-- Home screen widget -->
+    <string name="widget_description">NetMode VPN接続の切り替え</string>
+    <string name="widget_title_default">NetMode</string>
+    <string name="widget_title_fmt">NetMode · %1$s</string>
+    <string name="widget_status_connected">接続済み</string>
+    <string name="widget_status_connecting">接続中...</string>
+    <string name="widget_status_tap_to_connect">タップで接続</string>
+</resources>

@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/anormal-kim/NetMode/core"
 	"golang.org/x/sys/unix"
 )
 
@@ -72,6 +73,15 @@ func (t *LinuxTunnel) Interface() string {
 func (t *LinuxTunnel) Stats() Stats {
 	return t.engine.Stats()
 }
+
+// DNSStatus returns the live DNS resolver status from memory.
+func (t *LinuxTunnel) DNSStatus() core.DNSStatus { return t.engine.DNSStatus() }
+
+// BlockedCount returns how many ad/tracker domains this session blocked.
+func (t *LinuxTunnel) BlockedCount() int64 { return t.engine.BlockedCount() }
+
+// RefreshAutoDNS forces one race across the built-in DoH pool.
+func (t *LinuxTunnel) RefreshAutoDNS() { t.engine.RefreshAutoDNS() }
 
 // HasNetAdmin reports whether this process holds CAP_NET_ADMIN.
 func HasNetAdmin() bool {

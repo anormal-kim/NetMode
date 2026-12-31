@@ -8,6 +8,8 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
+using Localization = NetMode.Services.Localization;
+
 namespace NetMode.Services;
 
 public enum UpdateStatus
@@ -31,7 +33,7 @@ public static class UpdateService
     /// <summary>
     /// Derived from the assembly version (set by NetMode.Wpf.csproj) so the
     /// Windows version can never drift out of sync with the release again.
-    /// Falls back to v0.5.2 when version metadata is unavailable.
+    /// Falls back to v0.5.3 when version metadata is unavailable.
     /// </summary>
     public static readonly string CurrentVersion = ResolveCurrentVersion();
 
@@ -57,7 +59,7 @@ public static class UpdateService
             // Fall through to the compile-time fallback below.
         }
 
-        return "v0.5.2";
+        return "v0.5.3";
     }
 
     private static readonly HttpClient Http = CreateClient();
@@ -181,17 +183,17 @@ public static class UpdateService
         switch (result.Status)
         {
             case UpdateStatus.Checking:
-                return "Checking GitHub releases...";
+                return Localization.T("Checking GitHub releases...");
             case UpdateStatus.Available:
-                return "Update available: " + result.Latest;
+                return Localization.F("Update available: {0}", result.Latest ?? string.Empty);
             case UpdateStatus.UpToDate:
-                return result.Latest == null ? "Up to date." : "Up to date (" + result.Latest + ").";
+                return result.Latest == null ? Localization.T("Up to date.") : Localization.F("Up to date ({0}).", result.Latest);
             case UpdateStatus.NoRelease:
-                return "No published release yet.";
+                return Localization.T("No published release yet.");
             case UpdateStatus.Error:
-                return string.IsNullOrEmpty(result.Message) ? "Could not check for updates." : result.Message!;
+                return string.IsNullOrEmpty(result.Message) ? Localization.T("Could not check for updates.") : result.Message!;
             default:
-                return "Not checked yet.";
+                return Localization.T("Not checked yet.");
         }
     }
 

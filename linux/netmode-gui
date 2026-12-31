@@ -43,7 +43,7 @@ except Exception:
     sys.exit(1)
 
 APP_NAME = "NetMode"
-CURRENT_VERSION = "v0.5.2"
+CURRENT_VERSION = "v0.5.3"
 DEFAULT_DOH_URL = "https://cloudflare-dns.com/dns-query"
 RELEASES_API = "https://api.github.com/repos/anormal-kim/NetMode/releases/latest"
 RELEASES_PAGE = "https://github.com/anormal-kim/NetMode/releases"
@@ -87,7 +87,255 @@ DEFAULT_CONFIG = {
     "welcome_completed": False,
     "system_proxy_enabled": True,
     "tunnel_mode": True,
+    "auto_dns": True,
+    "random_split": True,
+    "ad_block": True,
+    "app_language": "system",
 }
+
+# ---------------------------------------------------------------------------
+# Localization (English / 한국어 / 日本語)
+# Strings are keyed by their English source text; English falls back to the
+# key itself. "system" follows the desktop locale ($LANG / locale).
+# ---------------------------------------------------------------------------
+
+CURRENT_LANG = "en"
+
+TRANSLATIONS = {
+    "ko": {
+        "Connect": "연결",
+        "Connecting...": "연결 중...",
+        "Connected": "연결됨",
+        "Disconnect": "연결 해제",
+        "SNI Split": "SNI 분할",
+        "Not connected...": "연결 안 됨...",
+        "home": "홈",
+        "menu": "메뉴",
+        "Menu": "메뉴",
+        "Close menu": "메뉴 닫기",
+        "Connect or disconnect": "연결 또는 연결 해제",
+        "Connection mode": "연결 모드",
+        "DoH — Private DNS (recommended)": "DoH — 비공개 DNS (권장)",
+        "SNI Split — Hides the site name": "SNI 분할 — 사이트 이름 숨김",
+        "ECH — Checks the handshake": "ECH — 핸드셰이크 확인",
+        "Private DNS and safer connections, one simple button.": "비공개 DNS와 더 안전한 연결, 버튼 하나로.",
+        "APPEARANCE": "화면",
+        "Theme": "테마",
+        "Light": "라이트",
+        "Dark": "다크",
+        "System": "시스템",
+        "Light keeps the classic sky-blue look. Dark uses a calm sky-night palette. System follows your desktop.": "라이트는 클래식 하늘색, 다크는 차분한 밤하늘 팔레트입니다. 시스템은 데스크톱 설정을 따릅니다.",
+        "Language": "언어",
+        "English": "English",
+        "한국어": "한국어",
+        "日本語": "日本語",
+        "Follow your desktop language (System), or pick English, 한국어 or 日本語. Changes apply immediately everywhere.": "데스크톱 언어를 따르거나(System) English · 한국어 · 日本語 중에서 고르세요. 앱 전체에 바로 적용됩니다.",
+        "UPDATES": "업데이트",
+        "Auto-check updates on launch": "실행 시 자동 업데이트 확인",
+        "Checks quietly when NetMode opens and only speaks up when a new version is ready.": "NetMode를 열 때 조용히 확인하고 새 버전이 준비됐을 때만 알려 줍니다.",
+        "GitHub release check": "GitHub 릴리스 확인",
+        "Not checked yet.": "아직 확인하지 않았습니다.",
+        "Check for updates": "업데이트 확인",
+        "Open Releases ↗": "릴리스 열기 ↗",
+        "ABOUT": "정보",
+        "Version %s": "버전 %s",
+        "No logs, no telemetry. Settings stay on this computer. The system proxy is restored automatically when you disconnect or quit.": "로그 없음, 텔레메트리 없음. 설정은 이 컴퓨터에만 저장됩니다. 연결을 끊거나 종료하면 시스템 프록시가 자동으로 복원됩니다.",
+        "Reset Welcome Screen": "시작 화면 초기화",
+        "GitHub repository ↗": "GitHub 저장소 ↗",
+        "Advanced options": "고급 옵션",
+        "Ad blocking, tunnel or proxy mode, custom DNS server, split pieces, local port, diagnostics": "광고 차단, 터널·프록시 모드, 사용자 지정 DNS 서버, 분할 조각, 로컬 포트, 진단",
+        "ADVANCED": "고급",
+        "Ad & tracker blocking": "광고 및 추적 차단",
+        "Blocks ad, tracker, malware and scam domains using NetMode's own engine and the ShadowWhisperer blocklist (Unlicense / public domain). On by default.": "NetMode 자체 엔진과 ShadowWhisperer 차단 목록(Unlicense / 퍼블릭 도메인)으로 광고·추적·악성코드·사기 도메인을 차단합니다. 기본값 켜짐.",
+        "Blocked: %d": "차단됨: %d",
+        "Blocks ads and trackers while connected": "연결하면 광고와 추적을 차단합니다",
+        "Real-time DNS switching": "실시간 DNS 전환",
+        "On: picks the fastest DoH resolver (Cloudflare · Google · Quad9) in real time. Off: uses the DoH server URL below.": "켜짐: 가장 빠른 DoH 해석기(Cloudflare · Google · Quad9)를 실시간으로 고릅니다. 꺼짐: 아래 DoH 서버 URL을 사용합니다.",
+        "● Live · %s · %d ms": "● 실시간 · %s · %d ms",
+        "● Live · %s": "● 실시간 · %s",
+        "Finding the fastest resolver…": "가장 빠른 해석기를 찾는 중…",
+        "Picks the fastest resolver when connected": "연결하면 가장 빠른 해석기를 고릅니다",
+        "DoH server URL": "DoH 서버 URL",
+        "DoH server (live)": "DoH 서버 (실시간)",
+        "The DNS-over-HTTPS server used to look up website addresses. The default works everywhere.": "웹사이트 주소를 조회하는 DNS-over-HTTPS 서버입니다. 기본값은 어디서나 작동합니다.",
+        "This is the resolver that answered fastest right now; it updates live while connected. Turn the switch off to pin your own DoH server.": "지금 가장 빠르게 응답한 해석기이며 연결 중 실시간으로 바뀝니다. 직접 DoH 서버를 고정하려면 스위치를 끄세요.",
+        "Random split pattern": "무작위 분할 패턴",
+        "Vary the TLS split size and timing on every connection (split mode only).": "연결할 때마다 TLS 분할 크기와 타이밍을 바꿉니다(분할 모드 전용).",
+        "SNI split pieces": "SNI 분할 조각",
+        "Split delay": "분할 지연",
+        "Local port (127.0.0.1)": "로컬 포트 (127.0.0.1)",
+        "Full-device tunnel (TUN)": "전체 기기 터널 (TUN)",
+        "Routes all apps, games and QUIC through NetMode's TUN engine with private DoH DNS. Administrator permission (requested at launch via pkexec) unlocks full-device protection; in Browser-only mode NetMode uses the GNOME system HTTP proxy instead.": "모든 앱·게임·QUIC을 비공개 DoH DNS가 있는 NetMode TUN 엔진으로 보냅니다. 관리자 권한(실행 시 pkexec로 요청)으로 전체 기기 보호가 켜지고, 브라우저 전용 모드에서는 GNOME 시스템 HTTP 프록시를 사용합니다.",
+        "Apply to all browsers & supported apps (system proxy)": "모든 브라우저 및 지원 앱에 적용 (시스템 프록시)",
+        "Loopback only — the proxy listens on 127.0.0.1 and is never exposed to your local network. Scope: browsers and apps that honour the GNOME system proxy. Games and apps that ignore it bypass NetMode.": "루프백 전용 — 프록시는 127.0.0.1에서만 수신하며 로컬 네트워크에 노출되지 않습니다. 범위: GNOME 시스템 프록시를 따르는 브라우저와 앱. 무시하는 게임·앱은 NetMode를 우회합니다.",
+        "Save changes": "변경 사항 저장",
+        "Full-device tunnel · DNS 10.0.0.2": "전체 기기 터널 · DNS 10.0.0.2",
+        "System HTTP proxy (full-device tunnel unavailable) · 127.0.0.1:%d": "시스템 HTTP 프록시 (전체 터널 사용 불가) · 127.0.0.1:%d",
+        "Local proxy · 127.0.0.1:%d": "로컬 프록시 · 127.0.0.1:%d",
+        "Connected · %s": "연결됨 · %s",
+        "Requesting Administrator permission...": "관리자 권한을 요청하는 중...",
+        "Administrator Permission": "관리자 권한",
+        "NET. Mode needs Administrator permission to protect your entire internet connection (all apps, games, and UDP).": "NET. Mode가 모든 인터넷 연결(모든 앱·게임·UDP)을 보호하려면 관리자 권한이 필요합니다.",
+        "Browser only": "브라우저 전용",
+        "Allow (full protection)": "허용 (전체 보호)",
+        "Browser-only mode: browsers and proxy-aware apps use the system HTTP proxy.": "브라우저 전용 모드: 브라우저와 프록시 지원 앱이 시스템 HTTP 프록시를 사용합니다.",
+        "Administrator permission is unavailable (pkexec was not found); continuing in Browser-only mode.": "관리자 권한을 사용할 수 없습니다(pkexec 없음). 브라우저 전용 모드로 계속합니다.",
+        "Could not open the Administrator permission prompt; continuing in Browser-only mode.": "관리자 권한 요청 창을 열지 못했습니다. 브라우저 전용 모드로 계속합니다.",
+        "Administrator permission was cancelled; continuing in Browser-only mode.": "관리자 권한 요청이 취소되었습니다. 브라우저 전용 모드로 계속합니다.",
+        "Administrator permission is unavailable (no polkit agent or pkexec); continuing in Browser-only mode.": "관리자 권한을 사용할 수 없습니다(polkit 에이전트 또는 pkexec 없음). 브라우저 전용 모드로 계속합니다.",
+        "Administrator permission could not be granted; continuing in Browser-only mode.": "관리자 권한을 받지 못했습니다. 브라우저 전용 모드로 계속합니다.",
+        "Checking GitHub...": "GitHub 확인 중...",
+        "Could not check for updates.": "업데이트를 확인하지 못했습니다.",
+        "Update available: %s": "업데이트 가능: %s",
+        "Up to date (%s).": "최신 상태 (%s).",
+        "NetMode %s is ready": "NetMode %s 준비 완료",
+        "A newer version is available on GitHub. Open the download page to get it?": "GitHub에 새 버전이 있습니다. 다운로드 페이지를 열까요?",
+        "Later": "나중에",
+        "Update now": "지금 업데이트",
+        "The netmode engine was not found. Reinstall the netmode package.": "netmode 엔진을 찾을 수 없습니다. netmode 패키지를 다시 설치하세요.",
+        "Could not start the proxy engine: %s": "프록시 엔진을 시작하지 못했습니다: %s",
+        "The full-device tunnel stopped right away. Check that /dev/net/tun exists.": "전체 기기 터널이 곧바로 중지되었습니다. /dev/net/tun이 있는지 확인하세요.",
+        "The proxy engine stopped right away. Check the local port %d.": "프록시 엔진이 곧바로 중지되었습니다. 로컬 포트 %d을(를) 확인하세요.",
+        "The system proxy could not be set. GNOME gsettings is required for the system proxy.": "시스템 프록시를 설정하지 못했습니다. 시스템 프록시에는 GNOME gsettings가 필요합니다.",
+        "Full-device tunnel could not start; using system HTTP proxy mode.": "전체 기기 터널을 시작하지 못해 시스템 HTTP 프록시 모드를 사용합니다.",
+    },
+    "ja": {
+        "Connect": "接続",
+        "Connecting...": "接続中...",
+        "Connected": "接続済み",
+        "Disconnect": "切断",
+        "SNI Split": "SNI分割",
+        "Not connected...": "未接続...",
+        "home": "ホーム",
+        "menu": "メニュー",
+        "Menu": "メニュー",
+        "Close menu": "メニューを閉じる",
+        "Connect or disconnect": "接続／切断",
+        "Connection mode": "接続モード",
+        "DoH — Private DNS (recommended)": "DoH — プライベートDNS（推奨）",
+        "SNI Split — Hides the site name": "SNI分割 — サイト名を隠す",
+        "ECH — Checks the handshake": "ECH — ハンドシェイクを確認",
+        "Private DNS and safer connections, one simple button.": "プライベートDNSとより安全な接続を、ボタンひとつで。",
+        "APPEARANCE": "外観",
+        "Theme": "テーマ",
+        "Light": "ライト",
+        "Dark": "ダーク",
+        "System": "システム",
+        "Light keeps the classic sky-blue look. Dark uses a calm sky-night palette. System follows your desktop.": "ライトは定番のスカイブルー、ダークは落ち着いた夜空の配色です。システムはデスクトップの設定に従います。",
+        "Language": "言語",
+        "English": "English",
+        "한국어": "한국어",
+        "日本語": "日本語",
+        "Follow your desktop language (System), or pick English, 한국어 or 日本語. Changes apply immediately everywhere.": "デスクトップの言語に従う（システム）か、English・한국어・日本語から選択できます。アプリ全体にすぐ反映されます。",
+        "UPDATES": "アップデート",
+        "Auto-check updates on launch": "起動時に自動でアップデート確認",
+        "Checks quietly when NetMode opens and only speaks up when a new version is ready.": "NetModeを開いたときに静かに確認し、新しいバージョンがあるときだけ知らせます。",
+        "GitHub release check": "GitHubリリース確認",
+        "Not checked yet.": "まだ確認していません。",
+        "Check for updates": "アップデートを確認",
+        "Open Releases ↗": "リリースを開く ↗",
+        "ABOUT": "情報",
+        "Version %s": "バージョン %s",
+        "No logs, no telemetry. Settings stay on this computer. The system proxy is restored automatically when you disconnect or quit.": "ログなし、テレメトリーなし。設定はこのコンピューターにのみ保存されます。切断または終了時にシステムプロキシが自動で復元されます。",
+        "Reset Welcome Screen": "ウェルカム画面をリセット",
+        "GitHub repository ↗": "GitHubリポジトリ ↗",
+        "Advanced options": "詳細オプション",
+        "Ad blocking, tunnel or proxy mode, custom DNS server, split pieces, local port, diagnostics": "広告ブロック、トンネル・プロキシモード、カスタムDNSサーバー、分割数、ローカルポート、診断",
+        "ADVANCED": "詳細",
+        "Ad & tracker blocking": "広告・トラッカー遮断",
+        "Blocks ad, tracker, malware and scam domains using NetMode's own engine and the ShadowWhisperer blocklist (Unlicense / public domain). On by default.": "NetMode独自のエンジンとShadowWhispererブロックリスト（Unlicense／パブリックドメイン）で広告・トラッカー・マルウェア・詐欺ドメインを遮断します。既定はオン。",
+        "Blocked: %d": "遮断済み: %d",
+        "Blocks ads and trackers while connected": "接続中は広告とトラッカーを遮断します",
+        "Real-time DNS switching": "リアルタイムDNS切替",
+        "On: picks the fastest DoH resolver (Cloudflare · Google · Quad9) in real time. Off: uses the DoH server URL below.": "オン：最速のDoHリゾルバー（Cloudflare · Google · Quad9）をリアルタイムに選びます。オフ：下のDoHサーバーURLを使用します。",
+        "● Live · %s · %d ms": "● ライブ · %s · %d ms",
+        "● Live · %s": "● ライブ · %s",
+        "Finding the fastest resolver…": "最速のリゾルバーを探しています…",
+        "Picks the fastest resolver when connected": "接続すると最速のリゾルバーを選びます",
+        "DoH server URL": "DoHサーバーURL",
+        "DoH server (live)": "DoHサーバー（ライブ）",
+        "The DNS-over-HTTPS server used to look up website addresses. The default works everywhere.": "ウェブサイトのアドレスを調べるDNS-over-HTTPSサーバーです。既定値はどこでも動作します。",
+        "This is the resolver that answered fastest right now; it updates live while connected. Turn the switch off to pin your own DoH server.": "今もっとも速く応答したリゾルバーで、接続中はライブに切り替わります。独自のDoHサーバーを固定するにはスイッチをオフにしてください。",
+        "Random split pattern": "ランダム分割パターン",
+        "Vary the TLS split size and timing on every connection (split mode only).": "接続のたびにTLS分割サイズとタイミングを変えます（分割モードのみ）。",
+        "SNI split pieces": "SNI分割ピース",
+        "Split delay": "分割遅延",
+        "Local port (127.0.0.1)": "ローカルポート (127.0.0.1)",
+        "Full-device tunnel (TUN)": "フルデバイストンネル (TUN)",
+        "Routes all apps, games and QUIC through NetMode's TUN engine with private DoH DNS. Administrator permission (requested at launch via pkexec) unlocks full-device protection; in Browser-only mode NetMode uses the GNOME system HTTP proxy instead.": "すべてのアプリ・ゲーム・QUICをプライベートDoH DNS付きのNetMode TUNエンジンを通します。管理者権限（起動時にpkexecで要求）でフルデバイス保護が有効になり、ブラウザーのみモードではGNOMEシステムHTTPプロキシを使用します。",
+        "Apply to all browsers & supported apps (system proxy)": "すべてのブラウザーと対応アプリに適用（システムプロキシ）",
+        "Loopback only — the proxy listens on 127.0.0.1 and is never exposed to your local network. Scope: browsers and apps that honour the GNOME system proxy. Games and apps that ignore it bypass NetMode.": "ループバック専用 — プロキシは127.0.0.1のみで待ち受け、ローカルネットワークには公開されません。範囲：GNOMEシステムプロキシに従うブラウザーとアプリ。無視するゲーム・アプリはNetModeを迂回します。",
+        "Save changes": "変更を保存",
+        "Full-device tunnel · DNS 10.0.0.2": "フルデバイストンネル · DNS 10.0.0.2",
+        "System HTTP proxy (full-device tunnel unavailable) · 127.0.0.1:%d": "システムHTTPプロキシ（フルデバイストンネル不可） · 127.0.0.1:%d",
+        "Local proxy · 127.0.0.1:%d": "ローカルプロキシ · 127.0.0.1:%d",
+        "Connected · %s": "接続済み · %s",
+        "Requesting Administrator permission...": "管理者権限を要求しています...",
+        "Administrator Permission": "管理者権限",
+        "NET. Mode needs Administrator permission to protect your entire internet connection (all apps, games, and UDP).": "NET. Modeがすべてのインターネット接続（すべてのアプリ・ゲーム・UDP）を保護するには管理者権限が必要です。",
+        "Browser only": "ブラウザーのみ",
+        "Allow (full protection)": "許可（フル保護）",
+        "Browser-only mode: browsers and proxy-aware apps use the system HTTP proxy.": "ブラウザーのみモード：ブラウザーとプロキシ対応アプリはシステムHTTPプロキシを使用します。",
+        "Administrator permission is unavailable (pkexec was not found); continuing in Browser-only mode.": "管理者権限を利用できません（pkexecが見つかりません）。ブラウザーのみモードで続行します。",
+        "Could not open the Administrator permission prompt; continuing in Browser-only mode.": "管理者権限の要求画面を開けませんでした。ブラウザーのみモードで続行します。",
+        "Administrator permission was cancelled; continuing in Browser-only mode.": "管理者権限の要求がキャンセルされました。ブラウザーのみモードで続行します。",
+        "Administrator permission is unavailable (no polkit agent or pkexec); continuing in Browser-only mode.": "管理者権限を利用できません（polkitエージェントまたはpkexecなし）。ブラウザーのみモードで続行します。",
+        "Administrator permission could not be granted; continuing in Browser-only mode.": "管理者権限を取得できませんでした。ブラウザーのみモードで続行します。",
+        "Checking GitHub...": "GitHubを確認中...",
+        "Could not check for updates.": "アップデートを確認できませんでした。",
+        "Update available: %s": "アップデートあり: %s",
+        "Up to date (%s).": "最新です（%s）。",
+        "NetMode %s is ready": "NetMode %s の準備ができました",
+        "A newer version is available on GitHub. Open the download page to get it?": "GitHubに新しいバージョンがあります。ダウンロードページを開きますか？",
+        "Later": "あとで",
+        "Update now": "今すぐアップデート",
+        "The netmode engine was not found. Reinstall the netmode package.": "netmodeエンジンが見つかりません。netmodeパッケージを再インストールしてください。",
+        "Could not start the proxy engine: %s": "プロキシエンジンを開始できませんでした：%s",
+        "The full-device tunnel stopped right away. Check that /dev/net/tun exists.": "フルデバイストンネルがすぐに停止しました。/dev/net/tun があるか確認してください。",
+        "The proxy engine stopped right away. Check the local port %d.": "プロキシエンジンがすぐに停止しました。ローカルポート %d を確認してください。",
+        "The system proxy could not be set. GNOME gsettings is required for the system proxy.": "システムプロキシを設定できませんでした。システムプロキシにはGNOME gsettingsが必要です。",
+        "Full-device tunnel could not start; using system HTTP proxy mode.": "フルデバイストンネルを開始できなかったため、システムHTTPプロキシモードを使用します。",
+    },
+}
+
+
+def normalize_language(raw):
+    value = (raw or "").strip().lower() if isinstance(raw, str) else ""
+    if value in ("en", "ko", "ja"):
+        return value
+    return "system"
+
+
+def resolve_language(pref):
+    normalized = normalize_language(pref)
+    if normalized != "system":
+        return normalized
+    try:
+        env_locale = (
+            os.environ.get("LC_ALL")
+            or os.environ.get("LC_MESSAGES")
+            or os.environ.get("LANG")
+            or ""
+        ).lower()
+    except Exception:
+        env_locale = ""
+    if env_locale.startswith("ko"):
+        return "ko"
+    if env_locale.startswith("ja"):
+        return "ja"
+    return "en"
+
+
+def set_language(pref):
+    global CURRENT_LANG
+    CURRENT_LANG = resolve_language(pref)
+
+
+def T(text):
+    table = TRANSLATIONS.get(CURRENT_LANG)
+    if table is not None and text in table:
+        return table[text]
+    return text
 
 
 # ---------------------------------------------------------------------------
@@ -181,7 +429,7 @@ def normalize_theme(raw):
 def mode_label(mode):
     normalized = normalize_mode(mode)
     if normalized == "split":
-        return "SNI Split"
+        return T("SNI Split")
     if normalized == "ech":
         return "ECH"
     return "DoH"
@@ -273,6 +521,10 @@ def load_config():
             config["welcome_completed"] = as_bool(raw.get("welcome_completed", False), False)
             config["system_proxy_enabled"] = as_bool(raw.get("system_proxy_enabled", True), True)
             config["tunnel_mode"] = as_bool(raw.get("tunnel_mode", True), True)
+            config["auto_dns"] = as_bool(raw.get("auto_dns", True), True)
+            config["random_split"] = as_bool(raw.get("random_split", True), True)
+            config["ad_block"] = as_bool(raw.get("ad_block", True), True)
+            config["app_language"] = normalize_language(raw.get("app_language", "system"))
     except Exception:
         pass
     return config
@@ -568,6 +820,16 @@ popover { background-color: %(popover_bg)s; border: 1px solid %(popover_border)s
 .chip-button label { color: %(ink)s; font-size: 13px; font-weight: 700; }
 .chip-button.selected { background-color: %(chip_selected)s; border-color: %(mint)s; }
 
+.lang-step-shell { background-image: linear-gradient(to bottom, %(sky_top)s 0%%, %(sky_mid)s 38%%, %(sky_bottom)s 100%%); background-color: %(sky_mid)s; }
+.lang-step-title { color: %(ink)s; font-size: 28px; font-weight: 900; }
+.lang-step-sub { color: %(muted)s; font-size: 14px; }
+.lang-card { background-color: %(chip_idle)s; border: 1px solid %(chip_border)s; border-radius: 18px; padding: 16px 18px; }
+.lang-card:hover { background-color: %(chip_selected)s; }
+.lang-card label { color: %(ink)s; font-size: 19px; font-weight: 800; }
+.lang-card.selected { background-color: %(chip_selected)s; border: 2px solid %(mint)s; }
+
+.live-note { color: %(mint_ink)s; font-size: 12px; font-weight: 800; }
+.welcome { background-color: %(welcome_bg)s; }
 .field { background-color: %(input)s; color: %(ink)s; border: 1px solid %(input_border)s; border-radius: 10px; padding: 7px 10px; font-size: 13px; }
 .field:focus { border-color: %(input_focus)s; }
 spinbutton.field { padding: 2px 4px; }
@@ -1002,13 +1264,13 @@ class ConnectButton(Gtk.DrawingArea):
 
         # 6) Label.
         if self.phase == "connected":
-            label = "Connected"
+            label = T("Connected")
             label_color = palette["connect_label_connected"]
         elif self.phase == "connecting":
-            label = "Connecting..."
+            label = T("Connecting...")
             label_color = palette["connect_label_idle"]
         else:
-            label = "Connect"
+            label = T("Connect")
             label_color = palette["connect_label_idle"]
         size = radius * (0.165 if self.phase == "connecting" else 0.205)
         cr.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
@@ -1038,6 +1300,16 @@ class NetModeWindow(Gtk.Window):
             pass
 
         self.config = load_config()
+        set_language(self.config.get("app_language", "system"))
+        self.onboarding_language = "en"
+        self.core_status = None
+        self.core_status_lock = threading.Lock()
+        self.core_status_thread = None
+        self._wide = None
+        self._last_layout_size = (0, 0)
+        self._dns_ui_updating = False
+        self._last_live_tick = 0.0
+        self.menu_panel = None
         self.assets = find_asset_dir()
         self.palette_data = LIGHT
         self.phase = "disconnected"
@@ -1050,7 +1322,7 @@ class NetModeWindow(Gtk.Window):
         self.launching_tunnel = False
         self.tunnel_fallback = False
         self.tunnel_notice = ""
-        self.update_status = "Not checked yet."
+        self.update_status = T("Not checked yet.")
         self.show_menu = False
         self.advanced_expanded = False
         self.auto_update_scheduled = False
@@ -1078,6 +1350,7 @@ class NetModeWindow(Gtk.Window):
         self.apply_theme()
         self.refresh_status()
         self.update_nav_buttons()
+        self.connect("size-allocate", self.on_window_allocate)
 
         self.connect("destroy", self.on_destroy)
         GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGINT, self.on_signal)
@@ -1118,10 +1391,12 @@ class NetModeWindow(Gtk.Window):
     def build_ui(self):
         overlay = Gtk.Overlay()
         self.add(overlay)
+        self.overlay_root = overlay
 
         self.stack = Gtk.Stack()
         self.stack.set_transition_type(Gtk.StackTransitionType.NONE)
         self.stack.add_named(self.build_welcome(), "welcome")
+        self.stack.add_named(self.build_language_step(), "language")
         self.stack.add_named(self.build_main(), "main")
         if self.config.get("welcome_completed"):
             self.stack.set_visible_child_name("main")
@@ -1134,6 +1409,121 @@ class NetModeWindow(Gtk.Window):
 
         self.show_all()
         self.menu_container.hide()
+
+    def rebuild_ui(self):
+        """Rebuilds the whole UI in place after a language change."""
+        was_menu_open = self.show_menu
+        was_advanced = self.advanced_expanded
+        old = self.get_child()
+        if old is not None:
+            self.remove(old)
+            old.destroy()
+        self.theme_buttons = {}
+        self.language_buttons = {}
+        self.update_status = T("Not checked yet.")
+        self.build_ui()
+        self.apply_theme()
+        self.refresh_status()
+        self.update_nav_buttons()
+        if was_menu_open:
+            self.show_menu = False
+            self.open_menu()
+            if was_advanced:
+                self.set_advanced_expanded(True, animate=False)
+        self.apply_dns_ui()
+        self.update_live_status_ui()
+        self._last_layout_size = (0, 0)
+        self.apply_responsive_layout()
+
+    def show_language_step(self):
+        explicit = normalize_language(self.config.get("app_language"))
+        self.onboarding_language = explicit if explicit in ("ko", "ja") else "en"
+        self.update_onboarding_language()
+        self.stack.set_visible_child_name("language")
+
+    def update_onboarding_language(self):
+        selected = self.onboarding_language
+        for lang, button in self.lang_cards.items():
+            context = button.get_style_context()
+            if lang == selected:
+                context.add_class("selected")
+            else:
+                context.remove_class("selected")
+        texts = {
+            "en": ("Choose your language", "You can change this anytime in Advanced options.", "Continue"),
+            "ko": ("언어를 선택하세요", "언제든 고급 옵션에서 바꿀 수 있어요.", "계속"),
+            "ja": ("言語を選択してください", "あとから詳細オプションでいつでも変更できます。", "続行"),
+        }[selected]
+        self.lang_step_title.set_text(texts[0])
+        self.lang_step_sub.set_text(texts[1])
+        self.lang_continue_button.set_label(texts[2])
+
+    def on_language_card_clicked(self, button, lang):
+        self.onboarding_language = lang
+        self.update_onboarding_language()
+
+    def on_language_continue(self, button):
+        chosen = self.onboarding_language if self.onboarding_language in ("ko", "ja") else "en"
+        self.config["app_language"] = chosen
+        self.config["welcome_completed"] = True
+        save_config(self.config)
+        set_language(chosen)
+        self.rebuild_ui()
+        self.stack.set_visible_child_name("main")
+        self.update_nav_buttons()
+        self.schedule_auto_update()
+        self.schedule_elevation_prompt()
+
+    def apply_language_pref(self, language):
+        normalized = normalize_language(language)
+        if normalize_language(self.config.get("app_language")) == normalized:
+            return
+        self.config["app_language"] = normalized
+        save_config(self.config)
+        set_language(normalized)
+        self.rebuild_ui()
+
+    def build_language_step(self):
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        page.get_style_context().add_class("lang-step-shell")
+        top = Gtk.Box()
+        top.set_vexpand(True)
+        page.pack_start(top, True, True, 0)
+        center = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        center.set_halign(Gtk.Align.CENTER)
+        center.set_size_request(340, -1)
+        center.set_margin_start(24)
+        center.set_margin_end(24)
+        self.lang_step_title = Gtk.Label(label="Choose your language")
+        self.lang_step_title.get_style_context().add_class("lang-step-title")
+        self.lang_step_title.set_justify(Gtk.Justification.CENTER)
+        center.pack_start(self.lang_step_title, False, False, 0)
+        self.lang_step_sub = Gtk.Label(label="You can change this anytime in Advanced options.")
+        self.lang_step_sub.get_style_context().add_class("lang-step-sub")
+        self.lang_step_sub.set_line_wrap(True)
+        self.lang_step_sub.set_justify(Gtk.Justification.CENTER)
+        center.pack_start(self.lang_step_sub, False, False, 6)
+        self.lang_cards = {}
+        for lang, native in (("en", "English"), ("ko", "한국어"), ("ja", "日本語")):
+            button = Gtk.Button(label=native)
+            button.get_style_context().add_class("lang-card")
+            button.set_relief(Gtk.ReliefStyle.NONE)
+            button.set_size_request(-1, 58)
+            button.connect("clicked", self.on_language_card_clicked, lang)
+            self.lang_cards[lang] = button
+            center.pack_start(button, False, False, 0)
+        self.lang_continue_button = Gtk.Button(label="Continue")
+        self.lang_continue_button.get_style_context().add_class("cta-button")
+        self.lang_continue_button.set_relief(Gtk.ReliefStyle.NONE)
+        self.lang_continue_button.set_margin_top(14)
+        self.lang_continue_button.connect("clicked", self.on_language_continue)
+        center.pack_start(self.lang_continue_button, False, False, 0)
+        page.pack_start(center, False, False, 0)
+        bottom = Gtk.Box()
+        bottom.set_vexpand(True)
+        page.pack_start(bottom, True, True, 0)
+        self.update_onboarding_language()
+        return page
 
     def make_label(self, text, css_class, start=True, wrap=False, max_chars=40):
         label = Gtk.Label(label=text)
@@ -1196,6 +1586,8 @@ class NetModeWindow(Gtk.Window):
         lets_go = Gtk.Button(label="Let's Go")
         lets_go.get_style_context().add_class("cta-button")
         lets_go.set_relief(Gtk.ReliefStyle.NONE)
+        lets_go.set_halign(Gtk.Align.CENTER)
+        lets_go.set_size_request(340, -1)
         lets_go.set_margin_start(24)
         lets_go.set_margin_end(24)
         lets_go.set_margin_bottom(28)
@@ -1244,24 +1636,32 @@ class NetModeWindow(Gtk.Window):
         header.pack_start(brand, False, False, 0)
         root.pack_start(header, False, False, 0)
 
-        # Center column
+        # Responsive stage: wide = controls left / signature right (like the
+        # Windows WPF app); narrow = signature on top, controls below.
         scrolled = Gtk.ScrolledWindow()
         scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         scrolled.set_shadow_type(Gtk.ShadowType.NONE)
         scrolled.set_vexpand(True)
-        column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        column.set_margin_top(8)
-        column.set_margin_bottom(8)
-        column.set_margin_start(16)
-        column.set_margin_end(16)
-        scrolled.add(column)
-        root.pack_start(scrolled, True, True, 0)
+        scrolled.set_hexpand(True)
 
+        self.stage = Gtk.Grid()
+        self.stage.set_halign(Gtk.Align.FILL)
+        self.stage.set_valign(Gtk.Align.FILL)
+        self.stage.set_hexpand(True)
+        self.stage.set_vexpand(True)
+        self.stage.set_column_spacing(18)
+        self.stage.set_row_spacing(8)
+
+        # Visual column: signature line + status text
+        self.visual_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        self.visual_box.set_valign(Gtk.Align.CENTER)
+        self.visual_box.set_halign(Gtk.Align.FILL)
         self.signature = SignatureLine(self)
-        column.pack_start(self.signature, False, False, 0)
+        self.visual_box.pack_start(self.signature, False, False, 0)
 
         status_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
-        self.status_title = Gtk.Label(label="Not connected...")
+        status_box.set_halign(Gtk.Align.FILL)
+        self.status_title = Gtk.Label(label=T("Not connected..."))
         self.status_title.get_style_context().add_class("status-title")
         self.status_title.set_line_wrap(True)
         self.status_title.set_justify(Gtk.Justification.CENTER)
@@ -1269,29 +1669,37 @@ class NetModeWindow(Gtk.Window):
         self.status_title.set_hexpand(True)
         status_box.pack_start(self.status_title, False, False, 0)
         self.status_detail = Gtk.Label(
-            label="Local proxy · 127.0.0.1:%d" % int(self.config["proxy_port"])
+            label=T("Local proxy · 127.0.0.1:%d") % int(self.config["proxy_port"])
         )
         self.status_detail.get_style_context().add_class("status-detail")
+        self.status_detail.set_justify(Gtk.Justification.CENTER)
+        self.status_detail.set_line_wrap(True)
         status_box.pack_start(self.status_detail, False, False, 0)
-        column.pack_start(status_box, False, False, 0)
+        self.visual_box.pack_start(status_box, False, False, 0)
+
+        # Controls column: connect button, mode pill, live timer
+        self.controls_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        self.controls_box.set_valign(Gtk.Align.CENTER)
+        self.controls_box.set_halign(Gtk.Align.CENTER)
 
         self.connect_button = Gtk.Button()
         self.connect_button.get_style_context().add_class("connect-button")
         self.connect_button.set_relief(Gtk.ReliefStyle.NONE)
         self.connect_button.set_can_default(False)
         self.connect_button.set_halign(Gtk.Align.CENTER)
-        self.connect_button.set_tooltip_text("Connect or disconnect")
+        self.connect_button.set_valign(Gtk.Align.CENTER)
+        self.connect_button.set_tooltip_text(T("Connect or disconnect"))
         self.connect_canvas = ConnectButton(self)
         self.connect_button.add(self.connect_canvas)
         self.connect_button.connect("clicked", self.on_connect_clicked)
-        column.pack_start(self.connect_button, False, False, 2)
+        self.controls_box.pack_start(self.connect_button, False, False, 0)
 
         # Mode pill (single chevron)
         self.mode_button = Gtk.MenuButton()
         self.mode_button.get_style_context().add_class("mode-button")
         self.mode_button.set_relief(Gtk.ReliefStyle.NONE)
         self.mode_button.set_halign(Gtk.Align.CENTER)
-        self.mode_button.set_tooltip_text("Connection mode")
+        self.mode_button.set_tooltip_text(T("Connection mode"))
         mode_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         self.mode_label = Gtk.Label(label=mode_label(self.config.get("mode")))
         self.mode_chevron = Gtk.Label(label="▾")
@@ -1306,9 +1714,9 @@ class NetModeWindow(Gtk.Window):
         pop_box.set_margin_start(6)
         pop_box.set_margin_end(6)
         options = (
-            ("doh", "DoH — Private DNS (recommended)"),
-            ("split", "SNI Split — Hides the site name"),
-            ("ech", "ECH — Checks the handshake"),
+            ("doh", T("DoH — Private DNS (recommended)")),
+            ("split", T("SNI Split — Hides the site name")),
+            ("ech", T("ECH — Checks the handshake")),
         )
         for mode, title in options:
             item = Gtk.Button(label=title)
@@ -1319,7 +1727,7 @@ class NetModeWindow(Gtk.Window):
         pop_box.show_all()
         popover.add(pop_box)
         self.mode_button.set_popover(popover)
-        column.pack_start(self.mode_button, False, False, 0)
+        self.controls_box.pack_start(self.mode_button, False, False, 0)
 
         # Live timer + ms chip
         self.timer_chip = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
@@ -1334,18 +1742,90 @@ class NetModeWindow(Gtk.Window):
         self.timer_chip.pack_start(dot, False, False, 0)
         self.timer_chip.pack_start(self.timer_label, False, False, 0)
         self.timer_chip.pack_start(self.latency_label, False, False, 0)
-        column.pack_start(self.timer_chip, False, False, 0)
+        self.controls_box.pack_start(self.timer_chip, False, False, 0)
+
+        scrolled.add(self.stage)
+        root.pack_start(scrolled, True, True, 0)
+        self._wide = None
+        self._last_layout_size = (0, 0)
 
         # Bottom navigation
         root.pack_start(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL), False, False, 0)
         nav = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0, homogeneous=True)
         nav.set_size_request(-1, 62)
-        self.nav_home = self.build_nav_button("go-home-symbolic", "home", self.on_nav_home)
-        self.nav_menu = self.build_nav_button("open-menu-symbolic", "menu", self.on_nav_menu)
+        self.nav_home = self.build_nav_button("go-home-symbolic", T("home"), self.on_nav_home)
+        self.nav_menu = self.build_nav_button("open-menu-symbolic", T("menu"), self.on_nav_menu)
         nav.pack_start(self.nav_home, True, True, 0)
         nav.pack_start(self.nav_menu, True, True, 0)
         root.pack_start(nav, False, False, 0)
         return root
+
+    def on_window_allocate(self, widget, allocation):
+        self.apply_responsive_layout()
+
+    def apply_responsive_layout(self):
+        """Responsive layout matching the Windows WPF app: the sky background
+        always fills the window, and content reflows into two columns when
+        wide (controls left, signature right) or stacks when narrow. Sizes
+        scale proportionally instead of stretching."""
+        try:
+            w = self.get_allocated_width()
+            h = self.get_allocated_height()
+        except Exception:
+            return
+        if w < 2 or h < 2:
+            return
+        if (w, h) == self._last_layout_size:
+            return
+        self._last_layout_size = (w, h)
+        wide = w >= 780
+        if wide != self._wide and hasattr(self, "stage"):
+            self._wide = wide
+            for child in (self.visual_box, self.controls_box):
+                parent = child.get_parent()
+                if parent is not None:
+                    parent.remove(child)
+            if wide:
+                self.stage.attach(self.controls_box, 0, 0, 1, 1)
+                self.stage.attach(self.visual_box, 1, 0, 1, 1)
+                self.stage.set_column_homogeneous(True)
+            else:
+                self.stage.attach(self.visual_box, 0, 0, 1, 1)
+                self.stage.attach(self.controls_box, 0, 1, 1, 1)
+                self.stage.set_column_homogeneous(True)
+            self.visual_box.set_hexpand(True)
+            self.visual_box.set_vexpand(True)
+            self.controls_box.set_hexpand(True)
+            self.controls_box.set_vexpand(True)
+            self.visual_box.show()
+            self.controls_box.show()
+            self.stage.show_all()
+        nav_h = max(58, min(96, int(h * 0.10)))
+        if wide:
+            scene_w = max(300, min(820, min(w * 0.52, h * 0.62)))
+            diameter = int(max(150, min(380, min(w * 0.20, h * 0.36))))
+            side = int(max(24, min(100, w * 0.05)))
+            top = int(max(10, min(48, h * 0.05)))
+            self.stage.set_margin_start(side)
+            self.stage.set_margin_end(side)
+            self.stage.set_margin_top(top)
+            self.stage.set_margin_bottom(nav_h)
+        else:
+            scene_w = max(190, min(w - 44, h * 0.40 * (560.0 / 262.0)))
+            diameter = int(max(116, min(240, min(w * 0.46, h * 0.25))))
+            self.stage.set_margin_start(16)
+            self.stage.set_margin_end(16)
+            self.stage.set_margin_top(4)
+            self.stage.set_margin_bottom(4)
+        scene_h = max(96, int(scene_w * 262.0 / 560.0))
+        if hasattr(self, "signature"):
+            self.signature.set_size_request(-1, scene_h)
+        if hasattr(self, "connect_canvas"):
+            self.connect_canvas.set_size_request(diameter, diameter)
+        if hasattr(self, "connect_button"):
+            self.connect_button.set_size_request(diameter, diameter)
+        if hasattr(self, "menu_panel") and self.menu_panel is not None:
+            self.menu_panel.set_size_request(min(440, max(280, int(w * 0.94))), -1)
 
     def build_nav_button(self, icon_name, title, handler):
         button = Gtk.Button()
@@ -1389,6 +1869,7 @@ class NetModeWindow(Gtk.Window):
         panel.set_valign(Gtk.Align.FILL)
         panel.set_vexpand(True)
         panel.get_style_context().add_class("sheet")
+        self.menu_panel = panel
         container.pack_end(panel, False, True, 0)
 
         scrolled = Gtk.ScrolledWindow()
@@ -1408,23 +1889,23 @@ class NetModeWindow(Gtk.Window):
         header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         titles = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         titles.pack_start(self.make_label("NET. MODE", "menu-kicker"), False, False, 0)
-        titles.pack_start(self.make_label("Menu", "menu-title"), False, False, 0)
+        titles.pack_start(self.make_label(T("Menu"), "menu-title"), False, False, 0)
         header.pack_start(titles, True, True, 0)
         close_button = Gtk.Button(label="✕")
         close_button.get_style_context().add_class("icon-button")
         close_button.set_relief(Gtk.ReliefStyle.NONE)
         close_button.set_valign(Gtk.Align.START)
-        close_button.set_tooltip_text("Close menu")
+        close_button.set_tooltip_text(T("Close menu"))
         close_button.connect("clicked", self.on_close_menu)
         header.pack_end(close_button, False, False, 0)
         content.pack_start(header, False, False, 0)
 
         # Appearance card
-        appearance = self.make_card("APPEARANCE")
-        appearance.pack_start(self.make_label("Theme", "card-heading"), False, False, 0)
+        appearance = self.make_card(T("APPEARANCE"))
+        appearance.pack_start(self.make_label(T("Theme"), "card-heading"), False, False, 0)
         theme_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8, homogeneous=True)
         self.theme_buttons = {}
-        for title, mode in (("Light", "light"), ("Dark", "dark"), ("System", "system")):
+        for title, mode in ((T("Light"), "light"), (T("Dark"), "dark"), (T("System"), "system")):
             button = Gtk.Button(label=title)
             button.get_style_context().add_class("chip-button")
             button.set_relief(Gtk.ReliefStyle.NONE)
@@ -1434,8 +1915,42 @@ class NetModeWindow(Gtk.Window):
         appearance.pack_start(theme_row, False, False, 0)
         appearance.pack_start(
             self.make_label(
-                "Light keeps the classic sky-blue look. Dark uses a calm sky-night palette. "
-                "System follows your desktop.",
+                T(
+                    "Light keeps the classic sky-blue look. Dark uses a calm sky-night palette. "
+                    "System follows your desktop."
+                ),
+                "card-text",
+                wrap=True,
+                max_chars=52,
+            ),
+            False,
+            False,
+            0,
+        )
+        language_heading = self.make_label(T("Language"), "card-heading")
+        language_heading.set_margin_top(6)
+        appearance.pack_start(language_heading, False, False, 0)
+        language_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6, homogeneous=True)
+        self.language_buttons = {}
+        for title, mode in (
+            (T("System"), "system"),
+            ("English", "en"),
+            ("한국어", "ko"),
+            ("日本語", "ja"),
+        ):
+            button = Gtk.Button(label=title)
+            button.get_style_context().add_class("chip-button")
+            button.set_relief(Gtk.ReliefStyle.NONE)
+            button.connect("clicked", self.on_language_clicked, mode)
+            self.language_buttons[mode] = button
+            language_row.pack_start(button, True, True, 0)
+        appearance.pack_start(language_row, False, False, 0)
+        appearance.pack_start(
+            self.make_label(
+                T(
+                    "Follow your desktop language (System), or pick English, 한국어 or 日本語. "
+                    "Changes apply immediately everywhere."
+                ),
                 "card-text",
                 wrap=True,
                 max_chars=52,
@@ -1447,10 +1962,10 @@ class NetModeWindow(Gtk.Window):
         content.pack_start(appearance, False, False, 0)
 
         # Updates card
-        updates = self.make_card("UPDATES")
+        updates = self.make_card(T("UPDATES"))
         auto_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         auto_row.pack_start(
-            self.make_label("Auto-check updates on launch", "card-label"), True, True, 0
+            self.make_label(T("Auto-check updates on launch"), "card-label"), True, True, 0
         )
         self.auto_update_switch = Gtk.Switch()
         self.auto_update_switch.set_active(bool(self.config.get("auto_update_check", True)))
@@ -1460,7 +1975,7 @@ class NetModeWindow(Gtk.Window):
         updates.pack_start(auto_row, False, False, 0)
         updates.pack_start(
             self.make_label(
-                "Checks quietly when NetMode opens and only speaks up when a new version is ready.",
+                T("Checks quietly when NetMode opens and only speaks up when a new version is ready."),
                 "card-text",
                 wrap=True,
                 max_chars=52,
@@ -1471,18 +1986,18 @@ class NetModeWindow(Gtk.Window):
         )
         check_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         check_text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
-        check_text.pack_start(self.make_label("GitHub release check", "card-heading"), False, False, 0)
-        self.update_status_label = self.make_label(self.update_status, "card-text", wrap=True, max_chars=30)
+        check_text.pack_start(self.make_label(T("GitHub release check"), "card-heading"), False, False, 0)
+        self.update_status_label = self.make_label(self.localized_update_status(), "card-text", wrap=True, max_chars=30)
         check_text.pack_start(self.update_status_label, False, False, 0)
         check_row.pack_start(check_text, True, True, 0)
-        check_button = Gtk.Button(label="Check for updates")
+        check_button = Gtk.Button(label=T("Check for updates"))
         check_button.get_style_context().add_class("secondary-button")
         check_button.set_relief(Gtk.ReliefStyle.NONE)
         check_button.set_valign(Gtk.Align.CENTER)
         check_button.connect("clicked", self.on_check_updates_clicked)
         check_row.pack_end(check_button, False, False, 0)
         updates.pack_start(check_row, False, False, 0)
-        releases_button = Gtk.Button(label="Open Releases ↗")
+        releases_button = Gtk.Button(label=T("Open Releases ↗"))
         releases_button.get_style_context().add_class("link-button")
         releases_button.set_relief(Gtk.ReliefStyle.NONE)
         releases_button.set_halign(Gtk.Align.START)
@@ -1491,14 +2006,16 @@ class NetModeWindow(Gtk.Window):
         content.pack_start(updates, False, False, 0)
 
         # About card
-        about = self.make_card("ABOUT")
+        about = self.make_card(T("ABOUT"))
         about.pack_start(
-            self.make_label("Version %s" % CURRENT_VERSION, "card-heading"), False, False, 0
+            self.make_label(T("Version %s") % CURRENT_VERSION, "card-heading"), False, False, 0
         )
         about.pack_start(
             self.make_label(
-                "No logs, no telemetry. Settings stay on this computer. The system proxy is "
-                "restored automatically when you disconnect or quit.",
+                T(
+                    "No logs, no telemetry. Settings stay on this computer. The system proxy is "
+                    "restored automatically when you disconnect or quit."
+                ),
                 "card-text",
                 wrap=True,
                 max_chars=52,
@@ -1508,12 +2025,12 @@ class NetModeWindow(Gtk.Window):
             0,
         )
         about_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        reset_button = Gtk.Button(label="Reset Welcome Screen")
+        reset_button = Gtk.Button(label=T("Reset Welcome Screen"))
         reset_button.get_style_context().add_class("ghost-button")
         reset_button.set_relief(Gtk.ReliefStyle.NONE)
         reset_button.connect("clicked", self.on_reset_welcome)
         about_row.pack_start(reset_button, False, False, 0)
-        repo_button = Gtk.Button(label="GitHub repository ↗")
+        repo_button = Gtk.Button(label=T("GitHub repository ↗"))
         repo_button.get_style_context().add_class("link-button")
         repo_button.set_relief(Gtk.ReliefStyle.NONE)
         repo_button.connect("clicked", self.on_open_repo)
@@ -1527,10 +2044,10 @@ class NetModeWindow(Gtk.Window):
         self.advanced_toggle_button.set_relief(Gtk.ReliefStyle.NONE)
         toggle_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         toggle_text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-        toggle_text.pack_start(self.make_label("Advanced options", "card-heading"), False, False, 0)
+        toggle_text.pack_start(self.make_label(T("Advanced options"), "card-heading"), False, False, 0)
         toggle_text.pack_start(
             self.make_label(
-                "Tunnel or proxy mode, custom DNS server, split pieces, local port, diagnostics",
+                T("Ad blocking, tunnel or proxy mode, custom DNS server, split pieces, local port, diagnostics"),
                 "card-text",
                 wrap=True,
                 max_chars=36,
@@ -1555,17 +2072,24 @@ class NetModeWindow(Gtk.Window):
         form = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         form.get_style_context().add_class("card")
         form.set_margin_top(8)
-        form.pack_start(self.make_label("ADVANCED", "card-title"), False, False, 0)
+        form.pack_start(self.make_label(T("ADVANCED"), "card-title"), False, False, 0)
 
-        form.pack_start(self.make_label("DoH server URL", "card-heading"), False, False, 0)
-        self.doh_entry = Gtk.Entry()
-        self.doh_entry.get_style_context().add_class("field")
-        self.doh_entry.set_text(str(self.config.get("doh_url", DEFAULT_DOH_URL)))
-        self.doh_entry.connect("changed", self.on_doh_changed)
-        form.pack_start(self.doh_entry, False, False, 0)
+        # Ad & tracker blocking (default ON) + live blocked count
+        adblock_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        adblock_row.pack_start(self.make_label(T("Ad & tracker blocking"), "card-label"), True, True, 0)
+        self.adblock_switch = Gtk.Switch()
+        self.adblock_switch.set_active(bool(self.config.get("ad_block", True)))
+        self.adblock_switch.set_valign(Gtk.Align.CENTER)
+        adblock_row.pack_end(self.adblock_switch, False, False, 0)
+        form.pack_start(adblock_row, False, False, 0)
+        self.adblock_status_label = self.make_label(T("Blocks ads and trackers while connected"), "live-note", wrap=True, max_chars=52)
+        form.pack_start(self.adblock_status_label, False, False, 0)
         form.pack_start(
             self.make_label(
-                "The DNS-over-HTTPS server used to look up website addresses. The default works everywhere.",
+                T(
+                    "Blocks ad, tracker, malware and scam domains using NetMode's own engine and the "
+                    "ShadowWhisperer blocklist (Unlicense / public domain). On by default."
+                ),
                 "card-text",
                 wrap=True,
                 max_chars=52,
@@ -1575,16 +2099,72 @@ class NetModeWindow(Gtk.Window):
             0,
         )
 
-        _, self.split_spin = self.make_stepper(form, "SNI split pieces", "split_size", 2, 64, 1, "")
-        _, self.delay_spin = self.make_stepper(form, "Split delay", "split_delay_ms", 0, 1000, 1, " ms")
+        # Real-time DNS switching (default ON) + live winning resolver
+        dns_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        dns_row.pack_start(self.make_label(T("Real-time DNS switching"), "card-label"), True, True, 0)
+        self.auto_dns_switch = Gtk.Switch()
+        self.auto_dns_switch.set_active(bool(self.config.get("auto_dns", True)))
+        self.auto_dns_switch.set_valign(Gtk.Align.CENTER)
+        self.auto_dns_switch.connect("notify::active", self.on_auto_dns_toggled)
+        dns_row.pack_end(self.auto_dns_switch, False, False, 0)
+        form.pack_start(dns_row, False, False, 0)
+        self.dns_live_label = self.make_label(T("Picks the fastest resolver when connected"), "live-note", wrap=True, max_chars=52)
+        form.pack_start(self.dns_live_label, False, False, 0)
+        form.pack_start(
+            self.make_label(
+                T("On: picks the fastest DoH resolver (Cloudflare · Google · Quad9) in real time. Off: uses the DoH server URL below."),
+                "card-text",
+                wrap=True,
+                max_chars=52,
+            ),
+            False,
+            False,
+            0,
+        )
+
+        self.doh_label = self.make_label(T("DoH server URL"), "card-heading")
+        form.pack_start(self.doh_label, False, False, 0)
+        self.doh_entry = Gtk.Entry()
+        self.doh_entry.get_style_context().add_class("field")
+        self.doh_entry.set_text(str(self.config.get("doh_url", DEFAULT_DOH_URL)))
+        self.doh_entry.connect("changed", self.on_doh_changed)
+        form.pack_start(self.doh_entry, False, False, 0)
+        self.doh_help = self.make_label(
+            T("The DNS-over-HTTPS server used to look up website addresses. The default works everywhere."),
+            "card-text",
+            wrap=True,
+            max_chars=52,
+        )
+        form.pack_start(self.doh_help, False, False, 0)
+
+        # Random split pattern (default ON)
+        split_pattern_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        split_pattern_row.pack_start(self.make_label(T("Random split pattern"), "card-label"), True, True, 0)
+        self.random_split_switch = Gtk.Switch()
+        self.random_split_switch.set_active(bool(self.config.get("random_split", True)))
+        self.random_split_switch.set_valign(Gtk.Align.CENTER)
+        split_pattern_row.pack_end(self.random_split_switch, False, False, 0)
+        form.pack_start(split_pattern_row, False, False, 0)
+        form.pack_start(
+            self.make_label(
+                T("Vary the TLS split size and timing on every connection (split mode only)."),
+                "card-text",
+                wrap=True,
+                max_chars=52,
+            ),
+            False,
+            False,
+            0,
+        )
+
+        _, self.split_spin = self.make_stepper(form, T("SNI split pieces"), "split_size", 2, 64, 1, "")
+        _, self.delay_spin = self.make_stepper(form, T("Split delay"), "split_delay_ms", 0, 1000, 1, " ms")
         _, self.port_spin = self.make_stepper(
-            form, "Local port (127.0.0.1)", "proxy_port", 1024, 65535, 1, ""
+            form, T("Local port (127.0.0.1)"), "proxy_port", 1024, 65535, 1, ""
         )
 
         tunnel_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        tunnel_label = self.make_label(
-            "Full-device tunnel (TUN)", "card-label", wrap=True, max_chars=34
-        )
+        tunnel_label = self.make_label(T("Full-device tunnel (TUN)"), "card-label", wrap=True, max_chars=34)
         tunnel_row.pack_start(tunnel_label, True, True, 0)
         self.tunnel_switch = Gtk.Switch()
         self.tunnel_switch.set_active(bool(self.config.get("tunnel_mode", True)))
@@ -1594,9 +2174,11 @@ class NetModeWindow(Gtk.Window):
         form.pack_start(tunnel_row, False, False, 0)
         form.pack_start(
             self.make_label(
-                "Routes all apps, games and QUIC through NetMode's TUN engine with private DoH DNS. "
-                "Administrator permission (requested at launch via pkexec) unlocks full-device "
-                "protection; in Browser-only mode NetMode uses the GNOME system HTTP proxy instead.",
+                T(
+                    "Routes all apps, games and QUIC through NetMode's TUN engine with private DoH DNS. "
+                    "Administrator permission (requested at launch via pkexec) unlocks full-device "
+                    "protection; in Browser-only mode NetMode uses the GNOME system HTTP proxy instead."
+                ),
                 "card-text",
                 wrap=True,
                 max_chars=52,
@@ -1608,7 +2190,7 @@ class NetModeWindow(Gtk.Window):
 
         system_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         system_label = self.make_label(
-            "Apply to all browsers & supported apps (system proxy)", "card-label", wrap=True, max_chars=34
+            T("Apply to all browsers & supported apps (system proxy)"), "card-label", wrap=True, max_chars=34
         )
         system_row.pack_start(system_label, True, True, 0)
         self.system_proxy_switch = Gtk.Switch()
@@ -1619,9 +2201,11 @@ class NetModeWindow(Gtk.Window):
         form.pack_start(system_row, False, False, 0)
         form.pack_start(
             self.make_label(
-                "Loopback only — the proxy listens on 127.0.0.1 and is never exposed to your "
-                "local network. Scope: browsers and apps that honour the GNOME system proxy. "
-                "Games and apps that ignore it bypass NetMode.",
+                T(
+                    "Loopback only — the proxy listens on 127.0.0.1 and is never exposed to your "
+                    "local network. Scope: browsers and apps that honour the GNOME system proxy. "
+                    "Games and apps that ignore it bypass NetMode."
+                ),
                 "card-text",
                 wrap=True,
                 max_chars=52,
@@ -1631,7 +2215,7 @@ class NetModeWindow(Gtk.Window):
             0,
         )
 
-        save_button = Gtk.Button(label="Save changes")
+        save_button = Gtk.Button(label=T("Save changes"))
         save_button.get_style_context().add_class("primary-button")
         save_button.set_relief(Gtk.ReliefStyle.NONE)
         save_button.set_halign(Gtk.Align.START)
@@ -1640,6 +2224,7 @@ class NetModeWindow(Gtk.Window):
 
         self.advanced_revealer.add(form)
         content.pack_start(self.advanced_revealer, False, False, 0)
+        self.apply_dns_ui()
         return container
 
     def make_stepper(self, parent, prefix, key, low, high, step, suffix):
@@ -1672,6 +2257,9 @@ class NetModeWindow(Gtk.Window):
             if page == "main":
                 self.signature.queue_draw()
                 self.connect_canvas.queue_draw()
+                if self.show_menu and (time.monotonic() - self._last_live_tick) >= 0.4:
+                    self._last_live_tick = time.monotonic()
+                    self.update_live_status_ui()
                 if self.phase == "connected" and self.connected_at is not None:
                     elapsed = max(0, int(time.monotonic() - self.connected_at))
                     text = "%02d:%02d:%02d" % (
@@ -1696,12 +2284,7 @@ class NetModeWindow(Gtk.Window):
     # ----- Welcome / navigation --------------------------------------------------
 
     def on_lets_go(self, button):
-        self.config["welcome_completed"] = True
-        save_config(self.config)
-        self.stack.set_visible_child_name("main")
-        self.update_nav_buttons()
-        self.schedule_auto_update()
-        self.schedule_elevation_prompt()
+        self.show_language_step()
 
     def on_nav_home(self, button):
         self.close_menu()
@@ -1735,6 +2318,8 @@ class NetModeWindow(Gtk.Window):
             self.update_status_label.set_text(self.update_status)
         except Exception:
             pass
+        self.apply_dns_ui()
+        self.update_live_status_ui()
 
     def on_scrim_press(self, widget, event):
         self.close_menu()
@@ -1750,6 +2335,9 @@ class NetModeWindow(Gtk.Window):
 
     def on_advanced_toggled(self, button):
         self.set_advanced_expanded(not self.advanced_expanded)
+        if self.advanced_expanded:
+            self.apply_dns_ui()
+            self.update_live_status_ui()
 
     # ----- Theme / updates / about actions ---------------------------------------
 
@@ -1757,6 +2345,12 @@ class NetModeWindow(Gtk.Window):
         self.config["theme_mode"] = normalize_theme(mode)
         save_config(self.config)
         self.apply_theme()
+
+    def on_language_clicked(self, button, mode):
+        self.apply_language_pref(mode)
+
+    def on_auto_dns_toggled(self, switch, pspec=None):
+        self.apply_dns_ui()
 
     def on_auto_update_toggled(self, switch, pspec):
         self.config["auto_update_check"] = bool(switch.get_active())
@@ -1820,7 +2414,7 @@ class NetModeWindow(Gtk.Window):
         self.show_elevation_dialog()
 
     def show_elevation_dialog(self):
-        dialog = Gtk.Dialog(title=ELEVATION_TITLE, transient_for=self, modal=True)
+        dialog = Gtk.Dialog(title=T(ELEVATION_TITLE), transient_for=self, modal=True)
         dialog.set_default_size(440, -1)
         dialog.set_resizable(False)
         dialog.set_position(Gtk.WindowPosition.CENTER_ON_PARENT)
@@ -1833,12 +2427,12 @@ class NetModeWindow(Gtk.Window):
         content.set_margin_start(24)
         content.set_margin_end(24)
 
-        heading = Gtk.Label(label=ELEVATION_TITLE)
+        heading = Gtk.Label(label=T(ELEVATION_TITLE))
         heading.get_style_context().add_class("elevation-title")
         heading.set_xalign(0.0)
         content.pack_start(heading, False, False, 0)
 
-        body = Gtk.Label(label=ELEVATION_BODY)
+        body = Gtk.Label(label=T(ELEVATION_BODY))
         body.get_style_context().add_class("elevation-body")
         body.set_xalign(0.0)
         body.set_line_wrap(True)
@@ -1850,13 +2444,13 @@ class NetModeWindow(Gtk.Window):
         buttons.set_halign(Gtk.Align.END)
         buttons.set_margin_top(20)
 
-        browser_only = Gtk.Button(label=ELEVATION_BROWSER_ONLY)
+        browser_only = Gtk.Button(label=T(ELEVATION_BROWSER_ONLY))
         browser_only.get_style_context().add_class("secondary-button")
         browser_only.set_relief(Gtk.ReliefStyle.NONE)
         browser_only.connect("clicked", self.on_elevation_choice, dialog, False)
         buttons.pack_start(browser_only, False, False, 0)
 
-        allow = Gtk.Button(label=ELEVATION_ALLOW)
+        allow = Gtk.Button(label=T(ELEVATION_ALLOW))
         allow.get_style_context().add_class("primary-button")
         allow.set_relief(Gtk.ReliefStyle.NONE)
         allow.connect("clicked", self.on_elevation_choice, dialog, True)
@@ -1900,8 +2494,8 @@ class NetModeWindow(Gtk.Window):
         command = build_elevation_command(marker)
         if command is None:
             self.enter_browser_only_mode(
-                "Administrator permission is unavailable (pkexec was not found); "
-                "continuing in Browser-only mode."
+                T("Administrator permission is unavailable (pkexec was not found); "
+                "continuing in Browser-only mode.")
             )
             return
         try:
@@ -1918,7 +2512,7 @@ class NetModeWindow(Gtk.Window):
             )
             return
         self.tunnel_fallback = False
-        self.tunnel_notice = "Requesting Administrator permission..."
+        self.tunnel_notice = T("Requesting Administrator permission...")
         self.refresh_status()
         GLib.timeout_add(150, self.poll_elevated_gui)
 
@@ -1953,8 +2547,8 @@ class NetModeWindow(Gtk.Window):
             )
         elif returncode == 127:
             self.enter_browser_only_mode(
-                "Administrator permission is unavailable (no polkit agent or pkexec); "
-                "continuing in Browser-only mode."
+                T("Administrator permission is unavailable (no polkit agent or pkexec); "
+                "continuing in Browser-only mode.")
             )
         else:
             self.enter_browser_only_mode(
@@ -1975,7 +2569,7 @@ class NetModeWindow(Gtk.Window):
         return False
 
     def check_for_update(self, silent=False):
-        self.update_status = "Checking GitHub..."
+        self.update_status = T("Checking GitHub...")
         try:
             self.update_status_label.set_text(self.update_status)
         except Exception:
@@ -2006,16 +2600,16 @@ class NetModeWindow(Gtk.Window):
     def apply_update_result(self, silent, info):
         if info is None:
             if silent:
-                self.update_status = "Not checked yet."
+                self.update_status = T("Not checked yet.")
             else:
-                self.update_status = "Could not check for updates."
+                self.update_status = T("Could not check for updates.")
         else:
             tag, url, available = info
             if available:
-                self.update_status = "Update available: %s" % tag
+                self.update_status = T("Update available: %s") % tag
                 self.show_update_dialog(tag, url)
             else:
-                self.update_status = "Up to date (%s)." % tag
+                self.update_status = T("Up to date (%s).") % tag
         try:
             self.update_status_label.set_text(self.update_status)
         except Exception:
@@ -2030,13 +2624,13 @@ class NetModeWindow(Gtk.Window):
             modal=True,
             message_type=Gtk.MessageType.INFO,
             buttons=Gtk.ButtonsType.NONE,
-            text="NetMode %s is ready" % tag,
+            text=T("NetMode %s is ready") % tag,
         )
         dialog.format_secondary_text(
-            "A newer version is available on GitHub. Open the download page to get it?"
+            T("A newer version is available on GitHub. Open the download page to get it?")
         )
-        dialog.add_button("Later", Gtk.ResponseType.CANCEL)
-        dialog.add_button("Update now", Gtk.ResponseType.OK)
+        dialog.add_button(T("Later"), Gtk.ResponseType.CANCEL)
+        dialog.add_button(T("Update now"), Gtk.ResponseType.OK)
 
         def on_response(dlg, response_id):
             dlg.destroy()
@@ -2049,7 +2643,97 @@ class NetModeWindow(Gtk.Window):
     # ----- Advanced options ------------------------------------------------------
 
     def on_doh_changed(self, entry):
+        if getattr(self, "_dns_ui_updating", False):
+            return
+        if self.auto_dns_on():
+            return
         self.config["doh_url"] = entry.get_text()
+
+    def auto_dns_on(self):
+        try:
+            switch = getattr(self, "auto_dns_switch", None)
+            if switch is not None:
+                return bool(switch.get_active())
+        except Exception:
+            pass
+        return bool(self.config.get("auto_dns", True))
+
+    def apply_dns_ui(self):
+        """Real-time DNS switching ON: the DoH URL box is a read-only live
+        readout of the winning resolver. OFF: editable, showing the saved
+        manual URL (preserved even when toggled back ON)."""
+        if not getattr(self, "doh_entry", None):
+            return
+        auto_on = self.auto_dns_on()
+        self._dns_ui_updating = True
+        try:
+            self.doh_label.set_text(T("DoH server (live)" if auto_on else "DoH server URL"))
+            self.doh_help.set_text(
+                T(
+                    "This is the resolver that answered fastest right now; it updates live while connected. Turn the switch off to pin your own DoH server."
+                    if auto_on
+                    else "The DNS-over-HTTPS server used to look up website addresses. The default works everywhere."
+                )
+            )
+            self.doh_entry.set_editable(not auto_on)
+            self.doh_entry.set_sensitive(not auto_on)
+            self.doh_entry.set_can_focus(not auto_on)
+            self.doh_entry.set_opacity(0.78 if auto_on else 1.0)
+            if not auto_on:
+                manual = str(self.config.get("doh_url", DEFAULT_DOH_URL))
+                if self.doh_entry.get_text() != manual:
+                    self.doh_entry.set_text(manual)
+        finally:
+            self._dns_ui_updating = False
+        self.update_live_status_ui()
+
+    def update_live_status_ui(self):
+        try:
+            connected = self.phase == "connected"
+            with self.core_status_lock:
+                status = dict(self.core_status) if isinstance(self.core_status, dict) else None
+            blocked = int(status.get("blocked", 0)) if status else 0
+            label = getattr(self, "adblock_status_label", None)
+            if label is not None:
+                label.set_text(
+                    (T("Blocked: %d") % blocked)
+                    if connected
+                    else T("Blocks ads and trackers while connected")
+                )
+            if not getattr(self, "dns_live_label", None):
+                return
+            if not self.auto_dns_on():
+                return
+            if connected and status and status.get("auto") and status.get("url"):
+                self._dns_ui_updating = True
+                try:
+                    url = str(status.get("url", ""))
+                    if self.doh_entry.get_text() != url:
+                        self.doh_entry.set_text(url)
+                finally:
+                    self._dns_ui_updating = False
+                name = str(status.get("name", "") or "Auto")
+                try:
+                    rtt = int(status.get("rtt_ms", -1))
+                except Exception:
+                    rtt = -1
+                if rtt >= 0:
+                    self.dns_live_label.set_text(T("● Live · %s · %d ms") % (name, rtt))
+                else:
+                    self.dns_live_label.set_text(T("● Live · %s") % name)
+            else:
+                self.dns_live_label.set_text(
+                    T("Finding the fastest resolver…" if connected else "Picks the fastest resolver when connected")
+                )
+                self._dns_ui_updating = True
+                try:
+                    manual = str(self.config.get("doh_url", DEFAULT_DOH_URL))
+                    if self.doh_entry.get_text() != manual:
+                        self.doh_entry.set_text(manual)
+                finally:
+                    self._dns_ui_updating = False
+        except Exception:
+            pass
 
     def on_stepper_changed(self, spin, key, label, prefix, suffix):
         value = int(spin.get_value())
@@ -2063,15 +2747,23 @@ class NetModeWindow(Gtk.Window):
         self.config["tunnel_mode"] = bool(switch.get_active())
 
     def on_save_changes(self, button):
-        validated = validate_doh(self.doh_entry.get_text())
-        self.doh_entry.set_text(validated)
-        self.config["doh_url"] = validated
+        auto_on = self.auto_dns_on()
+        if auto_on:
+            # Keep the user's saved manual DoH URL while live switching is on.
+            validated = validate_doh(self.config.get("doh_url", DEFAULT_DOH_URL))
+        else:
+            validated = validate_doh(self.doh_entry.get_text())
+            self.config["doh_url"] = validated
+        self.config["auto_dns"] = auto_on
+        self.config["random_split"] = bool(self.random_split_switch.get_active())
+        self.config["ad_block"] = bool(self.adblock_switch.get_active())
         self.config["split_size"] = clamp_int(int(self.split_spin.get_value()), 2, 64, 2)
         self.config["split_delay_ms"] = clamp_int(int(self.delay_spin.get_value()), 0, 1000, 1)
         self.config["proxy_port"] = clamp_int(int(self.port_spin.get_value()), 1024, 65535, 8080)
         self.config["system_proxy_enabled"] = bool(self.system_proxy_switch.get_active())
         self.config["tunnel_mode"] = bool(self.tunnel_switch.get_active())
         save_config(self.config)
+        self.apply_dns_ui()
         self.refresh_status()
         if self.phase == "connected":
             self.stop_connection()
@@ -2163,6 +2855,8 @@ class NetModeWindow(Gtk.Window):
     def stop_core(self):
         process = self.proc
         self.proc = None
+        with self.core_status_lock:
+            self.core_status = None
         if process is None:
             return
         try:
@@ -2176,6 +2870,11 @@ class NetModeWindow(Gtk.Window):
                         process.wait(timeout=1)
                     except Exception:
                         pass
+        except Exception:
+            pass
+        try:
+            if process.stdout is not None:
+                process.stdout.close()
         except Exception:
             pass
 
@@ -2206,7 +2905,7 @@ class NetModeWindow(Gtk.Window):
             self.restore_proxy()
             self.proxy_applied = False
         if self.core_binary() is None:
-            self.set_error("The netmode engine was not found. Reinstall the netmode package.")
+            self.set_error(T("The netmode engine was not found. Reinstall the netmode package."))
             return
         # Try the full-device tunnel first when enabled. The engine runs with
         # NETMODE_TUNNEL_STRICT=1: if it lacks root/CAP_NET_ADMIN or the TUN
@@ -2218,7 +2917,7 @@ class NetModeWindow(Gtk.Window):
     def launch_engine(self, use_tunnel):
         core = self.core_binary()
         if core is None:
-            self.set_error("The netmode engine was not found. Reinstall the netmode package.")
+            self.set_error(T("The netmode engine was not found. Reinstall the netmode package."))
             return
         port = int(self.config["proxy_port"])
         args = [
@@ -2233,6 +2932,9 @@ class NetModeWindow(Gtk.Window):
             str(int(self.config["split_size"])),
             "--split-delay-ms",
             str(int(self.config["split_delay_ms"])),
+            "--auto-dns=" + ("true" if bool(self.config.get("auto_dns", True)) else "false"),
+            "--random-split=" + ("true" if bool(self.config.get("random_split", True)) else "false"),
+            "--adblock=" + ("true" if bool(self.config.get("ad_block", True)) else "false"),
             "--no-update-check",
         ]
         env = dict(os.environ)
@@ -2240,19 +2942,59 @@ class NetModeWindow(Gtk.Window):
         if use_tunnel:
             args.append("--tunnel")
             env["NETMODE_TUNNEL_STRICT"] = "1"
+        with self.core_status_lock:
+            self.core_status = None
         try:
             self.proc = subprocess.Popen(
                 args,
                 stdin=subprocess.DEVNULL,
-                stdout=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
                 env=env,
             )
         except Exception as exc:
-            self.set_error("Could not start the proxy engine: %s" % exc)
+            self.set_error(T("Could not start the proxy engine: %s") % exc)
             return
         process = self.proc
+        try:
+            self.core_status_thread = threading.Thread(
+                target=self.core_stdout_reader, args=(process,), daemon=True
+            )
+            self.core_status_thread.start()
+        except Exception:
+            pass
         GLib.timeout_add(350, self.after_start, process)
+
+    def core_stdout_reader(self, process):
+        """Reads the engine's one-line-per-second status JSON from stdout."""
+        stream = getattr(process, "stdout", None)
+        if stream is None:
+            return
+        prefix = "[NetMode] STATUS "
+        try:
+            for raw in iter(stream.readline, b""):
+                if self.proc is not process:
+                    break
+                try:
+                    line = raw.decode("utf-8", "replace").strip() if isinstance(raw, (bytes, bytearray)) else str(raw).strip()
+                except Exception:
+                    continue
+                if not line.startswith(prefix):
+                    continue
+                try:
+                    data = json.loads(line[len(prefix):])
+                except Exception:
+                    continue
+                if isinstance(data, dict):
+                    with self.core_status_lock:
+                        self.core_status = data
+        except Exception:
+            pass
+        finally:
+            try:
+                stream.close()
+            except Exception:
+                pass
 
     def after_start(self, process):
         if self.proc is not process:
@@ -2265,17 +3007,17 @@ class NetModeWindow(Gtk.Window):
                 self.active_tunnel = False
                 if returncode == 3:
                     self.tunnel_fallback = True
-                    self.tunnel_notice = (
+                    self.tunnel_notice = T(
                         "Full-device tunnel could not start; using system HTTP proxy mode."
                     )
                     self.phase = "connecting"
                     self.refresh_status()
                     self.launch_engine(False)
                     return False
-                self.set_error("The full-device tunnel stopped right away. Check that /dev/net/tun exists.")
+                self.set_error(T("The full-device tunnel stopped right away. Check that /dev/net/tun exists."))
                 return False
             self.set_error(
-                "The proxy engine stopped right away. Check the local port %d."
+                T("The proxy engine stopped right away. Check the local port %d.")
                 % int(self.config["proxy_port"])
             )
             return False
@@ -2292,7 +3034,7 @@ class NetModeWindow(Gtk.Window):
             self.active_tunnel = False
             use_proxy = bool(self.config.get("system_proxy_enabled", True))
             if use_proxy and not self.apply_proxy(int(self.config["proxy_port"])):
-                proxy_error = (
+                proxy_error = T(
                     "The system proxy could not be set. GNOME gsettings is required for the system proxy."
                 )
             self.proxy_applied = use_proxy and proxy_error is None
@@ -2346,24 +3088,24 @@ class NetModeWindow(Gtk.Window):
         self.signature.set_phase(canvas_phase)
         self.connect_canvas.set_phase(canvas_phase)
         if self.phase == "connected":
-            title = "Connected · %s" % mode_label(self.config.get("mode"))
+            title = T("Connected · %s") % mode_label(self.config.get("mode"))
         elif self.phase == "connecting":
-            title = "Connecting..."
+            title = T("Connecting...")
         elif self.phase == "error":
-            title = self.error_message or "Not connected..."
+            title = self.error_message or T("Not connected...")
         else:
-            title = "Not connected..."
+            title = T("Not connected...")
         self.status_title.set_text(title)
         if self.phase == "connected" and self.active_tunnel:
-            detail = "Full-device tunnel · DNS 10.0.0.2"
+            detail = T("Full-device tunnel · DNS 10.0.0.2")
         elif self.phase in ("connected", "connecting") and (self.tunnel_fallback or self.tunnel_notice):
-            detail = "System HTTP proxy (full-device tunnel unavailable) · 127.0.0.1:%d" % int(
+            detail = T("System HTTP proxy (full-device tunnel unavailable) · 127.0.0.1:%d") % int(
                 self.config["proxy_port"]
             )
         elif self.phase not in ("connected", "connecting") and self.tunnel_notice:
-            detail = self.tunnel_notice
+            detail = T(self.tunnel_notice) if self.tunnel_notice else T("Local proxy · 127.0.0.1:%d") % int(self.config["proxy_port"])
         else:
-            detail = "Local proxy · 127.0.0.1:%d" % int(self.config["proxy_port"])
+            detail = T("Local proxy · 127.0.0.1:%d") % int(self.config["proxy_port"])
         self.status_detail.set_text(detail)
         connected = self.phase == "connected"
         show_note = self.phase not in ("connected", "connecting") and bool(self.tunnel_notice)
@@ -2379,6 +3121,7 @@ class NetModeWindow(Gtk.Window):
             self.latency_label.set_text("· -- ms")
         else:
             self.last_latency_text = ""
+        self.update_live_status_ui()
 
     # ----- Latency ---------------------------------------------------------------
 

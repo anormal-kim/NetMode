@@ -88,13 +88,14 @@ class NetModeWidgetProvider : AppWidgetProvider() {
             val modeLabel = NetModeConfig.modeLabel(snapshot.mode)
             val connected = snapshot.phase == NetModeState.Phase.CONNECTED
             val connecting = snapshot.phase == NetModeState.Phase.CONNECTING
+            val localized = AppLocale.wrap(context)
 
             val views = RemoteViews(context.packageName, R.layout.widget_netmode)
-            views.setTextViewText(R.id.widgetTitle, context.getString(R.string.widget_title_fmt, modeLabel))
+            views.setTextViewText(R.id.widgetTitle, localized.getString(R.string.widget_title_fmt, modeLabel))
             val status = when {
-                connected -> context.getString(R.string.widget_status_connected)
-                connecting -> context.getString(R.string.widget_status_connecting)
-                else -> context.getString(R.string.widget_status_tap_to_connect)
+                connected -> localized.getString(R.string.widget_status_connected)
+                connecting -> localized.getString(R.string.widget_status_connecting)
+                else -> localized.getString(R.string.widget_status_tap_to_connect)
             }
             views.setTextViewText(R.id.widgetStatus, status)
             views.setImageViewResource(

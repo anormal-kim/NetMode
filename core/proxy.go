@@ -21,6 +21,7 @@ type Proxy struct {
 	resolver  *DoHResolver
 	logger    *log.Logger
 	splitOpts SplitOptions
+	blocker   *AdBlocker
 
 	mu       sync.Mutex
 	echCache map[string]ECHInfo
@@ -40,13 +41,28 @@ func NewProxy(cfg Config, logger *log.Logger) (*Proxy, error) {
 		resolver.EnableAutoDNS(nil)
 	}
 	resolver.SetSocketProtector(cfg.Protect)
+	blocker := NewAdBlocker(cfg.AdBlock)
+	resolver.SetAdBlocker(blocker)
+	if cfg.AdBlock {
+		WarmBlocklist()
+	}
 	return &Proxy{
 		cfg:       cfg,
 		resolver:  resolver,
 		logger:    logger,
 		splitOpts: SplitOptions{Segments: cfg.SplitSize, Delay: cfg.SplitDelay, Randomize: cfg.RandomSplit},
+		blocker:   blocker,
 		echCache:  make(map[string]ECHInfo),
 	}, nil
+}
+
+// BlockedCount returns how many ad/tracker hosts this proxy instance has
+// blocked since it was created.
+func (p *Proxy) BlockedCount() int64 {
+	if p == nil || p.blocker == nil {
+		return 0
+	}
+	return p.blocker.BlockedCount()
 }
 
 // Config returns a copy of the proxy configuration.
@@ -124,6 +140,12 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if p.blocker.ShouldBlock(host) {
+		p.logger.Printf("[%s] BLOCKED %s:%s (ad/tracker)", p.cfg.Mode, host, port)
+		http.Error(w, "Blocked by NetMode ad & tracker blocking", http.StatusForbidden)
+		return
+	}
+
 	if p.cfg.Mode == ModeECH {
 		p.reportECH(r.Context(), host)
 	}
@@ -160,11 +182,40 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if tc, ok := clientConn.(*net.TCPConn); ok {
-		_ = tc.SetNoDelay(true)
+		tuneSocketBuffers(tc)
 	}
 	client := &bufferedConn{Conn: clientConn, r: rw.Reader}
 	p.logger.Printf("[%s] CONNECT %s:%s", p.cfg.Mode, host, port)
 	p.relay(client, clientConn, upstream)
+}
+
+// relaySocketBufferSize is the best-effort send/receive socket buffer size
+// applied to proxied TCP sockets to keep large downloads and uploads flowing
+// without window stalls on fast lines. The OS silently clamps it when its
+// maximum is lower.
+const relaySocketBufferSize = 4 << 20
+
+// tuneSocketBuffers enables TCP_NODELAY and requests large socket buffers on
+// a TCP connection. Errors (especially kernel caps on read/write buffer size)
+// are intentionally ignored: buffering is an optimization, never a failure.
+func tuneSocketBuffers(tc *net.TCPConn) {
+	if tc == nil {
+		return
+	}
+	_ = tc.SetNoDelay(true)
+	_ = tc.SetKeepAlive(true)
+	_ = tc.SetKeepAlivePeriod(30 * time.Second)
+	_ = tc.SetReadBuffer(relaySocketBufferSize)
+	_ = tc.SetWriteBuffer(relaySocketBufferSize)
+}
+
+// TuneTCPConn applies NetMode's tuned socket options (TCP_NODELAY, keep-alive
+// and best-effort 4 MB send/receive buffers) to a TCP connection. Non-TCP
+// connections are left untouched.
+func TuneTCPConn(conn net.Conn) {
+	if tc, ok := conn.(*net.TCPConn); ok {
+		tuneSocketBuffers(tc)
+	}
 }
 
 // HappyEyeballsDelay is the stagger between consecutive dial attempts while
@@ -228,7 +279,7 @@ func dialHappyEyeballs(ctx context.Context, dialer *net.Dialer, port string, ips
 			conn, err := dialer.DialContext(dialCtx, "tcp", net.JoinHostPort(ip.String(), port))
 			if err == nil {
 				if tc, ok := conn.(*net.TCPConn); ok {
-					_ = tc.SetNoDelay(true)
+					tuneSocketBuffers(tc)
 				}
 			}
 			results <- dialResult{conn: conn, err: err}

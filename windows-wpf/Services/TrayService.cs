@@ -2,6 +2,8 @@ using System;
 using System.Drawing;
 using Forms = System.Windows.Forms;
 
+using Localization = NetMode.Services.Localization;
+
 namespace NetMode.Services;
 
 /// <summary>
@@ -26,13 +28,13 @@ public sealed class TrayService : IDisposable
     {
         _menu = new Forms.ContextMenuStrip();
 
-        var openItem = new Forms.ToolStripMenuItem("Open NetMode");
+        var openItem = new Forms.ToolStripMenuItem(Localization.T("Open NetMode"));
         openItem.Click += (_, _) => OpenRequested?.Invoke();
 
-        _connectItem = new Forms.ToolStripMenuItem("Connect");
+        _connectItem = new Forms.ToolStripMenuItem(Localization.T("Connect"));
         _connectItem.Click += (_, _) => ToggleConnectionRequested?.Invoke();
 
-        var exitItem = new Forms.ToolStripMenuItem("Exit");
+        var exitItem = new Forms.ToolStripMenuItem(Localization.T("Exit"));
         exitItem.Click += (_, _) => ExitRequested?.Invoke();
 
         _menu.Items.Add(openItem);
@@ -87,10 +89,10 @@ public sealed class TrayService : IDisposable
 
         try
         {
-            _connectItem.Text = connected ? "Disconnect" : "Connect";
+            _connectItem.Text = connected ? Localization.T("Disconnect") : Localization.T("Connect");
             string text = connected
-                ? "NetMode - Connected (" + modeName + ")"
-                : "NetMode - Not connected";
+                ? Localization.F("NetMode - Connected ({0})", modeName)
+                : Localization.T("NetMode - Not connected");
             _notifyIcon.Text = text.Length > 63 ? text[..63] : text;
         }
         catch

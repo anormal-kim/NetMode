@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"runtime/debug"
 	"sync"
 	"syscall"
 	"time"
@@ -28,6 +29,13 @@ import (
 // Android the app implements Protect by calling VpnService.protect(fd).
 type Protector interface {
 	Protect(fd int) bool
+}
+
+func init() {
+	// Cut GC CPU and pauses on a long-lived relay without letting the heap
+	// balloon on low-RAM phones: a moderate GC target only, no hard memory
+	// limit (Go still respects the platform's own memory pressure).
+	debug.SetGCPercent(150)
 }
 
 var (
@@ -55,9 +63,10 @@ type tunnelConfigJSON struct {
 	DNSAddress       string `json:"dns_address"`
 	UDPIdleTimeoutMs int    `json:"udp_idle_timeout_ms"`
 	// Pointer fields: when a caller (for example an older APK) omits them,
-	// the tunnel defaults (AutoDNS and RandomSplit on) are kept.
+	// the tunnel defaults (AutoDNS, RandomSplit and AdBlock on) are kept.
 	AutoDNS     *bool `json:"auto_dns,omitempty"`
 	RandomSplit *bool `json:"random_split,omitempty"`
+	AdBlock     *bool `json:"ad_block,omitempty"`
 }
 
 // Version returns the NetMode core version string.
@@ -89,11 +98,12 @@ func DefaultPort() int {
 
 // Start launches the local HTTP CONNECT proxy on listen (for example
 // "127.0.0.1:8080") with the given mode ("doh", "split" or "ech"). autoDNS
-// enables real-time DNS switching (racing the built-in DoH resolvers) and
-// randomSplit enables the randomized TLS split pattern. It returns once the
-// listener is bound, so a busy port or an invalid setting is reported
-// immediately as an error. Stop shuts the proxy down again.
-func Start(mode, listen, dohURL string, splitSize, splitDelayMs int, autoDNS, randomSplit bool, protector Protector) error {
+// enables real-time DNS switching (racing the built-in DoH resolvers),
+// randomSplit enables the randomized TLS split pattern and adBlock enables
+// the built-in ad/tracker blocking. It returns once the listener is bound, so
+// a busy port or an invalid setting is reported immediately as an error.
+// Stop shuts the proxy down again.
+func Start(mode, listen, dohURL string, splitSize, splitDelayMs int, autoDNS, randomSplit, adBlock bool, protector Protector) error {
 	mu.Lock()
 	defer mu.Unlock()
 	if running {
@@ -112,6 +122,7 @@ func Start(mode, listen, dohURL string, splitSize, splitDelayMs int, autoDNS, ra
 		SplitDelay:  time.Duration(splitDelayMs) * time.Millisecond,
 		AutoDNS:     autoDNS,
 		RandomSplit: randomSplit,
+		AdBlock:     adBlock,
 	}
 	cfg.Normalize()
 	if err := cfg.Validate(); err != nil {
@@ -226,6 +237,10 @@ func StartTunnel(fd int, cfgJson string, protector Protector) error {
 	if raw.RandomSplit != nil {
 		cfg.RandomSplit = *raw.RandomSplit
 	}
+	if raw.AdBlock != nil {
+		adBlock := *raw.AdBlock
+		cfg.AdBlock = &adBlock
+	}
 	cfg.Normalize()
 	if protector != nil {
 		cfg.Protect = protector.Protect
@@ -307,6 +322,25 @@ func TunnelStats() string {
 	return string(out)
 }
 
+// BlockedCount returns how many ad/tracker domains the active tunnel or
+// proxy session has blocked so far, or 0 when nothing is running.
+func BlockedCount() int64 {
+	tunnelMu.Lock()
+	engine := tunnelEngine
+	tunnelRunning := tunnelRunning
+	tunnelMu.Unlock()
+	if tunnelRunning && engine != nil {
+		return engine.BlockedCount()
+	}
+	mu.Lock()
+	p := activeProxy
+	mu.Unlock()
+	if p != nil {
+		return p.BlockedCount()
+	}
+	return 0
+}
+
 // ---------------------------------------------------------------------------
 // Live DNS resolver status (in memory only)
 // ---------------------------------------------------------------------------
@@ -326,6 +360,12 @@ func currentResolverStatus() (core.DNSStatus, bool) {
 		return p.DNSStatus(), true
 	}
 	return core.DNSStatus{RTTMs: -1}, false
+}
+
+// DefaultAdBlockEnabled reports the default state of the built-in ad and
+// tracker blocking (on).
+func DefaultAdBlockEnabled() bool {
+	return true
 }
 
 // ActiveDNSJSON returns the live DNS resolver status as JSON:

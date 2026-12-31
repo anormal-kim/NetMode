@@ -1,0 +1,6 @@
+v0.5.3
+
+- Built-in Ad & tracker blocking (default ON in Advanced options) with the ShadowWhisperer blocklist (Unlicense / public domain) and a live "Blocked: N" counter
+- Faster connections: larger TUN MTU, pooled buffers, 4 MB socket buffers + TCP_NODELAY + GC tuning, and Happy Eyeballs that no longer waits on slow IPv6 on repeat visits
+- English, 한국어 and 日本語 support with a two-step onboarding (Welcome → language step) and a language picker in Advanced options
+- Live Real-time DNS switching readout and Random split pattern toggle now available in Advanced options

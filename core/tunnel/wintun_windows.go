@@ -17,6 +17,7 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/anormal-kim/NetMode/core"
 	"golang.org/x/sys/windows"
 	"golang.zx2c4.com/wintun"
 )
@@ -69,6 +70,15 @@ type WindowsTunnel struct {
 func (t *WindowsTunnel) Stats() Stats {
 	return t.engine.Stats()
 }
+
+// DNSStatus returns the live DNS resolver status from memory.
+func (t *WindowsTunnel) DNSStatus() core.DNSStatus { return t.engine.DNSStatus() }
+
+// BlockedCount returns how many ad/tracker domains this session blocked.
+func (t *WindowsTunnel) BlockedCount() int64 { return t.engine.BlockedCount() }
+
+// RefreshAutoDNS forces one race across the built-in DoH pool.
+func (t *WindowsTunnel) RefreshAutoDNS() { t.engine.RefreshAutoDNS() }
 
 // Interface returns the Wintun adapter alias in use.
 func (t *WindowsTunnel) Interface() string {

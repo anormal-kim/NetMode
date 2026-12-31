@@ -16,6 +16,7 @@ using System.Windows.Shapes;
 using System.Windows.Threading;
 using NetMode.Models;
 using NetMode.Services;
+using Localization = NetMode.Services.Localization;
 
 namespace NetMode;
 
@@ -70,6 +71,9 @@ public partial class MainWindow : Window
     private bool _tunnelFallback;
     private int _latencyGeneration;
     private DateTime _connectedAt = DateTime.MinValue;
+    private CoreStatus? _lastCoreStatus;
+    private bool _dnsUiUpdating;
+    private string _onboardingLanguage = Localization.English;
 
     // Signature line morph state (1 = rounded arch, 0 = flat straight line).
     private double _lift = 1.0;
@@ -172,8 +176,12 @@ public partial class MainWindow : Window
         _config = config;
         InitializeComponent();
 
+        Localization.SetPreference(_config.Language);
+        Localization.ApplyTo(this);
+        Localization.ApplyTo(ModePopupBorder);
         AboutVersionText.Text = UpdateService.CurrentVersion;
         ThemeService.Changed += OnThemeChanged;
+        _core.StatusUpdated += OnCoreStatus;
         RefreshThemeBrushes();
 
         _latencyTimer.Tick += (_, _) => _ = MeasureLatencyAsync();
@@ -219,8 +227,11 @@ public partial class MainWindow : Window
         _liftTo = 1.0;
         UpdateLineGeometry();
         UpdateThemeUi();
+        UpdateLanguageUi();
         UpdateModeUi();
         SetState(ConnectionState.Disconnected);
+        ApplyDnsModeUi(_config.AutoDNS);
+        UpdateLiveDnsAndAdBlockUi();
 
         if (_config.WelcomeCompleted)
         {
@@ -517,7 +528,7 @@ public partial class MainWindow : Window
             _trayTipShown = true;
             _tray.ShowBalloonTip(
                 "NetMode",
-                "NetMode is still running in the system tray. Right-click the icon and choose Exit to quit.");
+                Localization.T("NetMode is still running in the system tray. Right-click the icon and choose Exit to quit."));
         }
     }
 
@@ -717,10 +728,70 @@ public partial class MainWindow : Window
 
     private void LetsGoButton_Click(object sender, RoutedEventArgs e)
     {
+        ShowLanguageStep();
+    }
+
+    /// <summary>
+    /// Apple-style onboarding step 2: shown after Let's Go. Three large cards
+    /// (English selected by default, 한국어, 日本語); Continue saves app_language,
+    /// marks onboarding complete and opens the main screen in that language.
+    /// </summary>
+    private void ShowLanguageStep()
+    {
+        _onboardingLanguage = Localization.NormalizePreference(_config.Language) switch
+        {
+            Localization.Korean => Localization.Korean,
+            Localization.Japanese => Localization.Japanese,
+            _ => Localization.English,
+        };
+        WelcomeLayer.Visibility = Visibility.Collapsed;
+        AppLayer.Visibility = Visibility.Collapsed;
+        LanguageLayer.Visibility = Visibility.Visible;
+        UpdateOnboardingLanguage();
+        LanguageLayer.BeginAnimation(OpacityProperty, new DoubleAnimation(0.0, 1.0, TimeSpan.FromMilliseconds(240)));
+    }
+
+    private void LangOption_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button button && button.Tag is string lang)
+        {
+            _onboardingLanguage = Localization.NormalizePreference(lang) == Localization.SystemLanguage
+                ? Localization.English
+                : Localization.NormalizePreference(lang);
+            UpdateOnboardingLanguage();
+        }
+    }
+
+    private void LangContinueButton_Click(object sender, RoutedEventArgs e)
+    {
+        _config.Language = _onboardingLanguage == Localization.Korean || _onboardingLanguage == Localization.Japanese
+            ? _onboardingLanguage
+            : Localization.English;
         _config.WelcomeCompleted = true;
         ConfigService.Save(_config);
+        Localization.SetPreference(_config.Language);
+        Localization.ApplyTo(this);
+        Localization.ApplyTo(ModePopupBorder);
+        LanguageLayer.Visibility = Visibility.Collapsed;
+        RefreshDynamicTexts();
         ShowMainView(animate: true);
         ScheduleStartupPermissionFlow();
+    }
+
+    private void UpdateOnboardingLanguage()
+    {
+        StyleThemeChip(LangOptionEn, _onboardingLanguage == Localization.English);
+        StyleThemeChip(LangOptionKo, _onboardingLanguage == Localization.Korean);
+        StyleThemeChip(LangOptionJa, _onboardingLanguage == Localization.Japanese);
+        (string title, string subtitle, string cta) = _onboardingLanguage switch
+        {
+            Localization.Korean => ("언어를 선택하세요", "언제든 고급 옵션에서 바꿀 수 있어요.", "계속"),
+            Localization.Japanese => ("言語を選択してください", "あとから詳細オプションでいつでも変更できます。", "続行"),
+            _ => ("Choose your language", "You can change this anytime in Advanced options.", "Continue"),
+        };
+        LangStepTitle.Text = title;
+        LangStepSubtitle.Text = subtitle;
+        LangContinueButton.Content = cta;
     }
 
     /// <summary>
@@ -787,17 +858,17 @@ public partial class MainWindow : Window
 
             if (result == ElevationStartResult.Cancelled)
             {
-                ShowToast("Administrator permission was cancelled. Continuing in Browser-only mode.");
+                ShowToast(Localization.T("Administrator permission was cancelled. Continuing in Browser-only mode."));
             }
             else
             {
-                ShowToast("Could not request Administrator permission. Continuing in Browser-only mode.");
+                ShowToast(Localization.T("Could not request Administrator permission. Continuing in Browser-only mode."));
             }
 
             return;
         }
 
-        ShowToast("Browser-only mode: browsers and proxy-aware apps use the Windows system proxy.");
+        ShowToast(Localization.T("Browser-only mode: browsers and proxy-aware apps use the Windows system proxy."));
     }
 
     private void EnsureAutoUpdateTimerStarted()
@@ -821,6 +892,7 @@ public partial class MainWindow : Window
     private void ShowMainView(bool animate)
     {
         WelcomeLayer.Visibility = Visibility.Collapsed;
+        LanguageLayer.Visibility = Visibility.Collapsed;
         AppLayer.Visibility = Visibility.Visible;
         WindowButtons.Visibility = Visibility.Visible;
         if (animate)
@@ -841,6 +913,7 @@ public partial class MainWindow : Window
     {
         CloseMenu();
         AppLayer.Visibility = Visibility.Collapsed;
+        LanguageLayer.Visibility = Visibility.Collapsed;
         WelcomeLayer.Visibility = Visibility.Visible;
         WindowButtons.Visibility = Visibility.Visible;
         ApplyLayout();
@@ -943,7 +1016,7 @@ public partial class MainWindow : Window
             result = await Task.Run(() => _core.Start(_config, _config.ProxyPort, false));
             if (result.Ok)
             {
-                ShowToast("Full-device tunnel could not start; using the Windows system HTTP proxy mode.");
+                ShowToast(Localization.T("Full-device tunnel could not start; using the Windows system HTTP proxy mode."));
             }
         }
 
@@ -964,7 +1037,7 @@ public partial class MainWindow : Window
             CoreStartResult result = await StartCoreWithFallbackAsync();
             if (!result.Ok)
             {
-                FailConnect(result.Error ?? "Could not start the local proxy.");
+                FailConnect(result.Error ?? Localization.T("Could not start the local proxy."));
                 return;
             }
 
@@ -972,7 +1045,7 @@ public partial class MainWindow : Window
             {
                 if (!SystemProxyService.Apply(_config.ProxyPort, out string? proxyError))
                 {
-                    FailConnect("Could not enable the Windows system proxy: " + (proxyError ?? "unknown error"));
+                    FailConnect(Localization.T("Could not enable the Windows system proxy: ") + (proxyError ?? Localization.T("unknown error")));
                     return;
                 }
             }
@@ -1060,7 +1133,7 @@ public partial class MainWindow : Window
             CoreStartResult result = await StartCoreWithFallbackAsync();
             if (!result.Ok)
             {
-                FailConnect(result.Error ?? "Could not restart the local proxy.");
+                FailConnect(result.Error ?? Localization.T("Could not restart the local proxy."));
                 return;
             }
 
@@ -1068,7 +1141,7 @@ public partial class MainWindow : Window
             {
                 if (!SystemProxyService.Apply(_config.ProxyPort, out string? proxyError))
                 {
-                    FailConnect("Could not enable the Windows system proxy: " + (proxyError ?? "unknown error"));
+                    FailConnect(Localization.T("Could not enable the Windows system proxy: ") + (proxyError ?? Localization.T("unknown error")));
                     return;
                 }
             }
@@ -1096,28 +1169,28 @@ public partial class MainWindow : Window
         // ---- Status copy ----
         if (connecting)
         {
-            StatusText.Text = "Connecting...";
+            StatusText.Text = Localization.T("Connecting...");
         }
         else if (connected)
         {
-            StatusText.Text = "Connected \u00B7 " + ModeDisplayName(_config.Mode);
+            StatusText.Text = Localization.T("Connected") + " \u00B7 " + ModeDisplayName(_config.Mode);
         }
         else
         {
-            StatusText.Text = "Not connected...";
+            StatusText.Text = Localization.T("Not connected...");
         }
 
         if (connected && _activeTunnel)
         {
-            StatusSubText.Text = "Full-device tunnel \u00B7 DNS 10.0.0.2";
+            StatusSubText.Text = Localization.T("Full-device tunnel \u00B7 DNS 10.0.0.2");
         }
         else
         {
             string detailPrefix = _tunnelFallback
-                ? "System HTTP proxy (full-device tunnel unavailable) \u00B7 127.0.0.1:"
-                : "Local proxy \u00B7 127.0.0.1:";
+                ? Localization.T("System HTTP proxy (full-device tunnel unavailable) \u00B7 127.0.0.1:")
+                : Localization.T("Local proxy \u00B7 127.0.0.1:");
             StatusSubText.Text = detailPrefix + _config.ProxyPort
-                + (connected && SystemProxyService.IsApplied ? " \u00B7 System proxy on" : string.Empty);
+                + (connected && SystemProxyService.IsApplied ? Localization.T(" \u00B7 System proxy on") : string.Empty);
         }
         StatusSubText.Opacity = connected ? 1.0 : 0.0;
 
@@ -1181,6 +1254,8 @@ public partial class MainWindow : Window
         {
             // Tray is cosmetic.
         }
+
+        UpdateLiveDnsAndAdBlockUi();
     }
 
     private void UpdateConnectButtonVisual()
@@ -1190,11 +1265,11 @@ public partial class MainWindow : Window
 
         if (connected)
         {
-            ConnectLabel.Text = _hoverConnect ? "Disconnect" : "Connected";
+            ConnectLabel.Text = _hoverConnect ? Localization.T("Disconnect") : Localization.T("Connected");
         }
         else
         {
-            ConnectLabel.Text = connecting ? "Connecting..." : "Connect";
+            ConnectLabel.Text = connecting ? Localization.T("Connecting...") : Localization.T("Connect");
         }
 
         ConnectLabel.Foreground = connected ? MintInkBrush : NavInkBrush;
@@ -1497,7 +1572,7 @@ public partial class MainWindow : Window
         switch (mode)
         {
             case "split":
-                return "SNI Split";
+                return Localization.T("SNI Split");
             case "ech":
                 return "ECH";
             default:
@@ -1546,6 +1621,7 @@ public partial class MainWindow : Window
         ModePopup.Placement = openUp ? PlacementMode.Top : PlacementMode.Bottom;
         ModePopup.VerticalOffset = openUp ? -10 : 10;
 
+        Localization.ApplyTo(ModePopupBorder);
         ModePopup.IsOpen = true;
         ModeChevronRotate.Angle = 180;
     }
@@ -1631,9 +1707,15 @@ public partial class MainWindow : Window
         PortBox.Text = _config.ProxyPort.ToString();
         TunnelToggle.IsChecked = _config.TunnelEnabled;
         SystemProxyToggle.IsChecked = _config.SystemProxyEnabled;
+        AutoDnsToggle.IsChecked = _config.AutoDNS;
+        RandomSplitToggle.IsChecked = _config.RandomSplit;
+        AdBlockToggle.IsChecked = _config.AdBlock;
         StartMinimizedToggle.IsChecked = _config.StartMinimized;
         AutoUpdateToggle.IsChecked = _config.AutoUpdateCheck;
         _loadingFields = false;
+        ApplyDnsModeUi(_config.AutoDNS);
+        UpdateLanguageUi();
+        UpdateLiveDnsAndAdBlockUi();
         AdvancedPanel.Visibility = Visibility.Collapsed;
         SetAdvancedChevron(false);
         UpdateThemeUi();
@@ -1711,7 +1793,7 @@ public partial class MainWindow : Window
 
     private void SettingField_Changed(object sender, TextChangedEventArgs e)
     {
-        if (_loadingFields || SaveStatusText == null)
+        if (_loadingFields || _dnsUiUpdating || SaveStatusText == null)
         {
             return;
         }
@@ -1749,10 +1831,11 @@ public partial class MainWindow : Window
 
     private async void SaveSettings_Click(object sender, RoutedEventArgs e)
     {
-        string doh = DohUrlBox.Text.Trim();
-        if (!ConfigService.IsValidDoHUrl(doh))
+        bool autoDnsOn = AutoDnsToggle.IsChecked == true;
+        string doh = autoDnsOn ? _config.DoHUrl : DohUrlBox.Text.Trim();
+        if (!autoDnsOn && !ConfigService.IsValidDoHUrl(doh))
         {
-            SetSaveStatus("Enter a valid DoH URL that starts with https:// or http://.", isError: true);
+            SetSaveStatus(Localization.T("Enter a valid DoH URL that starts with https:// or http://."), isError: true);
             return;
         }
 
@@ -1761,7 +1844,10 @@ public partial class MainWindow : Window
             || split > AppConfig.MaxSplitSize)
         {
             SetSaveStatus(
-                "SNI split size must be a whole number between " + AppConfig.MinSplitSize + " and " + AppConfig.MaxSplitSize + ".",
+                Localization.F(
+                    "SNI split size must be a whole number between {0} and {1}.",
+                    AppConfig.MinSplitSize,
+                    AppConfig.MaxSplitSize),
                 isError: true);
             return;
         }
@@ -1771,20 +1857,25 @@ public partial class MainWindow : Window
             || splitDelay > AppConfig.MaxSplitDelayMs)
         {
             SetSaveStatus(
-                "Split delay must be a whole number between " + AppConfig.MinSplitDelayMs + " and " + AppConfig.MaxSplitDelayMs + " ms.",
+                Localization.F(
+                    "Split delay must be a whole number between {0} and {1} ms.",
+                    AppConfig.MinSplitDelayMs,
+                    AppConfig.MaxSplitDelayMs),
                 isError: true);
             return;
         }
 
         if (!int.TryParse(PortBox.Text.Trim(), out int port) || port < 1 || port > 65535)
         {
-            SetSaveStatus("Port must be a whole number between 1 and 65535.", isError: true);
+            SetSaveStatus(Localization.T("Port must be a whole number between 1 and 65535."), isError: true);
             return;
         }
 
         bool tunnelOn = TunnelToggle.IsChecked == true;
         bool systemProxyOn = SystemProxyToggle.IsChecked == true;
         bool startMinimized = StartMinimizedToggle.IsChecked == true;
+        bool randomSplitOn = RandomSplitToggle.IsChecked == true;
+        bool adBlockOn = AdBlockToggle.IsChecked == true;
 
         bool changed = doh != _config.DoHUrl
             || split != _config.SplitSize
@@ -1792,7 +1883,10 @@ public partial class MainWindow : Window
             || port != _config.ProxyPort
             || tunnelOn != _config.TunnelEnabled
             || systemProxyOn != _config.SystemProxyEnabled
-            || startMinimized != _config.StartMinimized;
+            || startMinimized != _config.StartMinimized
+            || autoDnsOn != _config.AutoDNS
+            || randomSplitOn != _config.RandomSplit
+            || adBlockOn != _config.AdBlock;
 
         _config.DoHUrl = doh;
         _config.SplitSize = split;
@@ -1801,15 +1895,19 @@ public partial class MainWindow : Window
         _config.TunnelEnabled = tunnelOn;
         _config.SystemProxyEnabled = systemProxyOn;
         _config.StartMinimized = startMinimized;
+        _config.AutoDNS = autoDnsOn;
+        _config.RandomSplit = randomSplitOn;
+        _config.AdBlock = adBlockOn;
         ConfigService.Save(_config);
 
-        SetSaveStatus("Saved.", isError: false);
+        SetSaveStatus(Localization.T("Saved."), isError: false);
+        ApplyDnsModeUi(autoDnsOn);
         SetState(_state);
 
         if (_state == ConnectionState.Connected && changed)
         {
             await ApplyConfigLiveAsync();
-            SetSaveStatus("Saved and applied.", isError: false);
+            SetSaveStatus(Localization.T("Saved and applied."), isError: false);
         }
     }
 
@@ -1894,6 +1992,7 @@ public partial class MainWindow : Window
         {
             RefreshThemeBrushes();
             UpdateThemeUi();
+            UpdateLanguageUi();
             UpdateConnectButtonVisual();
             UpdateModeUi();
             SetNavActive(!_menuOpen);
@@ -1915,11 +2014,183 @@ public partial class MainWindow : Window
         button.BorderBrush = ThemeService.Resource(selected ? "MintBrush" : "SecondaryBorderBrush");
     }
 
+    // ---------------------------------------------------------------------
+    // Language (English / 한국어 / 日本語)
+    // ---------------------------------------------------------------------
+
+    private void LanguageSystemButton_Click(object sender, RoutedEventArgs e) => SelectLanguage(Localization.SystemLanguage);
+
+    private void LanguageEnButton_Click(object sender, RoutedEventArgs e) => SelectLanguage(Localization.English);
+
+    private void LanguageKoButton_Click(object sender, RoutedEventArgs e) => SelectLanguage(Localization.Korean);
+
+    private void LanguageJaButton_Click(object sender, RoutedEventArgs e) => SelectLanguage(Localization.Japanese);
+
+    private void SelectLanguage(string language)
+    {
+        string normalized = Localization.NormalizePreference(language);
+        if (_config.Language == normalized)
+        {
+            return;
+        }
+
+        _config.Language = normalized;
+        ConfigService.Save(_config);
+        Localization.SetPreference(normalized);
+        Localization.ApplyTo(this);
+        Localization.ApplyTo(ModePopupBorder);
+        RefreshDynamicTexts();
+    }
+
+    private void UpdateLanguageUi()
+    {
+        StyleThemeChip(LanguageSystemButton, _config.Language == Localization.SystemLanguage);
+        StyleThemeChip(LanguageEnButton, _config.Language == Localization.English);
+        StyleThemeChip(LanguageKoButton, _config.Language == Localization.Korean);
+        StyleThemeChip(LanguageJaButton, _config.Language == Localization.Japanese);
+    }
+
+    /// <summary>Re-applies localized text for controls whose text is code-driven.</summary>
+    private void RefreshDynamicTexts()
+    {
+        UpdateModeUi();
+        UpdateConnectButtonVisual();
+        SetState(_state);
+        ApplyDnsModeUi(AutoDnsToggle.IsChecked == true);
+        UpdateThemeUi();
+        UpdateLanguageUi();
+        AboutVersionText.Text = UpdateService.CurrentVersion;
+        if (UpdateStatusText != null && string.IsNullOrEmpty(UpdateStatusText.Text))
+        {
+            UpdateStatusText.Text = Localization.T("Not checked yet.");
+        }
+
+        if (LanguageLayer.Visibility == Visibility.Visible)
+        {
+            UpdateOnboardingLanguage();
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Real-time DNS switching + ad blocking live status
+    // ---------------------------------------------------------------------
+
+    private void OnCoreStatus(CoreStatus status)
+    {
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            _lastCoreStatus = status;
+            UpdateLiveDnsAndAdBlockUi();
+        }));
+    }
+
+    private void AutoDnsToggle_Click(object sender, RoutedEventArgs e)
+    {
+        ApplyDnsModeUi(AutoDnsToggle.IsChecked == true);
+    }
+
+    /// <summary>
+    /// With Real-time DNS switching on, the DoH URL box becomes a read-only
+    /// live readout of the winning resolver URL. With it off it is editable
+    /// again and shows the saved manual URL (preserved across toggles).
+    /// </summary>
+    private void ApplyDnsModeUi(bool autoOn)
+    {
+        _dnsUiUpdating = true;
+        try
+        {
+            DohUrlLabel.Text = Localization.T(autoOn ? "DoH server (live)" : "DoH server URL");
+            DohUrlHelp.Text = Localization.T(autoOn
+                ? "This is the resolver that answered fastest right now; it updates live while connected. Turn the switch off to pin your own DoH server."
+                : "The DNS-over-HTTPS server used to look up website addresses. The default works everywhere.");
+            DohUrlBox.IsReadOnly = autoOn;
+            DohUrlBox.IsTabStop = !autoOn;
+            DohUrlBox.Focusable = !autoOn;
+            DohUrlBox.Opacity = autoOn ? 0.78 : 1.0;
+            DnsLiveStatusText.Visibility = autoOn ? Visibility.Visible : Visibility.Collapsed;
+            if (!autoOn && DohUrlBox.Text != _config.DoHUrl)
+            {
+                DohUrlBox.Text = _config.DoHUrl;
+            }
+        }
+        finally
+        {
+            _dnsUiUpdating = false;
+        }
+
+        UpdateLiveDnsAndAdBlockUi();
+    }
+
+    /// <summary>Updates the live DNS resolver readout and the blocked counter.</summary>
+    private void UpdateLiveDnsAndAdBlockUi()
+    {
+        if (!IsInitialized || AdBlockStatusText == null || DnsLiveStatusText == null)
+        {
+            return;
+        }
+
+        bool connected = _state == ConnectionState.Connected;
+        bool autoOn = AutoDnsToggle != null && AutoDnsToggle.IsChecked == true;
+
+        AdBlockStatusText.Text = connected
+            ? Localization.F("Blocked: {0}", _lastCoreStatus?.Blocked ?? 0)
+            : Localization.T("Blocks ads and trackers while connected");
+
+        if (!autoOn)
+        {
+            return;
+        }
+
+        CoreStatus? status = _lastCoreStatus;
+        if (connected && status != null && status.Auto && !string.IsNullOrEmpty(status.Url))
+        {
+            _dnsUiUpdating = true;
+            try
+            {
+                if (DohUrlBox.Text != status.Url)
+                {
+                    DohUrlBox.Text = status.Url;
+                }
+            }
+            finally
+            {
+                _dnsUiUpdating = false;
+            }
+
+            DnsLiveStatusText.Text = status.RttMs >= 0
+                ? Localization.F("● Live · {0} · {1} ms", status.Name, status.RttMs)
+                : Localization.F("● Live · {0}", status.Name);
+        }
+        else
+        {
+            DnsLiveStatusText.Text = Localization.T(connected
+                ? "Finding the fastest resolver…"
+                : "Picks the fastest resolver when connected");
+            _dnsUiUpdating = true;
+            try
+            {
+                if (DohUrlBox.Text != _config.DoHUrl)
+                {
+                    DohUrlBox.Text = _config.DoHUrl;
+                }
+            }
+            finally
+            {
+                _dnsUiUpdating = false;
+            }
+        }
+    }
+
     private void AdvancedToggleButton_Click(object sender, RoutedEventArgs e)
     {
         bool show = AdvancedPanel.Visibility != Visibility.Visible;
         AdvancedPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         SetAdvancedChevron(show);
+        if (show)
+        {
+            ApplyDnsModeUi(AutoDnsToggle.IsChecked == true);
+            UpdateLiveDnsAndAdBlockUi();
+        }
     }
 
     private void SetAdvancedChevron(bool open)
@@ -2005,7 +2276,7 @@ public partial class MainWindow : Window
         catch
         {
             _isExiting = false;
-            ShowToast("Could not start the installer. Opening the release page instead.");
+            ShowToast(Localization.T("Could not start the installer. Opening the release page instead."));
             if (UpdateService.IsAllowedUrl(UpdateService.ReleasesUrl))
             {
                 UpdateService.OpenInBrowser(UpdateService.ReleasesUrl);
@@ -2054,13 +2325,14 @@ public partial class MainWindow : Window
 
             if (result.Status == UpdateStatus.Available && result.Latest != null)
             {
-                string message = "A new version of NetMode is available (" + result.Latest + ").\n"
-                    + "You are currently running " + UpdateService.CurrentVersion + ".\n\n"
-                    + "Open the download page now?";
+                string message = Localization.F(
+                    "A new version of NetMode is available ({0}).\nYou are currently running {1}.\n\nOpen the download page now?",
+                    result.Latest,
+                    UpdateService.CurrentVersion);
                 MessageBoxResult answer = MessageBox.Show(
                     this,
                     message,
-                    "NetMode Update Available",
+                    Localization.T("NetMode Update Available"),
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Information);
                 if (answer == MessageBoxResult.Yes

@@ -57,6 +57,10 @@ class NetModeVpnService : VpnService() {
     private var lastRepostWallMs = 0L
     private var stopTimedOut = false
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrap(newBase))
+    }
+
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
@@ -106,7 +110,7 @@ class NetModeVpnService : VpnService() {
                     phase = NetModeState.Phase.ERROR,
                     mode = mode,
                     port = port,
-                    message = "Android rejected the foreground service."
+                    message = getString(R.string.error_foreground_service)
                 )
             )
             stopSelf()
@@ -229,6 +233,7 @@ class NetModeVpnService : VpnService() {
             put("dns_address", VPN_TUN_DNS)
             put("auto_dns", config.autoDnsSwitch)
             put("random_split", config.randomSplitPattern)
+            put("ad_block", config.adBlockEnabled)
         }.toString()
 
         return try {
@@ -289,6 +294,7 @@ class NetModeVpnService : VpnService() {
                 config.splitDelayMs.toLong(),
                 config.autoDnsSwitch,
                 config.randomSplitPattern,
+                config.adBlockEnabled,
                 protector
             )
             engineRunning = true
@@ -702,7 +708,10 @@ class NetModeVpnService : VpnService() {
         private const val VPN_TUN_IPV6_ADDRESS = "fd00::1"
         private const val VPN_TUN_IPV6_PREFIX = 64
         private const val VPN_TUN_DNS = "10.0.0.2"
-        private const val VPN_TUN_MTU = 1500
+        // Local point-to-point TUN MTU: carrier traffic still uses standard host
+        // sockets (path MTU untouched), so jumbo 16 KiB packets cut per-packet
+        // overhead inside the userspace engine without breaking mobile networks.
+        private const val VPN_TUN_MTU = 16384
 
         private val LAN_EXCLUSIONS = listOf(
             "192.168.0.0" to 16,

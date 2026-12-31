@@ -32,6 +32,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
+import androidx.core.os.LocaleListCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -57,6 +58,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
 
     private lateinit var rootView: View
     private lateinit var welcomeRoot: View
+    private lateinit var languageRoot: View
     private lateinit var homeRoot: View
     private lateinit var brandBar: View
     private lateinit var bottomNav: View
@@ -81,6 +83,16 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
     private lateinit var chipThemeLight: TextView
     private lateinit var chipThemeDark: TextView
     private lateinit var chipThemeSystem: TextView
+    private lateinit var chipLangSystem: TextView
+    private lateinit var chipLangEn: TextView
+    private lateinit var chipLangKo: TextView
+    private lateinit var chipLangJa: TextView
+    private lateinit var tvLangTitle: TextView
+    private lateinit var tvLangSubtitle: TextView
+    private lateinit var langCardEn: TextView
+    private lateinit var langCardKo: TextView
+    private lateinit var langCardJa: TextView
+    private lateinit var btnLangContinue: TextView
     private lateinit var advToggle: View
     private lateinit var advChevron: View
     private lateinit var advancedContainer: View
@@ -88,6 +100,8 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
     private lateinit var tvVersion: TextView
     private lateinit var switchAutoUpdate: SwitchCompat
     private lateinit var switchTunnelMode: SwitchCompat
+    private lateinit var switchAdBlock: SwitchCompat
+    private lateinit var tvAdBlockStatus: TextView
     private lateinit var tvTunnelStats: TextView
     private lateinit var btnBypassApps: View
     private lateinit var tvBypassSummary: TextView
@@ -99,6 +113,8 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
 
     private var pendingAutoDns = true
     private var pendingRandomSplit = true
+    private var pendingAdBlock = true
+    private var onboardingLanguage = NetModeConfig.LANGUAGE_EN
     private var dnsAutoRunning = false
     private val dnsInFlight = AtomicBoolean(false)
     private var liveDnsValid = false
@@ -194,6 +210,9 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Apply the saved app language before the activity inflates any
+        // string so System / English / 한국어 / 日本語 are live immediately.
+        applySavedLanguage()
         config = NetModeConfig(this)
         AppCompatDelegate.setDefaultNightMode(nightModeFor(config.themeMode))
         super.onCreate(savedInstanceState)
@@ -282,6 +301,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
     private fun bindViews() {
         rootView = findViewById(R.id.root)
         welcomeRoot = findViewById(R.id.welcomeRoot)
+        languageRoot = findViewById(R.id.languageRoot)
         homeRoot = findViewById(R.id.homeRoot)
         brandBar = findViewById(R.id.brandBar)
         bottomNav = findViewById(R.id.bottomNav)
@@ -306,6 +326,16 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         chipThemeLight = findViewById(R.id.chipThemeLight)
         chipThemeDark = findViewById(R.id.chipThemeDark)
         chipThemeSystem = findViewById(R.id.chipThemeSystem)
+        chipLangSystem = findViewById(R.id.chipLangSystem)
+        chipLangEn = findViewById(R.id.chipLangEn)
+        chipLangKo = findViewById(R.id.chipLangKo)
+        chipLangJa = findViewById(R.id.chipLangJa)
+        tvLangTitle = findViewById(R.id.tvLangTitle)
+        tvLangSubtitle = findViewById(R.id.tvLangSubtitle)
+        langCardEn = findViewById(R.id.langCardEn)
+        langCardKo = findViewById(R.id.langCardKo)
+        langCardJa = findViewById(R.id.langCardJa)
+        btnLangContinue = findViewById(R.id.btnLangContinue)
         advToggle = findViewById(R.id.advToggle)
         advChevron = findViewById(R.id.advChevron)
         advancedContainer = findViewById(R.id.advancedContainer)
@@ -313,6 +343,8 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         tvVersion = findViewById(R.id.tvVersion)
         switchAutoUpdate = findViewById(R.id.switchAutoUpdate)
         switchTunnelMode = findViewById(R.id.switchTunnelMode)
+        switchAdBlock = findViewById(R.id.switchAdBlock)
+        tvAdBlockStatus = findViewById(R.id.tvAdBlockStatus)
         tvTunnelStats = findViewById(R.id.tvTunnelStats)
         btnBypassApps = findViewById(R.id.btnBypassApps)
         tvBypassSummary = findViewById(R.id.tvBypassSummary)
@@ -374,9 +406,12 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
 
     private fun setupListeners() {
         findViewById<View>(R.id.btnLetsGo).setOnClickListener {
-            config.welcomeCompleted = true
-            applyWelcomeState(animate = true)
+            showLanguageStep()
         }
+        langCardEn.setOnClickListener { selectOnboardingLanguage(NetModeConfig.LANGUAGE_EN) }
+        langCardKo.setOnClickListener { selectOnboardingLanguage(NetModeConfig.LANGUAGE_KO) }
+        langCardJa.setOnClickListener { selectOnboardingLanguage(NetModeConfig.LANGUAGE_JA) }
+        btnLangContinue.setOnClickListener { finishOnboarding() }
         connectButton.setOnClickListener { onConnectClicked() }
         modePill.setOnClickListener { showModeMenu() }
         findViewById<View>(R.id.navHome).setOnClickListener { closeMenu() }
@@ -387,6 +422,10 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         chipThemeLight.setOnClickListener { selectTheme(NetModeConfig.THEME_LIGHT) }
         chipThemeDark.setOnClickListener { selectTheme(NetModeConfig.THEME_DARK) }
         chipThemeSystem.setOnClickListener { selectTheme(NetModeConfig.THEME_SYSTEM) }
+        chipLangSystem.setOnClickListener { selectLanguage(NetModeConfig.LANGUAGE_SYSTEM) }
+        chipLangEn.setOnClickListener { selectLanguage(NetModeConfig.LANGUAGE_EN) }
+        chipLangKo.setOnClickListener { selectLanguage(NetModeConfig.LANGUAGE_KO) }
+        chipLangJa.setOnClickListener { selectLanguage(NetModeConfig.LANGUAGE_JA) }
         advToggle.setOnClickListener { toggleAdvanced() }
 
         findViewById<View>(R.id.btnSplitMinus).setOnClickListener { changePendingSplitSize(-1) }
@@ -401,6 +440,9 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         }
         switchTunnelMode.setOnCheckedChangeListener { _, checked ->
             pendingTunnelMode = checked
+        }
+        switchAdBlock.setOnCheckedChangeListener { _, checked ->
+            pendingAdBlock = checked
         }
         btnBypassApps.setOnClickListener { openBypassApps() }
         switchAutoDns.setOnCheckedChangeListener { _, checked ->
@@ -439,6 +481,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
 
     private fun applyWelcomeState(animate: Boolean) {
         val showWelcome = !config.welcomeCompleted
+        if (::languageRoot.isInitialized) languageRoot.visibility = View.GONE
         welcomeRoot.visibility = if (showWelcome) View.VISIBLE else View.GONE
         homeRoot.visibility = if (showWelcome) View.GONE else View.VISIBLE
         applySystemBarAppearance(showWelcome)
@@ -446,6 +489,97 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
             val shown = if (showWelcome) welcomeRoot else homeRoot
             shown.alpha = 0f
             shown.animate().alpha(1f).setDuration(260).start()
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // First-launch onboarding: Welcome -> Apple-style language step -> Main
+    // ---------------------------------------------------------------------
+
+    /** Shows the minimalist language step with English highlighted by default. */
+    private fun showLanguageStep() {
+        onboardingLanguage = when (config.appLanguage) {
+            NetModeConfig.LANGUAGE_KO, NetModeConfig.LANGUAGE_JA -> config.appLanguage
+            else -> NetModeConfig.LANGUAGE_EN
+        }
+        welcomeRoot.visibility = View.GONE
+        homeRoot.visibility = View.GONE
+        languageRoot.visibility = View.VISIBLE
+        renderOnboardingLanguage()
+        languageRoot.alpha = 0f
+        languageRoot.animate().alpha(1f).setDuration(240).start()
+    }
+
+    private fun selectOnboardingLanguage(language: String) {
+        onboardingLanguage = language
+        haptic(langCardEn)
+        renderOnboardingLanguage()
+    }
+
+    /** Updates the onboarding step text in the currently highlighted language. */
+    private fun renderOnboardingLanguage() {
+        langCardEn.isSelected = onboardingLanguage == NetModeConfig.LANGUAGE_EN
+        langCardKo.isSelected = onboardingLanguage == NetModeConfig.LANGUAGE_KO
+        langCardJa.isSelected = onboardingLanguage == NetModeConfig.LANGUAGE_JA
+        val texts = ONBOARDING_TEXTS[onboardingLanguage] ?: ONBOARDING_TEXTS.getValue(NetModeConfig.LANGUAGE_EN)
+        tvLangTitle.text = texts[0]
+        tvLangSubtitle.text = texts[1]
+        btnLangContinue.text = texts[2]
+    }
+
+    private fun finishOnboarding() {
+        val language = onboardingLanguage
+        config.appLanguage = language
+        config.welcomeCompleted = true
+        val changed = applyAppLocales(language)
+        if (!changed) {
+            languageRoot.visibility = View.GONE
+            applyWelcomeState(animate = true)
+            refreshHome(NetModeState.snapshot)
+        }
+        // When the locale changed AppCompat recreates the activity and it
+        // opens straight on the main screen in the chosen language.
+    }
+
+    /**
+     * Reads app_language from SharedPreferences before super.onCreate and
+     * applies it through AppCompatDelegate so every locale resource (values,
+     * values-ko, values-ja) is used immediately.
+     */
+    private fun applySavedLanguage() {
+        val prefs = getSharedPreferences(NetModeConfig.PREFS_NAME, Context.MODE_PRIVATE)
+        val language = NetModeConfig.normalizeLanguage(
+            prefs.getString(NetModeConfig.KEY_APP_LANGUAGE, NetModeConfig.LANGUAGE_SYSTEM)
+        )
+        val desired = desiredLocales(language)
+        if (AppCompatDelegate.getApplicationLocales() != desired) {
+            AppCompatDelegate.setApplicationLocales(desired)
+        }
+    }
+
+    private fun desiredLocales(language: String): LocaleListCompat =
+        if (language == NetModeConfig.LANGUAGE_SYSTEM) {
+            LocaleListCompat.getEmptyLocaleList()
+        } else {
+            LocaleListCompat.forLanguageTags(language)
+        }
+
+    /** Applies language via AppCompatDelegate; returns true when a recreate is pending. */
+    private fun applyAppLocales(language: String): Boolean {
+        val desired = desiredLocales(language)
+        if (AppCompatDelegate.getApplicationLocales() == desired) return false
+        AppCompatDelegate.setApplicationLocales(desired)
+        return true
+    }
+
+    /** Language chips in Advanced options call this: immediate + persisted. */
+    private fun selectLanguage(language: String) {
+        val normalized = NetModeConfig.normalizeLanguage(language)
+        if (config.appLanguage == normalized) return
+        haptic(chipLangEn)
+        config.appLanguage = normalized
+        if (!applyAppLocales(normalized)) {
+            recreate()
         }
     }
 
@@ -662,6 +796,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
     }
 
     private fun updateTunnelStats() {
+        updateAdBlockStatus()
         if (!::tvTunnelStats.isInitialized) return
         val snapshot = NetModeState.snapshot
         tvTunnelStats.text = when {
@@ -690,6 +825,22 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
                     counters + "\n" + getString(R.string.tunnel_stats_error_fmt, lastError)
                 }
             }
+        }
+    }
+
+    /** Live "Blocked: N" subtitle under the Ad & tracker blocking switch. */
+    private fun updateAdBlockStatus() {
+        if (!::tvAdBlockStatus.isInitialized) return
+        val snapshot = NetModeState.snapshot
+        tvAdBlockStatus.text = if (snapshot.phase == NetModeState.Phase.CONNECTED) {
+            val blocked = try {
+                Mobile.blockedCount()
+            } catch (_: Throwable) {
+                0L
+            }
+            getString(R.string.adblock_status_fmt, blocked)
+        } else {
+            getString(R.string.adblock_status_idle)
         }
     }
 
@@ -763,13 +914,16 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         switchTunnelMode.isChecked = pendingTunnelMode
         pendingAutoDns = config.autoDnsSwitch
         pendingRandomSplit = config.randomSplitPattern
+        pendingAdBlock = config.adBlockEnabled
         switchAutoDns.isChecked = pendingAutoDns
         switchRandomSplit.isChecked = pendingRandomSplit
+        switchAdBlock.isChecked = pendingAdBlock
         advancedExpanded = false
         applyAdvancedVisibility(animate = false)
         refreshBypassSummary()
         applyDnsModeUi()
         refreshMenuSelection()
+        updateAdBlockStatus()
 
         val sheetHeight = (rootView.height * 0.90f).toInt()
         val lp = menuSheet.layoutParams
@@ -848,6 +1002,10 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         chipThemeLight.isSelected = config.themeMode == NetModeConfig.THEME_LIGHT
         chipThemeDark.isSelected = config.themeMode == NetModeConfig.THEME_DARK
         chipThemeSystem.isSelected = config.themeMode == NetModeConfig.THEME_SYSTEM
+        chipLangSystem.isSelected = config.appLanguage == NetModeConfig.LANGUAGE_SYSTEM
+        chipLangEn.isSelected = config.appLanguage == NetModeConfig.LANGUAGE_EN
+        chipLangKo.isSelected = config.appLanguage == NetModeConfig.LANGUAGE_KO
+        chipLangJa.isSelected = config.appLanguage == NetModeConfig.LANGUAGE_JA
         tvSplitSize.text = pendingSplitSize.toString()
     }
 
@@ -891,7 +1049,8 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
             config.proxyPort != port ||
             config.tunnelMode != pendingTunnelMode ||
             autoChanged ||
-            config.randomSplitPattern != pendingRandomSplit
+            config.randomSplitPattern != pendingRandomSplit ||
+            config.adBlockEnabled != pendingAdBlock
 
         config.dohUrl = dohUrl
         config.splitSize = pendingSplitSize
@@ -900,6 +1059,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         config.tunnelMode = pendingTunnelMode
         config.autoDnsSwitch = pendingAutoDns
         config.randomSplitPattern = pendingRandomSplit
+        config.adBlockEnabled = pendingAdBlock
         if (autoChanged) liveDnsValid = false
 
         closeMenu()
@@ -1146,5 +1306,25 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         private const val STATS_INTERVAL_MS = 1_000L
         private const val AUTO_UPDATE_DELAY_MS = 1_500L
         private const val LATENCY_TIMEOUT_MS = 4_000
+
+        // Apple-style onboarding language step, shown in the currently
+        // highlighted language: title, subtitle, Continue button.
+        private val ONBOARDING_TEXTS: Map<String, List<String>> = mapOf(
+            NetModeConfig.LANGUAGE_EN to listOf(
+                "Choose your language",
+                "You can change this anytime in Advanced options.",
+                "Continue"
+            ),
+            NetModeConfig.LANGUAGE_KO to listOf(
+                "언어를 선택하세요",
+                "언제든 고급 옵션에서 바꿀 수 있어요.",
+                "계속"
+            ),
+            NetModeConfig.LANGUAGE_JA to listOf(
+                "言語を選択してください",
+                "あとから詳細オプションでいつでも変更できます。",
+                "続行"
+            )
+        )
     }
 }

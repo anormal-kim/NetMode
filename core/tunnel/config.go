@@ -19,7 +19,11 @@ import (
 
 // Defaults for the TUN engine.
 const (
-	DefaultMTU            = 1500
+	// DefaultMTU is the virtual TUN interface MTU. The TUN is a purely local
+	// point-to-point device: carrier packets always come from ordinary host
+	// sockets (whose path MTU is untouched), so a larger MTU is safe and cuts
+	// per-packet read/write/syscall overhead by ~10x (jumbo 16 KiB packets).
+	DefaultMTU            = 16384
 	DefaultDNSAddress     = "10.0.0.2"
 	DefaultUDPIdleTimeout = 60 * time.Second
 	// MaxDNSResponseSize keeps UDP DNS answers inside the common 1232-byte
@@ -43,6 +47,10 @@ type Config struct {
 	// the built-in public DoH resolvers directly and use the fastest one.
 	// DefaultConfig enables it; false uses DoHURL only.
 	AutoDNS bool
+	// AdBlock enables the built-in ShadowWhisperer (Unlicense) ad, tracker,
+	// malware and scam domain blocking. Nil means the default (on); set it to
+	// a pointer to false to turn blocking off.
+	AdBlock *bool
 	// Protect, when set, receives the file descriptor of every outbound
 	// socket before it connects. Returning false aborts that socket, unless
 	// BestEffortProtect is true.
@@ -73,10 +81,20 @@ func DefaultConfig() Config {
 		SplitDelay:     core.DefaultSplitDelay,
 		RandomSplit:    true,
 		AutoDNS:        true,
+		AdBlock:        boolPtr(true),
 		MTU:            DefaultMTU,
 		DNSAddress:     DefaultDNSAddress,
 		UDPIdleTimeout: DefaultUDPIdleTimeout,
 	}
+}
+
+// boolPtr returns a pointer to v (used for tri-state config fields).
+func boolPtr(v bool) *bool { return &v }
+
+// AdBlockEnabled reports whether ad/tracker blocking is on (nil defaults to
+// on).
+func (c Config) AdBlockEnabled() bool {
+	return c.AdBlock == nil || *c.AdBlock
 }
 
 // Normalize fills empty fields with defaults.
@@ -102,6 +120,9 @@ func (c *Config) Normalize() {
 	}
 	if c.UDPIdleTimeout == 0 {
 		c.UDPIdleTimeout = def.UDPIdleTimeout
+	}
+	if c.AdBlock == nil {
+		c.AdBlock = def.AdBlock
 	}
 }
 

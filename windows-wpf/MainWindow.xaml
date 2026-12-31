@@ -555,6 +555,18 @@
                                                Foreground="{DynamicResource MutedBrush}"
                                                TextWrapping="Wrap"
                                                Margin="0,8,0,0" />
+                                    <TextBlock Text="Language" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource NavyInkBrush}" Margin="0,14,0,0" />
+                                    <UniformGrid Rows="1" Columns="4" Margin="0,8,0,0">
+                                        <Button x:Name="LanguageSystemButton" Content="System" Height="40" Margin="0,0,3,0" Style="{StaticResource SecondaryButtonStyle}" FocusVisualStyle="{x:Null}" Click="LanguageSystemButton_Click" />
+                                        <Button x:Name="LanguageEnButton" Content="English" Height="40" Margin="3,0,3,0" Style="{StaticResource SecondaryButtonStyle}" FocusVisualStyle="{x:Null}" Click="LanguageEnButton_Click" />
+                                        <Button x:Name="LanguageKoButton" Content="한국어" Height="40" Margin="3,0,3,0" Style="{StaticResource SecondaryButtonStyle}" FocusVisualStyle="{x:Null}" Click="LanguageKoButton_Click" />
+                                        <Button x:Name="LanguageJaButton" Content="日本語" Height="40" Margin="3,0,0,0" Style="{StaticResource SecondaryButtonStyle}" FocusVisualStyle="{x:Null}" Click="LanguageJaButton_Click" />
+                                    </UniformGrid>
+                                    <TextBlock Text="Follow Windows (System), or pick English, 한국어 or 日本語. Changes apply immediately everywhere."
+                                               FontSize="11.5"
+                                               Foreground="{DynamicResource MutedBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,8,0,0" />
                                 </StackPanel>
                             </Border>
 
@@ -643,7 +655,7 @@
                                             <RowDefinition Height="Auto" />
                                         </Grid.RowDefinitions>
                                         <TextBlock Grid.Row="0" Grid.Column="0" Text="Version" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource SlateBrush}" Margin="0,0,14,8" />
-                                        <TextBlock x:Name="AboutVersionText" Grid.Row="0" Grid.Column="1" Text="v0.5.2" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource NavyInkBrush}" Margin="0,0,0,8" />
+                                        <TextBlock x:Name="AboutVersionText" Grid.Row="0" Grid.Column="1" Text="v0.5.3" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource NavyInkBrush}" Margin="0,0,0,8" />
                                         <TextBlock Grid.Row="1" Grid.Column="0" Text="Privacy" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource SlateBrush}" Margin="0,0,14,0" />
                                         <TextBlock Grid.Row="1" Grid.Column="1" Text="No browsing logs are saved to disk. Only your app settings are stored, in your user config folder." FontSize="12.5" Foreground="{DynamicResource NavyInkBrush}" TextWrapping="Wrap" />
                                     </Grid>
@@ -707,7 +719,7 @@
                                                 </Grid.ColumnDefinitions>
                                                 <StackPanel>
                                                     <TextBlock Text="Advanced options" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource NavyInkBrush}" />
-                                                    <TextBlock Text="Custom DNS server, split pieces, local port, diagnostics" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                                    <TextBlock Text="Ad blocking, tunnel or proxy mode, custom DNS server, split pieces, local port, diagnostics" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
                                                 </StackPanel>
                                                 <Path x:Name="AdvancedChevron"
                                                       Grid.Column="1"
@@ -750,16 +762,70 @@
                                 <StackPanel>
                                     <TextBlock Text="ADVANCED" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource SlateBrush}" Margin="0,0,0,10" />
 
-                                    <TextBlock Text="DoH server URL" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource NavyInkBrush}" />
+                                    <!-- Ad & tracker blocking -->
+                                    <Border Background="{DynamicResource MintNoteBrush}" CornerRadius="14" Padding="12,10,12,10">
+                                        <StackPanel>
+                                            <CheckBox x:Name="AdBlockToggle"
+                                                      Style="{StaticResource ToggleSwitchStyle}"
+                                                      Content="Ad &amp; tracker blocking"
+                                                      IsChecked="True" />
+                                            <TextBlock x:Name="AdBlockStatusText"
+                                                       Text="Blocks ads and trackers while connected"
+                                                       FontSize="12"
+                                                       FontWeight="Bold"
+                                                       Foreground="{DynamicResource MintNoteTextBrush}"
+                                                       TextWrapping="Wrap"
+                                                       Margin="0,5,0,0" />
+                                            <TextBlock Text="Blocks ad, tracker, malware and scam domains using NetMode's own engine and the ShadowWhisperer blocklist (Unlicense / public domain). On by default."
+                                                       FontSize="11.5"
+                                                       Foreground="{DynamicResource MintNoteTextBrush}"
+                                                       TextWrapping="Wrap"
+                                                       Margin="0,4,0,0" />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <!-- Real-time DNS switching -->
+                                    <CheckBox x:Name="AutoDnsToggle"
+                                              Style="{StaticResource ToggleSwitchStyle}"
+                                              Content="Real-time DNS switching"
+                                              IsChecked="True"
+                                              Margin="0,14,0,0"
+                                              Click="AutoDnsToggle_Click" />
+                                    <TextBlock x:Name="DnsLiveStatusText"
+                                               Text="Picks the fastest resolver when connected"
+                                               FontSize="12"
+                                               FontWeight="Bold"
+                                               Foreground="{DynamicResource MintNoteTextBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,4,0,0" />
+                                    <TextBlock Text="On: picks the fastest DoH resolver (Cloudflare · Google · Quad9) in real time. Off: uses the DoH server URL below."
+                                               FontSize="11.5"
+                                               Foreground="{DynamicResource MutedBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,4,0,0" />
+
+                                    <TextBlock x:Name="DohUrlLabel" Text="DoH server URL" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource NavyInkBrush}" Margin="0,12,0,0" />
                                     <TextBox x:Name="DohUrlBox"
                                              Style="{StaticResource InputBoxStyle}"
                                              Margin="0,6,0,0"
                                              TextChanged="SettingField_Changed" />
-                                    <TextBlock Text="The DNS-over-HTTPS server used to look up website addresses. The default works everywhere."
+                                    <TextBlock x:Name="DohUrlHelp" Text="The DNS-over-HTTPS server used to look up website addresses. The default works everywhere."
                                                FontSize="11.5"
                                                Foreground="{DynamicResource MutedBrush}"
                                                TextWrapping="Wrap"
                                                Margin="0,5,0,0" />
+
+                                    <!-- Random split pattern -->
+                                    <CheckBox x:Name="RandomSplitToggle"
+                                              Style="{StaticResource ToggleSwitchStyle}"
+                                              Content="Random split pattern"
+                                              IsChecked="True"
+                                              Margin="0,14,0,0" />
+                                    <TextBlock Text="Vary the TLS split size and timing on every connection (split mode only)."
+                                               FontSize="11.5"
+                                               Foreground="{DynamicResource MutedBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,4,0,0" />
 
                                     <TextBlock Text="SNI split pieces" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource NavyInkBrush}" Margin="0,14,0,0" />
                                     <Grid Margin="0,6,0,0">
@@ -979,6 +1045,66 @@
                         HorizontalAlignment="Right"
                         Click="LetsGoButton_Click" />
             </Grid>
+        </Grid>
+
+        <!-- ================================================================
+             LANGUAGE STEP (shown after Let's Go on first launch)
+             ================================================================ -->
+        <Grid x:Name="LanguageLayer" Visibility="Collapsed" Background="{DynamicResource SkySolidBrush}">
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Width="360">
+                <TextBlock x:Name="LangStepTitle"
+                           Text="Choose your language"
+                           FontSize="28"
+                           FontWeight="ExtraBold"
+                           Foreground="{DynamicResource NavyInkBrush}"
+                           HorizontalAlignment="Center"
+                           TextAlignment="Center" />
+                <TextBlock x:Name="LangStepSubtitle"
+                           Text="You can change this anytime in Advanced options."
+                           FontSize="13.5"
+                           Foreground="{DynamicResource MutedBrush}"
+                           HorizontalAlignment="Center"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap"
+                           Margin="0,8,0,0" />
+                <Button x:Name="LangOptionEn"
+                        Tag="en"
+                        Content="English"
+                        Height="60"
+                        Margin="0,24,0,0"
+                        FontSize="18"
+                        FontWeight="Bold"
+                        Style="{StaticResource SecondaryButtonStyle}"
+                        FocusVisualStyle="{x:Null}"
+                        Click="LangOption_Click" />
+                <Button x:Name="LangOptionKo"
+                        Tag="ko"
+                        Content="한국어"
+                        Height="60"
+                        Margin="0,10,0,0"
+                        FontSize="18"
+                        FontWeight="Bold"
+                        Style="{StaticResource SecondaryButtonStyle}"
+                        FocusVisualStyle="{x:Null}"
+                        Click="LangOption_Click" />
+                <Button x:Name="LangOptionJa"
+                        Tag="ja"
+                        Content="日本語"
+                        Height="60"
+                        Margin="0,10,0,0"
+                        FontSize="18"
+                        FontWeight="Bold"
+                        Style="{StaticResource SecondaryButtonStyle}"
+                        FocusVisualStyle="{x:Null}"
+                        Click="LangOption_Click" />
+                <Button x:Name="LangContinueButton"
+                        Content="Continue"
+                        Height="56"
+                        Margin="0,22,0,0"
+                        Style="{StaticResource NavyCtaStyle}"
+                        FocusVisualStyle="{x:Null}"
+                        Click="LangContinueButton_Click" />
+            </StackPanel>
         </Grid>
 
         <!-- ================================================================

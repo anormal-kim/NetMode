@@ -99,6 +99,7 @@ public static class ConfigService
         }
 
         config.ThemeMode = ThemeService.Normalize(config.ThemeMode);
+        config.Language = Localization.NormalizePreference(config.Language);
     }
 
     public static bool IsValidDoHUrl(string? raw)

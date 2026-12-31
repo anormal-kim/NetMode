@@ -12,7 +12,7 @@ import (
 )
 
 // Version is the NetMode release version reported by the CLI and proxy.
-const Version = "v0.5.2"
+const Version = "v0.5.3"
 
 // Mode identifies which networking behavior the local proxy uses.
 type Mode string
@@ -95,6 +95,10 @@ type Config struct {
 	// chunk count and a small timing jitter) on every connection in split
 	// mode. DefaultConfig enables it; false keeps the deterministic split.
 	RandomSplit bool `json:"random_split"`
+	// AdBlock enables the built-in ad, tracker, malware and scam domain
+	// blocking (ShadowWhisperer blocklist, Unlicense / public domain).
+	// DefaultConfig enables it; a zero Config keeps it off unless set.
+	AdBlock bool `json:"ad_block"`
 
 	// Protect, when set, is called with the file descriptor of every outbound
 	// socket the proxy opens (DoH queries and upstream connections) right
@@ -114,6 +118,7 @@ func DefaultConfig() Config {
 		SplitDelay:  DefaultSplitDelay,
 		AutoDNS:     true,
 		RandomSplit: true,
+		AdBlock:     true,
 	}
 }
 

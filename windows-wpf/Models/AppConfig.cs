@@ -18,6 +18,7 @@ public sealed class AppConfig
     public const int MinSplitDelayMs = 0;
     public const int MaxSplitDelayMs = 1000;
     public const string DefaultThemeMode = "light";
+    public const string DefaultLanguage = "system";
 
     [JsonPropertyName("schema")]
     public int Schema { get; set; } = 1;
@@ -44,6 +45,28 @@ public sealed class AppConfig
     /// <summary>Silently checks GitHub for a newer release shortly after launch.</summary>
     [JsonPropertyName("auto_update_check")]
     public bool AutoUpdateCheck { get; set; } = true;
+
+    /// <summary>
+    /// Built-in ad, tracker, malware and scam blocking (ShadowWhisperer
+    /// blocklist, Unlicense / public domain). On by default.
+    /// </summary>
+    [JsonPropertyName("ad_block")]
+    public bool AdBlock { get; set; } = true;
+
+    /// <summary>
+    /// Real-time DNS switching: race the built-in DoH resolvers and use the
+    /// fastest one live. On by default; when off the pinned DoHUrl is used.
+    /// </summary>
+    [JsonPropertyName("auto_dns")]
+    public bool AutoDNS { get; set; } = true;
+
+    /// <summary>Randomized TLS ClientHello split pattern in split mode.</summary>
+    [JsonPropertyName("random_split")]
+    public bool RandomSplit { get; set; } = true;
+
+    /// <summary>App language: "system" (follow Windows), "en", "ko" or "ja".</summary>
+    [JsonPropertyName("language")]
+    public string Language { get; set; } = DefaultLanguage;
 
     [JsonPropertyName("welcome_completed")]
     public bool WelcomeCompleted { get; set; }

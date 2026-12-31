@@ -2,6 +2,7 @@ package com.netmode.app
 
 import android.annotation.SuppressLint
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
 import android.net.VpnService
@@ -20,6 +21,10 @@ import androidx.core.content.ContextCompat
 class NetModeTileService : TileService(), NetModeState.Listener {
 
     private var listening = false
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(AppLocale.wrap(newBase))
+    }
 
     override fun onStartListening() {
         super.onStartListening()

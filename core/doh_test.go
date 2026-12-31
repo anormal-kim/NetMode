@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"testing"
+	"time"
 )
 
 type dohHandlerFunc func(name string, qtype int) (status int, answer []DNSRecord)
@@ -67,9 +68,26 @@ func TestDoHResolverQueryAndLookupIP(t *testing.T) {
 		t.Fatalf("Query records = %+v", records)
 	}
 
+	// A is already in the fresh cache, so LookupIP answers immediately with
+	// it while the missing AAAA family is filled in the background. Once the
+	// background fill lands, the next lookup returns both families (A first).
 	ips, err := resolver.LookupIP(context.Background(), "example.test")
 	if err != nil {
 		t.Fatalf("LookupIP: %v", err)
+	}
+	if len(ips) != 1 || ips[0].String() != "203.0.113.10" {
+		t.Fatalf("fast revisit LookupIP = %v, want the cached A only", ips)
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		ips, err = resolver.LookupIP(context.Background(), "example.test")
+		if err != nil {
+			t.Fatalf("LookupIP: %v", err)
+		}
+		if len(ips) == 2 || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
 	}
 	if len(ips) != 2 {
 		t.Fatalf("LookupIP returned %d addresses, want 2: %v", len(ips), ips)

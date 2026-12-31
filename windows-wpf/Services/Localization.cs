@@ -1,0 +1,368 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+
+namespace NetMode.Services;
+
+/// <summary>
+/// Lightweight English / 한국어 / 日本語 localization for the WPF app.
+/// Strings are keyed by their English source text (gettext style): the
+/// dictionary holds the Korean and Japanese translations and English falls
+/// back to the key itself. The OS UI language is followed for "system",
+/// otherwise the user's explicit choice (en / ko / ja) wins.
+/// </summary>
+public static class Localization
+{
+    public const string SystemLanguage = "system";
+    public const string English = "en";
+    public const string Korean = "ko";
+    public const string Japanese = "ja";
+
+    public static string Current { get; private set; } = English;
+
+    private static readonly Dictionary<string, string> Ko = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, string> Ja = new(StringComparer.Ordinal);
+
+    private sealed class OriginalTexts
+    {
+        public string? Text;
+        public string? Content;
+        public string? ToolTip;
+    }
+
+    private static readonly ConditionalWeakTable<DependencyObject, OriginalTexts> Originals = new();
+
+    // Named elements whose text is set dynamically in code and must not be
+    // overwritten by the static tree pass.
+    private static readonly HashSet<string> DynamicNames = new(StringComparer.Ordinal)
+    {
+        "StatusText", "StatusSubText", "ConnectLabel", "UpdateStatusText",
+        "SaveStatusText", "ToastText", "AboutVersionText", "TimerText",
+        "LatencyText", "ModeCurrentText", "DnsLiveStatusText",
+        "AdBlockStatusText", "LangStepTitle", "LangStepSubtitle",
+        "LangContinueButton",
+    };
+
+    static Localization()
+    {
+        Add("Connect", "연결", "接続");
+        Add("Connecting...", "연결 중...", "接続中...");
+        Add("Connected", "연결됨", "接続済み");
+        Add("Disconnect", "연결 해제", "切断");
+        Add("SNI Split", "SNI 분할", "SNI分割");
+        Add("Private DNS lookups (recommended)", "비공개 DNS 조회 (권장)", "プライベートDNS検索（推奨）");
+        Add("Hides the site name while connecting", "연결 중 사이트 이름 숨김", "接続中にサイト名を隠します");
+        Add("Checks for encrypted handshakes", "암호화된 핸드셰이크 확인", "暗号化されたハンドシェイクを確認");
+        Add("Not connected...", "연결 안 됨...", "未接続...");
+        Add("home", "홈", "ホーム");
+        Add("menu", "메뉴", "メニュー");
+        Add("Menu", "메뉴", "メニュー");
+        Add("Close menu", "메뉴 닫기", "メニューを閉じる");
+        Add("APPEARANCE", "화면", "外観");
+        Add("Theme", "테마", "テーマ");
+        Add("Light", "라이트", "ライト");
+        Add("Dark", "다크", "ダーク");
+        Add("System", "시스템", "システム");
+        Add("Light keeps the classic sky-blue look. Dark uses a calm sky-night palette. System follows Windows.",
+            "라이트는 클래식 하늘색, 다크는 차분한 밤하늘 팔레트입니다. 시스템은 Windows 설정을 따릅니다.",
+            "ライトは定番のスカイブルー、ダークは落ち着いた夜空の配色です。システムはWindowsの設定に従います。");
+        Add("Language", "언어", "言語");
+        Add("English", "English", "English");
+        Add("한국어", "한국어", "한국어");
+        Add("日本語", "日本語", "日本語");
+        Add("Follow Windows (System), or pick English, 한국어 or 日本語. Changes apply immediately everywhere.",
+            "Windows 설정을 따르거나(System) English · 한국어 · 日本語 중에서 고르세요. 앱 전체에 바로 적용됩니다.",
+            "Windowsの設定に従う（システム）か、English・한국어・日本語から選択できます。アプリ全体にすぐ反映されます。");
+        Add("UPDATES", "업데이트", "アップデート");
+        Add("Auto-check updates on launch", "실행 시 자동 업데이트 확인", "起動時に自動でアップデート確認");
+        Add("Checks quietly when NetMode opens and only speaks up when a new version is ready.",
+            "NetMode를 열 때 조용히 확인하고 새 버전이 준비됐을 때만 알려 줍니다.",
+            "NetModeを開いたときに静かに確認し、新しいバージョンがあるときだけ知らせます。");
+        Add("GitHub release check", "GitHub 릴리스 확인", "GitHubリリース確認");
+        Add("Not checked yet.", "아직 확인하지 않았습니다.", "まだ確認していません。");
+        Add("Check for updates", "업데이트 확인", "アップデートを確認");
+        Add("Open Releases", "릴리스 열기", "リリースを開く");
+        Add("ABOUT", "정보", "情報");
+        Add("Version", "버전", "バージョン");
+        Add("Privacy", "개인정보", "プライバシー");
+        Add("No browsing logs are saved to disk. Only your app settings are stored, in your user config folder.",
+            "브라우징 로그는 디스크에 저장되지 않습니다. 앱 설정만 사용자 설정 폴더에 저장됩니다.",
+            "閲覧ログはディスクに保存されません。アプリ設定のみがユーザー設定フォルダーに保存されます。");
+        Add("Reset Welcome Screen", "시작 화면 초기화", "ウェルカム画面をリセット");
+        Add("GitHub repository", "GitHub 저장소", "GitHubリポジトリ");
+        Add("Advanced options", "고급 옵션", "詳細オプション");
+        Add("Ad blocking, tunnel or proxy mode, custom DNS server, split pieces, local port, diagnostics",
+            "광고 차단, 터널·프록시 모드, 사용자 지정 DNS 서버, 분할 조각, 로컬 포트, 진단",
+            "広告ブロック、トンネル・プロキシモード、カスタムDNSサーバー、分割数、ローカルポート、診断");
+        Add("ADVANCED", "고급", "詳細");
+
+        // Real-time DNS switching + DoH URL
+        Add("Real-time DNS switching", "실시간 DNS 전환", "リアルタイムDNS切替");
+        Add("On: picks the fastest DoH resolver (Cloudflare · Google · Quad9) in real time. Off: uses the DoH server URL below.",
+            "켜짐: 가장 빠른 DoH 해석기(Cloudflare · Google · Quad9)를 실시간으로 고릅니다. 꺼짐: 아래 DoH 서버 URL을 사용합니다.",
+            "オン：最速のDoHリゾルバー（Cloudflare · Google · Quad9）をリアルタイムに選びます。オフ：下のDoHサーバーURLを使用します。");
+        Add("● Live · {0} · {1} ms", "● 실시간 · {0} · {1} ms", "● ライブ · {0} · {1} ms");
+        Add("● Live · {0}", "● 실시간 · {0}", "● ライブ · {0}");
+        Add("Finding the fastest resolver…", "가장 빠른 해석기를 찾는 중…", "最速のリゾルバーを探しています…");
+        Add("Picks the fastest resolver when connected", "연결하면 가장 빠른 해석기를 고릅니다", "接続すると最速のリゾルバーを選びます");
+        Add("DoH server URL", "DoH 서버 URL", "DoHサーバーURL");
+        Add("DoH server (live)", "DoH 서버 (실시간)", "DoHサーバー（ライブ）");
+        Add("The DNS-over-HTTPS server used to look up website addresses. The default works everywhere.",
+            "웹사이트 주소를 조회하는 DNS-over-HTTPS 서버입니다. 기본값은 어디서나 작동합니다.",
+            "ウェブサイトのアドレスを調べるDNS-over-HTTPSサーバーです。既定値はどこでも動作します。");
+        Add("This is the resolver that answered fastest right now; it updates live while connected. Turn the switch off to pin your own DoH server.",
+            "지금 가장 빠르게 응답한 해석기이며 연결 중 실시간으로 바뀝니다. 직접 DoH 서버를 고정하려면 스위치를 끄세요.",
+            "今もっとも速く応答したリゾルバーで、接続中はライブに切り替わります。独自のDoHサーバーを固定するにはスイッチをオフにしてください。");
+
+        // Random split pattern
+        Add("Random split pattern", "무작위 분할 패턴", "ランダム分割パターン");
+        Add("Vary the TLS split size and timing on every connection (split mode only).",
+            "연결할 때마다 TLS 분할 크기와 타이밍을 바꿉니다(분할 모드 전용).",
+            "接続のたびにTLS分割サイズとタイミングを変えます（分割モードのみ）。");
+
+        // Ad & tracker blocking
+        Add("Ad & tracker blocking", "광고 및 추적 차단", "広告・トラッカー遮断");
+        Add("Blocks ad, tracker, malware and scam domains using NetMode's own engine and the ShadowWhisperer blocklist (Unlicense / public domain). On by default.",
+            "NetMode 자체 엔진과 ShadowWhisperer 차단 목록(Unlicense / 퍼블릭 도메인)으로 광고·추적·악성코드·사기 도메인을 차단합니다. 기본값 켜짐.",
+            "NetMode独自のエンジンとShadowWhispererブロックリスト（Unlicense／パブリックドメイン）で広告・トラッカー・マルウェア・詐欺ドメインを遮断します。既定はオン。");
+        Add("Blocked: {0}", "차단됨: {0}", "遮断済み: {0}");
+        Add("Blocks ads and trackers while connected", "연결하면 광고와 추적을 차단합니다", "接続中は広告とトラッカーを遮断します");
+
+        // Split + tunnel + system proxy
+        Add("SNI split pieces", "SNI 분할 조각", "SNI分割ピース");
+        Add("Split delay (ms)", "분할 지연 (ms)", "分割遅延 (ms)");
+        Add("Pause between split pieces. 1 ms keeps pages snappy; raise it only if a network needs it (0-1000).",
+            "분할 조각 사이의 멈춤 시간입니다. 1 ms면 빠르고, 네트워크가 필요로 할 때만 올리세요(0-1000).",
+            "分割ピース間の待ち時間です。1 msで軽快に動き、ネットワークが必要とする場合のみ上げてください（0-1000）。");
+        Add("Local proxy port", "로컬 프록시 포트", "ローカルプロキシポート");
+        Add("Full-device tunnel (Wintun)", "전체 기기 터널 (Wintun)", "フルデバイストンネル（Wintun）");
+        Add("Routes all apps, games and QUIC through the NetMode TUN engine with DoH DNS 10.0.0.2 (IPv4 + IPv6). Wintun is bundled with NetMode and Administrator permission unlocks full-device protection; NetMode asks once on launch and falls back to the Windows system HTTP proxy in Browser-only mode.",
+            "모든 앱·게임·QUIC을 DoH DNS 10.0.0.2(IPv4 + IPv6)가 있는 NetMode TUN 엔진으로 보냅니다. Wintun은 NetMode에 포함되어 있으며 관리자 권한으로 전체 기기 보호가 켜집니다. 실행 시 한 번 묻고, 브라우저 전용 모드에서는 Windows 시스템 HTTP 프록시로 전환합니다.",
+            "すべてのアプリ・ゲーム・QUICをDoH DNS 10.0.0.2（IPv4 + IPv6）付きのNetMode TUNエンジンを通します。WintunはNetModeに同梱され、管理者権限でフルデバイス保護が有効になります。起動時に一度確認し、ブラウザーのみモードではWindowsシステムHTTPプロキシに切り替わります。");
+        Add("Apply to all browsers & supported apps", "모든 브라우저 및 지원 앱에 적용", "すべてのブラウザーと対応アプリに適用");
+        Add("While connected, NetMode sets the Windows system proxy to 127.0.0.1:<port> and restores your original proxy automatically when you disconnect or exit.",
+            "연결 중에는 Windows 시스템 프록시를 127.0.0.1:<port>로 설정하고, 연결을 끊거나 종료하면 원래 프록시를 자동으로 복원합니다.",
+            "接続中はWindowsのシステムプロキシを 127.0.0.1:<port> に設定し、切断または終了時に元のプロキシを自動で復元します。");
+        Add("Loopback only — the proxy listens on 127.0.0.1 and is never exposed to your local network.",
+            "루프백 전용 — 프록시는 127.0.0.1에서만 수신하며 로컬 네트워크에 노출되지 않습니다.",
+            "ループバック専用 — プロキシは127.0.0.1のみで待ち受け、ローカルネットワークには公開されません。");
+        Add("Scope: the full-device tunnel covers every IPv4/IPv6 TCP and UDP flow (games, QUIC and voice included) and resolves DNS over DoH when Administrator permission is allowed; the official wintun.dll is bundled with NetMode. In Browser-only mode, NetMode uses the Windows system proxy, which covers browsers and apps that honour WinINET.",
+            "범위: 전체 기기 터널은 모든 IPv4/IPv6 TCP·UDP 흐름(게임·QUIC·음성 포함)을 다루고 관리자 권한이 허용되면 DNS를 DoH로 해석합니다. 공식 wintun.dll은 NetMode에 포함되어 있습니다. 브라우저 전용 모드에서는 Windows 시스템 프록시를 사용해 브라우저와 WinINET을 따르는 앱을 보호합니다.",
+            "範囲：フルデバイストンネルはすべてのIPv4/IPv6 TCP・UDP通信（ゲーム・QUIC・音声を含む）を扱い、管理者権限が許可されるとDNSをDoHで解決します。公式のwintun.dllはNetModeに同梱されています。ブラウザーのみモードではWindowsシステムプロキシを使用し、ブラウザーとWinINETに従うアプリを保護します。");
+        Add("Save changes", "변경 사항 저장", "変更を保存");
+        Add("STARTUP", "시작", "スタートアップ");
+        Add("Start minimized to tray", "트레이로 최소화하여 시작", "トレイに最小化して起動");
+        Add("NetMode starts in the system tray without opening the window. Click the tray icon at any time to open it.",
+            "NetMode는 창을 열지 않고 시스템 트레이에서 시작합니다. 트레이 아이콘을 클릭하면 언제든 열 수 있습니다.",
+            "NetModeはウインドウを開かずシステムトレイで起動します。トレイアイコンをクリックすればいつでも開けます。");
+        Add("Minimize", "최소화", "最小化");
+        Add("Close", "닫기", "閉じる");
+
+        // Dynamic status copy
+        Add("Full-device tunnel · DNS 10.0.0.2", "전체 기기 터널 · DNS 10.0.0.2", "フルデバイストンネル · DNS 10.0.0.2");
+        Add("System HTTP proxy (full-device tunnel unavailable) · 127.0.0.1:", "시스템 HTTP 프록시 (전체 터널 사용 불가) · 127.0.0.1:", "システムHTTPプロキシ（フルデバイストンネル不可） · 127.0.0.1:");
+        Add("Local proxy · 127.0.0.1:", "로컬 프록시 · 127.0.0.1:", "ローカルプロキシ · 127.0.0.1:");
+        Add(" · System proxy on", " · 시스템 프록시 켜짐", " · システムプロキシオン");
+        Add("Administrator permission was cancelled. Continuing in Browser-only mode.",
+            "관리자 권한 요청이 취소되었습니다. 브라우저 전용 모드로 계속합니다.",
+            "管理者権限の要求がキャンセルされました。ブラウザーのみモードで続行します。");
+        Add("Could not request Administrator permission. Continuing in Browser-only mode.",
+            "관리자 권한을 요청하지 못했습니다. 브라우저 전용 모드로 계속합니다.",
+            "管理者権限を要求できませんでした。ブラウザーのみモードで続行します。");
+        Add("Browser-only mode: browsers and proxy-aware apps use the Windows system proxy.",
+            "브라우저 전용 모드: 브라우저와 프록시 지원 앱이 Windows 시스템 프록시를 사용합니다.",
+            "ブラウザーのみモード：ブラウザーとプロキシ対応アプリはWindowsシステムプロキシを使用します。");
+        Add("Full-device tunnel could not start; using the Windows system HTTP proxy mode.",
+            "전체 기기 터널을 시작하지 못해 Windows 시스템 HTTP 프록시 모드를 사용합니다.",
+            "フルデバイストンネルを開始できなかったため、WindowsシステムHTTPプロキシモードを使用します。");
+        Add("Could not start the local proxy.", "로컬 프록시를 시작하지 못했습니다.", "ローカルプロキシを開始できませんでした。");
+        Add("Could not restart the local proxy.", "로컬 프록시를 다시 시작하지 못했습니다.", "ローカルプロキシを再起動できませんでした。");
+        Add("Could not enable the Windows system proxy: ", "Windows 시스템 프록시를 켜지 못했습니다: ", "Windowsシステムプロキシを有効にできませんでした：");
+        Add("unknown error", "알 수 없는 오류", "不明なエラー");
+        Add("Enter a valid DoH URL that starts with https:// or http://.", "https:// 또는 http://로 시작하는 올바른 DoH URL을 입력하세요.", "https:// または http:// で始まる有効なDoH URLを入力してください。");
+        Add("SNI split size must be a whole number between {0} and {1}.", "SNI 분할 크기는 {0}에서 {1} 사이의 정수여야 합니다.", "SNI分割サイズは{0}から{1}の整数で指定してください。");
+        Add("Split delay must be a whole number between {0} and {1} ms.", "분할 지연은 {0}에서 {1} ms 사이의 정수여야 합니다.", "分割遅延は{0}から{1} msの整数で指定してください。");
+        Add("Port must be a whole number between 1 and 65535.", "포트는 1에서 65535 사이의 정수여야 합니다.", "ポートは1から65535の整数で指定してください。");
+        Add("Saved.", "저장되었습니다.", "保存しました。");
+        Add("Saved and applied.", "저장하고 적용했습니다.", "保存して適用しました。");
+        Add("Could not start the installer. Opening the release page instead.", "설치 프로그램을 시작하지 못해 릴리스 페이지를 엽니다.", "インストーラーを開始できなかったため、リリースページを開きます。");
+        Add("A new version of NetMode is available ({0}).\nYou are currently running {1}.\n\nOpen the download page now?",
+            "새 NetMode 버전({0})이 있습니다.\n현재 실행 중인 버전은 {1}입니다.\n\n지금 다운로드 페이지를 열까요?",
+            "新しいNetMode（{0}）が利用可能です。\n現在実行中のバージョンは{1}です。\n\n今すぐダウンロードページを開きますか？");
+        Add("NetMode Update Available", "NetMode 업데이트 가능", "NetModeアップデートあり");
+
+        // Update prompt window / elevation prompt / tray / updater messages
+        Add("NetMode Update", "NetMode 업데이트", "NetModeアップデート");
+        Add("Update now", "지금 업데이트", "今すぐアップデート");
+        Add("Later", "나중에", "あとで");
+        Add("A newer version is available. NetMode will download the official installer from GitHub, verify it, and install the update.",
+            "새 버전이 있습니다. NetMode가 GitHub에서 공식 설치 프로그램을 내려받아 확인한 뒤 업데이트를 설치합니다.",
+            "新しいバージョンがあります。NetModeがGitHubから公式インストーラーをダウンロードして確認し、アップデートをインストールします。");
+        Add("Administrator Permission", "관리자 권한", "管理者権限");
+        Add("NET. Mode needs Administrator permission to protect your entire internet connection (all apps, games, and UDP).",
+            "NET. Mode가 모든 인터넷 연결(모든 앱·게임·UDP)을 보호하려면 관리자 권한이 필요합니다.",
+            "NET. Modeがすべてのインターネット接続（すべてのアプリ・ゲーム・UDP）を保護するには管理者権限が必要です。");
+        Add("Browser only", "브라우저 전용", "ブラウザーのみ");
+        Add("Allow (full protection)", "허용 (전체 보호)", "許可（フル保護）");
+        Add("Open NetMode", "NetMode 열기", "NetModeを開く");
+        Add("Exit", "종료", "終了");
+        Add("NetMode - Connected ({0})", "NetMode - 연결됨 ({0})", "NetMode - 接続済み（{0}）");
+        Add("NetMode - Not connected", "NetMode - 연결 안 됨", "NetMode - 未接続");
+        Add("Checking GitHub releases...", "GitHub 릴리스 확인 중...", "GitHubリリースを確認中...");
+        Add("Update available: {0}", "업데이트 가능: {0}", "アップデートあり: {0}");
+        Add("Up to date.", "최신 상태입니다.", "最新です。");
+        Add("Up to date ({0}).", "최신 상태 ({0}).", "最新です（{0}）。");
+        Add("No published release yet.", "아직 게시된 릴리스가 없습니다.", "まだ公開されたリリースがありません。");
+        Add("Could not check for updates.", "업데이트를 확인하지 못했습니다.", "アップデートを確認できませんでした。");
+        Add("Could not reach GitHub. Check your connection and try again.", "GitHub에 연결하지 못했습니다. 연결을 확인하고 다시 시도하세요.", "GitHubに接続できませんでした。接続を確認して再試行してください。");
+        Add("GitHub API returned HTTP {0}.", "GitHub API가 HTTP {0}을(를) 반환했습니다.", "GitHub APIがHTTP {0}を返しました。");
+        Add("The release response had no version tag.", "릴리스 응답에 버전 태그가 없습니다.", "リリース応答にバージョンタグがありません。");
+        Add("NetMode is still running in the system tray. Right-click the icon and choose Exit to quit.",
+            "NetMode가 시스템 트레이에서 계속 실행 중입니다. 아이콘을 오른쪽 클릭하고 종료를 선택하세요.",
+            "NetModeはシステムトレイで実行中です。アイコンを右クリックして終了を選んでください。");
+        Add("NetMode {0} is ready", "NetMode {0} 준비 완료", "NetMode {0} の準備ができました");
+        Add("A newer version is available. NetMode will download the official installer from GitHub, then close and run the setup so the update finishes on its own. Your settings stay as they are.",
+            "새 버전이 있습니다. NetMode가 GitHub에서 공식 설치 프로그램을 내려받은 뒤 종료하고 설치를 실행해 업데이트를 자동으로 마칩니다. 설정은 그대로 유지됩니다.",
+            "新しいバージョンがあります。NetModeがGitHubから公式インストーラーをダウンロードし、終了してセットアップを実行するため、アップデートは自動で完了します。設定はそのままです。");
+    }
+
+    private static void Add(string en, string ko, string ja)
+    {
+        Ko[en] = ko;
+        Ja[en] = ja;
+    }
+
+    public static string NormalizePreference(string? raw)
+    {
+        string value = (raw ?? string.Empty).Trim().ToLowerInvariant();
+        return value is English or Korean or Japanese ? value : SystemLanguage;
+    }
+
+    /// <summary>Resolves a preference ("system" follows Windows) to en / ko / ja.</summary>
+    public static string ResolveCulture(string? preference)
+    {
+        string pref = NormalizePreference(preference);
+        if (pref != SystemLanguage)
+        {
+            return pref;
+        }
+
+        string two = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.ToLowerInvariant();
+        return two is Korean or Japanese ? two : English;
+    }
+
+    public static void SetPreference(string? preference)
+    {
+        Current = ResolveCulture(preference);
+    }
+
+    public static string T(string en)
+    {
+        if (Current == Korean && Ko.TryGetValue(en, out string? ko))
+        {
+            return ko;
+        }
+
+        if (Current == Japanese && Ja.TryGetValue(en, out string? ja))
+        {
+            return ja;
+        }
+
+        return en;
+    }
+
+    public static string F(string enFormat, params object[] args)
+    {
+        return string.Format(CultureInfo.InvariantCulture, T(enFormat), args);
+    }
+
+    /// <summary>
+    /// Translates every static TextBlock / Button / CheckBox content and
+    /// tooltip in the logical tree of <paramref name="root"/>. Dynamic text
+    /// owned by code is skipped (see DynamicNames) and refreshed separately.
+    /// Safe to call repeatedly when switching languages.
+    /// </summary>
+    public static void ApplyTo(DependencyObject? root)
+    {
+        if (root == null)
+        {
+            return;
+        }
+
+        var visited = new HashSet<DependencyObject>();
+        Walk(root, visited);
+    }
+
+    private static void Walk(DependencyObject node, HashSet<DependencyObject> visited)
+    {
+        if (!visited.Add(node))
+        {
+            return;
+        }
+
+        if (node is TextBlock textBlock)
+        {
+            if (!DynamicNames.Contains(textBlock.Name) && textBlock.Inlines.Count == 0 && !string.IsNullOrEmpty(textBlock.Text))
+            {
+                OriginalTexts originals = Originals.GetOrCreateValue(textBlock);
+                originals.Text ??= textBlock.Text;
+                string translated = T(originals.Text);
+                if (!string.Equals(textBlock.Text, translated, StringComparison.Ordinal))
+                {
+                    textBlock.Text = translated;
+                }
+            }
+        }
+        else if (node is ButtonBase button)
+        {
+            if (button.Name.Length == 0 || !DynamicNames.Contains(button.Name))
+            {
+                if (button.Content is string content && content.Length > 0)
+                {
+                    OriginalTexts originals = Originals.GetOrCreateValue(button);
+                    originals.Content ??= content;
+                    string translated = T(originals.Content);
+                    if (!string.Equals(button.Content as string, translated, StringComparison.Ordinal))
+                    {
+                        button.Content = translated;
+                    }
+                }
+            }
+        }
+
+        if (node is FrameworkElement element && element.ToolTip is string tip && tip.Length > 0)
+        {
+            OriginalTexts originals = Originals.GetOrCreateValue(element);
+            originals.ToolTip ??= tip;
+            string translated = T(originals.ToolTip);
+            if (!string.Equals(element.ToolTip as string, translated, StringComparison.Ordinal))
+            {
+                element.ToolTip = translated;
+            }
+        }
+
+        if (node is Window window && !string.IsNullOrEmpty(window.Title) && window.Title != "NetMode")
+        {
+            OriginalTexts originals = Originals.GetOrCreateValue(window);
+            originals.Text ??= window.Title;
+            window.Title = T(originals.Text);
+        }
+
+        foreach (object child in System.Windows.LogicalTreeHelper.GetChildren(node))
+        {
+            if (child is DependencyObject dependencyObject)
+            {
+                Walk(dependencyObject, visited);
+            }
+        }
+
+        if (node is ContentControl contentControl && contentControl.Content is DependencyObject contentObject)
+        {
+            Walk(contentObject, visited);
+        }
+    }
+}
