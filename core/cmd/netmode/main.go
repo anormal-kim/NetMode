@@ -24,7 +24,7 @@ import (
 	"github.com/anormal-kim/NetMode/core"
 )
 
-const usageText = `NetMode v0.5.6 - mode-selectable network utility (local HTTP CONNECT proxy / full-device TUN tunnel)
+const usageText = `NetMode v0.5.7 - mode-selectable network utility (local HTTP CONNECT proxy / full-device TUN tunnel)
 
 On Windows, NetMode.exe (the desktop app) launches this proxy engine automatically.
 Run netmode from a console to use the proxy directly with the options below.
@@ -56,6 +56,7 @@ Options:
   --tunnel                 Route all device traffic through a full-device TUN tunnel (fallback: HTTP proxy)
   --check string           Inspect DNS (A/AAAA) and HTTPS/ECH support for a domain, then exit
   --adblock-probe string   Check the embedded blocklist for a domain locally (exit 0 = blocked, 1 = not listed)
+  --breach-check string    Check an email address against the LeakCheck public breach API (hashed locally, never sent in plain text) then exit
   --headless               Accepted for v0.2 compatibility; the console proxy is always the mode
   --gui                    Accepted for v0.2 compatibility; the desktop UI is now NetMode.exe
   --no-update-check        Skip the GitHub latest-release check on launch
@@ -68,6 +69,7 @@ Examples:
   netmode --mode split --split-size 2
   netmode --mode ech
   netmode --check example.com
+  netmode --breach-check example@example.com
 
 Using the proxy (from another terminal):
   curl -x http://127.0.0.1:8080 https://example.com
@@ -121,6 +123,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	recoverFlag := fs.Bool("recover", false, "")
 	checkFlag := fs.String("check", "", "")
 	adBlockProbeFlag := fs.String("adblock-probe", "", "")
+	breachCheckFlag := fs.String("breach-check", "", "")
 	noUpdateCheckFlag := fs.Bool("no-update-check", false, "")
 	tunnelFlag := fs.Bool("tunnel", false, "")
 	headlessFlag := fs.Bool("headless", false, "")
@@ -143,6 +146,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if *versionFlag {
 		fmt.Fprintf(stdout, "NetMode %s\n", core.Version)
 		return 0
+	}
+	if email := strings.TrimSpace(*breachCheckFlag); email != "" {
+		return runBreachCheck(stdout, email)
 	}
 	// --headless and --gui are accepted for v0.2 compatibility: the console
 	// proxy below is the only mode this engine has, and the desktop UI is the
@@ -470,6 +476,25 @@ func runRecover(stdout io.Writer) int {
 		return 1
 	}
 	return 0
+}
+
+// runBreachCheck checks an email address against the LeakCheck Public API.
+// Only the SHA-256 hash of the trimmed, lower-cased address leaves the
+// device; the plaintext address and its hash are never printed, logged or
+// saved. It prints one JSON line and exits 0 when the lookup succeeded
+// (clean or found) and 1 on any error.
+func runBreachCheck(stdout io.Writer, email string) int {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	result := core.CheckEmailBreach(ctx, email)
+	payload, err := json.Marshal(result)
+	if err == nil {
+		fmt.Fprintf(stdout, "[NetMode] BREACH %s\n", payload)
+	}
+	if result.OK {
+		return 0
+	}
+	return 1
 }
 
 // runAdBlockProbe checks the embedded blocklist for host without any network

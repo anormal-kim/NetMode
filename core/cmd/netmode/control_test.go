@@ -346,3 +346,113 @@ func TestControlServerV056BlocklistCategoriesAndLog(t *testing.T) {
 		t.Fatalf("blocklist-status = %s (%v)", raw, err)
 	}
 }
+
+func TestControlServerV057BreachCheck(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	target := &fakeControlTarget{cats: core.DefaultAdBlockCategories()}
+	var out lockedBuffer
+	startControlServer(ctx, target, &out)
+
+	// Stub the network lookup so the test never leaves the machine.
+	orig := breachCheckFn
+	defer func() { breachCheckFn = orig }()
+	var gotEmail string
+	breachCheckFn = func(_ context.Context, email string) core.BreachResult {
+		gotEmail = email
+		return core.BreachResult{
+			OK:             true,
+			Found:          2,
+			Fields:         []string{"username", "password"},
+			Sources:        []core.BreachSource{{Name: "ExampleSite", Date: "2020-01"}},
+			Attribution:    core.BreachAttribution,
+			AttributionURL: core.BreachAttributionURL,
+		}
+	}
+
+	var port int
+	var token string
+	deadline := time.Now().Add(2 * time.Second)
+	for port == 0 {
+		text := out.String()
+		if idx := strings.Index(text, "[NetMode] CONTROL "); idx >= 0 {
+			line := text[idx+len("[NetMode] CONTROL "):]
+			if nl := strings.IndexByte(line, '\n'); nl >= 0 {
+				var payload struct {
+					Port  int    `json:"port"`
+					Token string `json:"token"`
+				}
+				if err := json.Unmarshal([]byte(line[:nl]), &payload); err != nil {
+					t.Fatalf("CONTROL JSON: %v", err)
+				}
+				port, token = payload.Port, payload.Token
+				break
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("no CONTROL line; out=%q", out.String())
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	base := "http://127.0.0.1:" + strconv.Itoa(port)
+	client := &http.Client{Timeout: 2 * time.Second}
+
+	// Unauthorized requests are rejected.
+	resp, err := client.Post(base+"/breach-check", "application/json", strings.NewReader(`{"email":"a@b.co"}`))
+	if err != nil {
+		t.Fatalf("unauthorized POST: %v", err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusForbidden {
+		t.Fatalf("unauthorized status = %d, want 403", resp.StatusCode)
+	}
+
+	req, _ := http.NewRequest(http.MethodPost, base+"/breach-check", strings.NewReader(`{"email":"user@example.com"}`))
+	req.Header.Set(controlTokenHeader, token)
+	resp, err = client.Do(req)
+	if err != nil {
+		t.Fatalf("POST /breach-check: %v", err)
+	}
+	raw, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d body=%s", resp.StatusCode, raw)
+	}
+	var result core.BreachResult
+	if err := json.Unmarshal(raw, &result); err != nil {
+		t.Fatalf("breach JSON: %v (%s)", err, raw)
+	}
+	if !result.OK || result.Found != 2 || len(result.Fields) != 2 || len(result.Sources) != 1 || result.Attribution != core.BreachAttribution {
+		t.Fatalf("result = %+v", result)
+	}
+	if gotEmail != "user@example.com" {
+		t.Fatalf("stub got email %q", gotEmail)
+	}
+	if strings.Contains(resp.Request.URL.String(), "user@example.com") || strings.Contains(resp.Request.URL.String(), "example.com") {
+		t.Fatalf("email leaked into URL: %s", resp.Request.URL.String())
+	}
+
+	// GET is not allowed, and malformed JSON returns an invalid_request result.
+	req, _ = http.NewRequest(http.MethodGet, base+"/breach-check", nil)
+	req.Header.Set(controlTokenHeader, token)
+	resp, err = client.Do(req)
+	if err != nil {
+		t.Fatalf("GET /breach-check: %v", err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusMethodNotAllowed {
+		t.Fatalf("GET status = %d, want 405", resp.StatusCode)
+	}
+	req, _ = http.NewRequest(http.MethodPost, base+"/breach-check", strings.NewReader(`not-json`))
+	req.Header.Set(controlTokenHeader, token)
+	resp, err = client.Do(req)
+	if err != nil {
+		t.Fatalf("bad JSON POST: %v", err)
+	}
+	raw, _ = io.ReadAll(resp.Body)
+	resp.Body.Close()
+	var bad core.BreachResult
+	if err := json.Unmarshal(raw, &bad); err != nil || bad.OK || bad.Error != core.BreachErrInvalidRequest {
+		t.Fatalf("bad JSON result = %s (%v)", raw, err)
+	}
+}

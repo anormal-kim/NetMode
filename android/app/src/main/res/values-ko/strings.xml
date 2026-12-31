@@ -296,4 +296,35 @@
     <string name="battery_already_ok">NetMode는 이미 배터리 최적화 예외예요</string>
     <string name="battery_open_failed">배터리 최적화 화면을 열지 못했어요</string>
     <string name="help_battery_optimization">일부 휴대폰은 배터리를 아끼려고 백그라운드 VPN을 멈춥니다. NetMode를 예외로 두면 연결이 유지돼요.</string>
+
+    <!-- v0.5.7: 이메일 유출 확인 (LeakCheck Public API) -->
+    <string name="label_email_breach">이메일 유출 확인</string>
+    <string name="email_breach_menu_summary">내 이메일이 데이터 유출에 노출됐는지 확인</string>
+    <string name="cd_email_breach">이메일 유출 확인 열기</string>
+    <string name="email_breach_title">이메일 유출 확인</string>
+    <string name="email_breach_subtitle">이 이메일 주소가 알려진 데이터 유출에 포함됐는지 확인합니다.</string>
+    <string name="email_breach_privacy">이메일은 조회 전에 기기에서 SHA-256으로 해시되며, 평문으로 전송하거나 저장하지 않아요.</string>
+    <string name="email_breach_hint">you@example.com</string>
+    <string name="email_breach_check">확인</string>
+    <string name="email_breach_checking">LeakCheck 확인 중…</string>
+    <string name="email_breach_result_clean">유출된 기록이 없어요</string>
+    <string name="email_breach_result_clean_detail">이 이메일 주소는 LeakCheck 유출 데이터에서 찾지 못했어요.</string>
+    <string name="email_breach_result_found_fmt">유출 %1$d건 발견</string>
+    <string name="email_breach_fields_label">노출된 정보</string>
+    <string name="email_breach_sources_label">유출된 사이트</string>
+    <string name="email_breach_sources_capped_fmt">전체 %2$d건 중 처음 %1$d건 표시</string>
+    <string name="email_breach_error_invalid">올바른 이메일 주소를 입력해 주세요.</string>
+    <string name="email_breach_error_rate">요청이 너무 많아요. 잠시 뒤에 다시 시도해 주세요.</string>
+    <string name="email_breach_error_network">LeakCheck에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.</string>
+    <string name="email_breach_error_timeout">LeakCheck 요청 시간이 초과됐어요. 다시 시도해 주세요.</string>
+    <string name="email_breach_error_server">LeakCheck가 지금 응답에 어려움을 겪고 있어요. 잠시 뒤에 다시 시도해 주세요.</string>
+    <string name="email_breach_error_generic">LeakCheck가 예상하지 못한 응답을 보냈어요.</string>
+    <string name="email_breach_powered_by">Powered by LeakCheck</string>
+    <string name="email_breach_close">닫기</string>
+    <!-- v0.5.7: 광고 차단 마스터 스위치가 꺼졌을 때 분류 스위치 잠금 -->
+    <string name="block_categories_locked">분류 설정을 사용하려면 광고·추적 차단을 켜세요</string>
+    <!-- v0.5.7: 앱 실행 시 배터리 최적화 안내 -->
+    <string name="battery_prompt_title">배터리 최적화 예외</string>
+    <string name="battery_prompt_body">NetMode가 배터리 제한 없이 실행되도록 허용하면 백그라운드 VPN 보호가 갑자기 종료되지 않아요.</string>
+    <string name="battery_prompt_allow">허용</string>
 </resources>

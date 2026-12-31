@@ -296,4 +296,35 @@
     <string name="battery_already_ok">NetModeはすでにバッテリー最適化の除外です</string>
     <string name="battery_open_failed">バッテリー最適化画面を開けませんでした</string>
     <string name="help_battery_optimization">一部の端末はバッテリー節約のためバックグラウンドVPNを止めます。NetModeを除外すると接続が維持されます。</string>
+
+    <!-- v0.5.7: メール漏洩チェック（LeakCheck Public API） -->
+    <string name="label_email_breach">メール漏洩チェック</string>
+    <string name="email_breach_menu_summary">メールがデータ漏洩に含まれていないか確認</string>
+    <string name="cd_email_breach">メール漏洩チェックを開く</string>
+    <string name="email_breach_title">メール漏洩チェック</string>
+    <string name="email_breach_subtitle">このメールアドレスが既知のデータ漏洩に含まれているか確認します。</string>
+    <string name="email_breach_privacy">メールは照会前に端末内で SHA-256 ハッシュ化され、平文で送信したり保存したりしません。</string>
+    <string name="email_breach_hint">you@example.com</string>
+    <string name="email_breach_check">確認</string>
+    <string name="email_breach_checking">LeakCheck を確認中…</string>
+    <string name="email_breach_result_clean">漏洩は見つかりませんでした</string>
+    <string name="email_breach_result_clean_detail">このメールアドレスは LeakCheck の漏洩データに見つかりませんでした。</string>
+    <string name="email_breach_result_found_fmt">%1$d 件の漏洩が見つかりました</string>
+    <string name="email_breach_fields_label">漏洩した情報</string>
+    <string name="email_breach_sources_label">漏洩したサイト</string>
+    <string name="email_breach_sources_capped_fmt">全 %2$d 件のうち最初の %1$d 件を表示</string>
+    <string name="email_breach_error_invalid">有効なメールアドレスを入力してください。</string>
+    <string name="email_breach_error_rate">リクエストが多すぎます。少し待ってからもう一度お試しください。</string>
+    <string name="email_breach_error_network">LeakCheck に接続できませんでした。インターネット接続を確認してもう一度お試しください。</string>
+    <string name="email_breach_error_timeout">LeakCheck へのリクエストがタイムアウトしました。もう一度お試しください。</string>
+    <string name="email_breach_error_server">LeakCheck が現在応答しにくい状態です。しばらくしてからもう一度お試しください。</string>
+    <string name="email_breach_error_generic">LeakCheck から予期しない応答が返りました。</string>
+    <string name="email_breach_powered_by">Powered by LeakCheck</string>
+    <string name="email_breach_close">閉じる</string>
+    <!-- v0.5.7: 広告ブロックのマスタースイッチがオフのときカテゴリ設定をロック -->
+    <string name="block_categories_locked">カテゴリ設定を使うには広告・トラッキングブロックをオンにしてください</string>
+    <!-- v0.5.7: 起動時のバッテリー最適化案内 -->
+    <string name="battery_prompt_title">バッテリー最適化の除外</string>
+    <string name="battery_prompt_body">NetMode をバッテリー制限なしで実行できるようにすると、バックグラウンドの VPN 保護が予期せず終了するのを防げます。</string>
+    <string name="battery_prompt_allow">許可</string>
 </resources>

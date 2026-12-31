@@ -1052,6 +1052,47 @@ public partial class MainWindow : Window
     // v0.5.6: blocklist categories, My Blocklist, recent blocks, list updates
     // ---------------------------------------------------------------------
 
+    // v0.5.7: the category switches dim and lock while the master Ad & tracker
+    // blocking switch is OFF. Saved category states stay in place and come
+    // back as soon as the master switch is turned on again.
+    private void AdBlockToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_loadingFields)
+        {
+            return;
+        }
+        UpdateCategoryToggleLock();
+    }
+
+    private void UpdateCategoryToggleLock()
+    {
+        if (BlockAdsToggle == null || BlockTrackingToggle == null || BlockMalwareToggle == null)
+        {
+            return;
+        }
+        bool unlocked = AdBlockToggle?.IsChecked == true;
+        double alpha = unlocked ? 1.0 : 0.45;
+        foreach (CheckBox toggle in new[] { BlockAdsToggle, BlockTrackingToggle, BlockMalwareToggle })
+        {
+            toggle.IsEnabled = unlocked;
+            toggle.Opacity = alpha;
+        }
+        if (BlockCategoriesLockedText != null)
+        {
+            BlockCategoriesLockedText.Visibility = unlocked ? Visibility.Collapsed : Visibility.Visible;
+        }
+    }
+
+    // v0.5.7: Email breach check (LeakCheck Public API, local SHA-256 hash).
+    private void EmailBreachButton_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new EmailBreachWindow(email => _core.CheckEmailBreachAsync(email))
+        {
+            Owner = this,
+        };
+        window.ShowDialog();
+    }
+
     private void BlockCategoryToggle_Click(object sender, RoutedEventArgs e)
     {
         if (_loadingFields || BlockAdsToggle == null)
@@ -2035,6 +2076,7 @@ public partial class MainWindow : Window
         StartMinimizedToggle.IsChecked = _config.StartMinimized;
         AutoUpdateToggle.IsChecked = _config.AutoUpdateCheck;
         _loadingFields = false;
+        UpdateCategoryToggleLock();
         ApplyDnsModeUi(_config.AutoDNS);
         UpdateLanguageUi();
         UpdateLiveDnsAndAdBlockUi();

@@ -119,6 +119,8 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
     private lateinit var switchBlockAds: SwitchCompat
     private lateinit var switchBlockTracking: SwitchCompat
     private lateinit var switchBlockMalware: SwitchCompat
+    private lateinit var tvBlockCategoriesLocked: TextView
+    private lateinit var btnEmailBreach: View
     private lateinit var btnBlockedLog: View
     private lateinit var tvBlockedLogSummary: TextView
     private lateinit var btnMyBlocklist: View
@@ -267,6 +269,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
     override fun onResume() {
         super.onResume()
         refreshBatterySummary()
+        maybeShowBatteryPrompt()
         if (pendingConnectRequest) {
             pendingConnectRequest = false
             if (!config.welcomeCompleted) {
@@ -384,6 +387,8 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         switchBlockAds = findViewById(R.id.switchBlockAds)
         switchBlockTracking = findViewById(R.id.switchBlockTracking)
         switchBlockMalware = findViewById(R.id.switchBlockMalware)
+        tvBlockCategoriesLocked = findViewById(R.id.tvBlockCategoriesLocked)
+        btnEmailBreach = findViewById(R.id.btnEmailBreach)
         btnBlockedLog = findViewById(R.id.btnBlockedLog)
         tvBlockedLogSummary = findViewById(R.id.tvBlockedLogSummary)
         btnMyBlocklist = findViewById(R.id.btnMyBlocklist)
@@ -488,6 +493,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         }
         switchAdBlock.setOnCheckedChangeListener { _, checked ->
             pendingAdBlock = checked
+            applyCategoryLockState()
         }
         btnBypassApps.setOnClickListener { openBypassApps() }
         btnLiveStats.setOnClickListener {
@@ -502,6 +508,12 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         switchBlockAds.setOnCheckedChangeListener { _, checked -> onBlockCategoryToggled(checkBox = 0, checked) }
         switchBlockTracking.setOnCheckedChangeListener { _, checked -> onBlockCategoryToggled(checkBox = 1, checked) }
         switchBlockMalware.setOnCheckedChangeListener { _, checked -> onBlockCategoryToggled(checkBox = 2, checked) }
+        btnEmailBreach.setOnClickListener {
+            haptic(it)
+            hideKeyboard()
+            closeMenu()
+            EmailBreachDialog(this).show()
+        }
         btnBlockedLog.setOnClickListener {
             haptic(it)
             hideKeyboard()
@@ -1008,6 +1020,55 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         }
     }
 
+    /**
+     * v0.5.7: the three category switches are visually dimmed (alpha 0.45) and
+     * disabled while the master Ad & tracker blocking switch is OFF. Saved
+     * category states are kept and come back when the master switch is turned
+     * on again.
+     */
+    private fun applyCategoryLockState() {
+        if (!::switchBlockAds.isInitialized || !::tvBlockCategoriesLocked.isInitialized) return
+        val unlocked = pendingAdBlock
+        val alpha = if (unlocked) 1f else 0.45f
+        for (sw in arrayOf(switchBlockAds, switchBlockTracking, switchBlockMalware)) {
+            sw.isEnabled = unlocked
+            sw.alpha = alpha
+        }
+        tvBlockCategoriesLocked.visibility = if (unlocked) View.GONE else View.VISIBLE
+    }
+
+    /**
+     * v0.5.7: non-blocking battery optimization prompt on launch. Shown once per
+     * app session when NetMode is not yet exempt from battery optimization. If
+     * already exempt (or while the first-run welcome is still open) nothing is
+     * shown; "Later" simply dismisses it and the app stays fully usable.
+     */
+    private fun maybeShowBatteryPrompt() {
+        if (batteryPromptHandled) return
+        if (!config.welcomeCompleted) return
+        if (isBatteryUnrestricted()) {
+            batteryPromptHandled = true
+            return
+        }
+        batteryPromptHandled = true
+        main.postDelayed({
+            if (isFinishing || isDestroyed) return@postDelayed
+            if (isBatteryUnrestricted()) return@postDelayed
+            showBatteryPrompt()
+        }, 700)
+    }
+
+    private fun showBatteryPrompt() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.battery_prompt_title)
+            .setMessage(R.string.battery_prompt_body)
+            .setPositiveButton(R.string.battery_prompt_allow) { _, _ ->
+                requestBatteryExemption()
+            }
+            .setNegativeButton(R.string.action_later, null)
+            .show()
+    }
+
     private fun refreshBlocklistSummary() {
         val count = config.customBlocklist.size
         tvBlocklistSummary.text = when (count) {
@@ -1199,6 +1260,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         switchBlockTracking.isChecked = config.adBlockTracking
         switchBlockMalware.isChecked = config.adBlockMalware
         bindingBlockCategories = false
+        applyCategoryLockState()
         advancedExpanded = false
         applyAdvancedVisibility(animate = false)
         refreshBypassSummary()
@@ -1588,6 +1650,10 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
     companion object {
         const val ACTION_CONNECT = "com.netmode.app.action.CONNECT"
         const val EXTRA_CONNECT = "com.netmode.app.extra.CONNECT"
+        // v0.5.7: battery optimization prompt is shown at most once per app
+        // session (process), so dismissing it never loops on resume.
+        @Volatile
+        private var batteryPromptHandled = false
         private const val LATENCY_PROBE_URL = "https://cp.cloudflare.com/generate_204"
         private const val LATENCY_INTERVAL_MS = 20_000L
         private const val DNS_POLL_INTERVAL_MS = 1_500L

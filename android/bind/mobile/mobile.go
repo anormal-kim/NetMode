@@ -1016,3 +1016,27 @@ func GetBlocklistStatusJSON() string {
 	}
 	return string(out)
 }
+
+// ---------------------------------------------------------------------------
+// v0.5.7: email breach check (LeakCheck Public API)
+// ---------------------------------------------------------------------------
+
+// CheckEmailBreachJSON checks whether an email address appears in known data
+// breaches using the LeakCheck Public API (https://leakcheck.io). The address
+// is trimmed, lower-cased and SHA-256 hashed inside the Go core; only the
+// 64-character hex hash is sent to the API, and neither the address nor its
+// hash is ever saved or logged. It performs network access, so call it from a
+// background thread. Returns BreachResult JSON — for example
+// {"ok":true,"clean":false,"found":3,"fields":["username"],"sources":[{"name":"Example","date":"2019-01"}],"attribution":"Powered by LeakCheck","attribution_url":"https://leakcheck.io"};
+// on failure ok is false and error is one of invalid_email, rate_limited,
+// network, timeout, server, http_error, invalid_response or api_error.
+func CheckEmailBreachJSON(email string) string {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	result := core.CheckEmailBreach(ctx, email)
+	out, err := json.Marshal(result)
+	if err != nil {
+		return `{"ok":false,"clean":false,"found":0,"fields":[],"sources":[],"error":"invalid_response","attribution":"Powered by LeakCheck","attribution_url":"https://leakcheck.io"}`
+	}
+	return string(out)
+}

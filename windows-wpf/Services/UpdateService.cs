@@ -33,7 +33,7 @@ public static class UpdateService
     /// <summary>
     /// Derived from the assembly version (set by NetMode.Wpf.csproj) so the
     /// Windows version can never drift out of sync with the release again.
-    /// Falls back to v0.5.6 when version metadata is unavailable.
+    /// Falls back to v0.5.7 when version metadata is unavailable.
     /// </summary>
     public static readonly string CurrentVersion = ResolveCurrentVersion();
 
@@ -59,7 +59,7 @@ public static class UpdateService
             // Fall through to the compile-time fallback below.
         }
 
-        return "v0.5.6";
+        return "v0.5.7";
     }
 
     private static readonly HttpClient Http = CreateClient();

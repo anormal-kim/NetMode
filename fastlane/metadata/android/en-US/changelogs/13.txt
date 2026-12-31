@@ -1,0 +1,4 @@
+NetMode 0.5.7
+- Email breach check (menu, right above Advanced options): checks an email address against the LeakCheck public API using a local SHA-256 hash — the email is never sent in plain text or saved
+- Ad-block category switches (Ads / Tracking / Malware & Scam) now dim and lock while Ad & tracker blocking is off
+- Non-blocking battery optimization prompt on launch (Later / Allow) so the background VPN is not killed

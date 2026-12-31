@@ -40,6 +40,10 @@ type controlTarget interface {
 
 const controlTokenHeader = "X-NetMode-Token"
 
+// breachCheckFn runs the LeakCheck public API lookup for POST /breach-check.
+// It is a variable only so tests can stub the network call.
+var breachCheckFn = core.CheckEmailBreach
+
 // controlRequest is the JSON body accepted by POST /allowlist and
 // POST /blocklist.
 type controlRequest struct {
@@ -250,6 +254,29 @@ func startControlServer(ctx context.Context, target controlTarget, out io.Writer
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(target.StatsSnapshot())
+	})
+	mux.HandleFunc("/breach-check", func(w http.ResponseWriter, r *http.Request) {
+		if !authorized(w, r) {
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		// The email travels only in the loopback request body, never in the
+		// URL, and is never logged or written to disk.
+		var req struct {
+			Email string `json:"email"`
+		}
+		body, err := io.ReadAll(io.LimitReader(r.Body, 4096))
+		if err != nil || json.Unmarshal(body, &req) != nil {
+			_ = json.NewEncoder(w).Encode(core.BreachErrorResult(core.BreachErrInvalidRequest, "Invalid request."))
+			return
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		_ = json.NewEncoder(w).Encode(breachCheckFn(ctx, req.Email))
 	})
 
 	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}

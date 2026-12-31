@@ -913,6 +913,53 @@
                             android:textStyle="bold" />
                     </LinearLayout>
 
+                    <!-- EMAIL BREACH CHECK (v0.5.7, shown right above Advanced options) -->
+                    <LinearLayout
+                        android:id="@+id/btnEmailBreach"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/bg_card"
+                        android:clickable="true"
+                        android:contentDescription="@string/cd_email_breach"
+                        android:focusable="true"
+                        android:foreground="?attr/selectableItemBackground"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:padding="18dp">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/label_email_breach"
+                                android:textColor="@color/navy_ink"
+                                android:textSize="15sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="3dp"
+                                android:text="@string/email_breach_menu_summary"
+                                android:textColor="@color/muted"
+                                android:textSize="13sp" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:text="›"
+                            android:textColor="@color/navy_ink"
+                            android:textSize="22sp" />
+                    </LinearLayout>
+
                     <!-- ADVANCED OPTIONS (collapsed by default) -->
                     <LinearLayout
                         android:id="@+id/advToggle"
@@ -1051,6 +1098,17 @@
                             android:text="@string/label_block_category_malware"
                             android:textColor="@color/navy_ink"
                             android:textSize="14sp" />
+
+                        <TextView
+                            android:id="@+id/tvBlockCategoriesLocked"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/block_categories_locked"
+                            android:textColor="@color/muted"
+                            android:textSize="12.5sp"
+                            android:textStyle="bold"
+                            android:visibility="gone" />
 
                         <TextView
                             android:layout_width="match_parent"

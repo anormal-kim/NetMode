@@ -26,8 +26,8 @@ func TestRunVersion(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit code = %d, want 0", code)
 	}
-	if strings.TrimSpace(out) != "NetMode v0.5.6" {
-		t.Errorf("stdout = %q, want NetMode v0.5.6", out)
+	if strings.TrimSpace(out) != "NetMode v0.5.7" {
+		t.Errorf("stdout = %q, want NetMode v0.5.7", out)
 	}
 	if errOut != "" {
 		t.Errorf("stderr = %q, want empty", errOut)
@@ -397,5 +397,28 @@ func TestNetworkSignatureIsStable(t *testing.T) {
 	}
 	if second := networkSignature(); second != first {
 		t.Fatalf("networkSignature changed without a network change")
+	}
+}
+
+func TestRunHelpListsBreachCheck(t *testing.T) {
+	code, out, _ := runCLI("--help")
+	if code != 0 || !strings.Contains(out, "--breach-check") {
+		t.Fatalf("help missing --breach-check (code %d):\n%s", code, out)
+	}
+}
+
+func TestRunBreachCheckInvalidEmail(t *testing.T) {
+	var out, errOut bytes.Buffer
+	code := run([]string{"--breach-check", "  NotAnEmail  "}, &out, &errOut)
+	if code != 1 {
+		t.Fatalf("exit code = %d, want 1", code)
+	}
+	text := out.String()
+	if !strings.Contains(text, "[NetMode] BREACH ") || !strings.Contains(text, `"error":"invalid_email"`) {
+		t.Fatalf("stdout = %q", text)
+	}
+	// The address typed by the user must never be echoed back.
+	if strings.Contains(strings.ToLower(text), "notanemail") || strings.Contains(errOut.String(), "notanemail") {
+		t.Fatalf("output echoed the email address: out=%q err=%q", text, errOut.String())
 	}
 }

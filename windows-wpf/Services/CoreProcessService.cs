@@ -75,6 +75,19 @@ public sealed record CoreRefreshResult(
     string UpdatedAt,
     string Error);
 
+/// <summary>One breach source reported by the LeakCheck Public API (v0.5.7).</summary>
+public sealed record CoreBreachSource(string Name, string Date);
+
+/// <summary>Result of an email breach lookup (LeakCheck Public API, v0.5.7).</summary>
+public sealed record CoreBreachResult(
+    bool Ok,
+    bool Clean,
+    int Found,
+    string[] Fields,
+    CoreBreachSource[] Sources,
+    string Error,
+    string Message);
+
 internal sealed class CoreStatsPayload
 {
     [JsonPropertyName("total_queries")] public long TotalQueries { get; set; }
@@ -157,6 +170,23 @@ internal sealed class CoreBlocklistResponse
     [JsonPropertyName("error")] public string? Error { get; set; }
 }
 
+internal sealed class CoreBreachPayload
+{
+    [JsonPropertyName("ok")] public bool Ok { get; set; }
+    [JsonPropertyName("clean")] public bool Clean { get; set; }
+    [JsonPropertyName("found")] public int Found { get; set; }
+    [JsonPropertyName("fields")] public string[]? Fields { get; set; }
+    [JsonPropertyName("sources")] public CoreBreachSourcePayload[]? Sources { get; set; }
+    [JsonPropertyName("error")] public string? Error { get; set; }
+    [JsonPropertyName("message")] public string? Message { get; set; }
+}
+
+internal sealed class CoreBreachSourcePayload
+{
+    [JsonPropertyName("name")] public string? Name { get; set; }
+    [JsonPropertyName("date")] public string? Date { get; set; }
+}
+
 internal sealed class CoreCategoriesResponse
 {
     [JsonPropertyName("ok")] public bool Ok { get; set; }
@@ -189,6 +219,7 @@ public sealed class CoreProcessService : IDisposable
     private const string ControlPrefix = "[NetMode] CONTROL ";
     private const string ControlTokenHeader = "X-NetMode-Token";
     private static readonly HttpClient ControlHttp = new() { Timeout = TimeSpan.FromSeconds(3) };
+    private static readonly HttpClient BreachHttp = new() { Timeout = TimeSpan.FromSeconds(25) };
     private int _controlPort;
     private string? _controlToken;
 
@@ -405,6 +436,144 @@ public sealed class CoreProcessService : IDisposable
         catch
         {
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Checks whether an email address appears in known data breaches using the
+    /// LeakCheck Public API (v0.5.7). The Go core hashes the address locally
+    /// (SHA-256) before the lookup; the email and its hash are never stored or
+    /// logged here. Uses the running engine's authenticated loopback endpoint
+    /// when available, otherwise runs the bundled core once with
+    /// --breach-check so the check also works while disconnected.
+    /// </summary>
+    public async System.Threading.Tasks.Task<CoreBreachResult> CheckEmailBreachAsync(string email)
+    {
+        int port;
+        string? token;
+        lock (_gate)
+        {
+            port = _controlPort;
+            token = _controlToken;
+        }
+
+        string? raw = null;
+        if (port > 0 && !string.IsNullOrEmpty(token))
+        {
+            try
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Post, "http://127.0.0.1:" + port + "/breach-check")
+                {
+                    Content = new StringContent(JsonSerializer.Serialize(new { email }), Encoding.UTF8, "application/json"),
+                };
+                request.Headers.TryAddWithoutValidation(ControlTokenHeader, token);
+                using HttpResponseMessage response = await BreachHttp.SendAsync(request).ConfigureAwait(false);
+                if (response.IsSuccessStatusCode)
+                {
+                    raw = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+                }
+            }
+            catch
+            {
+                raw = null;
+            }
+        }
+
+        if (raw == null)
+        {
+            raw = await System.Threading.Tasks.Task.Run(() => RunBreachCheckCli(email)).ConfigureAwait(false);
+        }
+
+        return ParseBreachResult(raw);
+    }
+
+    private static string? RunBreachCheckCli(string email)
+    {
+        try
+        {
+            string exe = CoreExePath;
+            if (!File.Exists(exe))
+            {
+                return null;
+            }
+            var info = new ProcessStartInfo
+            {
+                FileName = exe,
+                WorkingDirectory = AppContext.BaseDirectory,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            info.ArgumentList.Add("--breach-check");
+            info.ArgumentList.Add(email);
+            using Process? process = Process.Start(info);
+            if (process == null)
+            {
+                return null;
+            }
+            System.Threading.Tasks.Task<string> readOut = process.StandardOutput.ReadToEndAsync();
+            System.Threading.Tasks.Task<string> readErr = process.StandardError.ReadToEndAsync();
+            if (!process.WaitForExit(22000))
+            {
+                try { process.Kill(); } catch { }
+                return null;
+            }
+            string output = readOut.GetAwaiter().GetResult();
+            _ = readErr.GetAwaiter().GetResult();
+            return output;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static CoreBreachResult ParseBreachResult(string? raw)
+    {
+        if (string.IsNullOrEmpty(raw))
+        {
+            return new CoreBreachResult(false, false, 0, Array.Empty<string>(), Array.Empty<CoreBreachSource>(), "network", string.Empty);
+        }
+        string json = raw.Trim();
+        const string marker = "[NetMode] BREACH ";
+        int markerIndex = json.IndexOf(marker, StringComparison.Ordinal);
+        if (markerIndex >= 0)
+        {
+            json = json[(markerIndex + marker.Length)..];
+            int newline = json.IndexOf('\n');
+            if (newline >= 0)
+            {
+                json = json[..newline];
+            }
+        }
+        try
+        {
+            CoreBreachPayload? payload = JsonSerializer.Deserialize<CoreBreachPayload>(json.Trim());
+            if (payload == null)
+            {
+                return new CoreBreachResult(false, false, 0, Array.Empty<string>(), Array.Empty<CoreBreachSource>(), "invalid_response", string.Empty);
+            }
+            var sources = new List<CoreBreachSource>();
+            if (payload.Sources != null)
+            {
+                foreach (CoreBreachSourcePayload source in payload.Sources)
+                {
+                    sources.Add(new CoreBreachSource(source.Name ?? string.Empty, source.Date ?? string.Empty));
+                }
+            }
+            return new CoreBreachResult(
+                payload.Ok,
+                payload.Clean,
+                payload.Found,
+                payload.Fields ?? Array.Empty<string>(),
+                sources.ToArray(),
+                payload.Error ?? string.Empty,
+                payload.Message ?? string.Empty);
+        }
+        catch
+        {
+            return new CoreBreachResult(false, false, 0, Array.Empty<string>(), Array.Empty<CoreBreachSource>(), "invalid_response", string.Empty);
         }
     }
 

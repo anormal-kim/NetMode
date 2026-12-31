@@ -1,10 +1,10 @@
 # Third-Party Notices
 
-NetMode (v0.5.5) is distributed under the MIT License (see `LICENSE`). This
+NetMode (v0.5.7) is distributed under the MIT License (see `LICENSE`). This
 file lists every third-party component that is linked into, bundled with, or
 served by NetMode, together with its license and attribution.
 
-## License audit summary (v0.5.5)
+## License audit summary (v0.5.7)
 
 **No GPL, AGPL, LGPL, or non-commercial (NC) licensed code is linked into or
 bundled with any NetMode binary or package.**
@@ -95,6 +95,22 @@ one-tap allow (v0.5.6) are NetMode's own MIT-licensed Go code written from
 scratch. Their ideas were inspired by `0xERR0R/blocky` (Apache-2.0) and
 `pommee/goaway` (MIT); **no source code, binaries or list files from either
 project are vendored, linked or redistributed** by NetMode.
+
+### Email breach check — LeakCheck Public API (https://leakcheck.io)
+
+NetMode v0.5.7's **Email breach check** looks up an email address with the
+**LeakCheck Public API**. No LeakCheck code, library, SDK or data is bundled,
+linked or redistributed: NetMode only sends a plain HTTPS GET request using
+the Go standard library (`net/http`) and shows the result in its own UI.
+
+| Item | Value |
+| --- | --- |
+| Provider | LeakCheck — <https://leakcheck.io> |
+| Endpoint | `GET https://leakcheck.io/api/public?check={sha256_hex}` |
+| Official documentation | <https://docs.leakcheck.io/public-api/lookup> (checked 2026-12-31) |
+| Terms | **Public API** — no authentication required and free to use, including for commercial projects, with the one requirement that a small **"Powered by LeakCheck"** link is displayed |
+| Attribution in NetMode | Every **Email breach check** dialog (Android, Windows WPF, Linux GTK3) shows a clickable **Powered by LeakCheck** link to <https://leakcheck.io> |
+| Privacy | The email address is trimmed, lower-cased and SHA-256 hashed locally; only the 64-character hex hash is sent to the API. The plaintext address is never sent to the API, and neither the email nor its hash is written to disk or logged. |
 
 ### .NET / WPF (Windows app)
 

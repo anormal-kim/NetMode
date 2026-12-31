@@ -296,4 +296,35 @@
     <string name="battery_already_ok">NetMode is already exempt from battery optimization</string>
     <string name="battery_open_failed">Could not open the battery optimization screen</string>
     <string name="help_battery_optimization">Some phones pause background VPNs to save battery. Exempting NetMode keeps the connection alive.</string>
+
+    <!-- v0.5.7: email breach check (LeakCheck Public API) -->
+    <string name="label_email_breach">Email breach check</string>
+    <string name="email_breach_menu_summary">Check if your email was exposed in a data breach</string>
+    <string name="cd_email_breach">Open email breach check</string>
+    <string name="email_breach_title">Email breach check</string>
+    <string name="email_breach_subtitle">See whether this email address appears in known data breaches.</string>
+    <string name="email_breach_privacy">Your email is hashed locally (SHA-256) before lookup and is never sent in plain text or saved.</string>
+    <string name="email_breach_hint">you@example.com</string>
+    <string name="email_breach_check">Check</string>
+    <string name="email_breach_checking">Checking LeakCheck…</string>
+    <string name="email_breach_result_clean">No breaches found</string>
+    <string name="email_breach_result_clean_detail">This email address was not found in the LeakCheck breach dataset.</string>
+    <string name="email_breach_result_found_fmt">%1$d breaches found</string>
+    <string name="email_breach_fields_label">Exposed data</string>
+    <string name="email_breach_sources_label">Breached sites</string>
+    <string name="email_breach_sources_capped_fmt">Showing the first %1$d of %2$d sources</string>
+    <string name="email_breach_error_invalid">Enter a valid email address.</string>
+    <string name="email_breach_error_rate">Too many requests. Wait a moment and try again.</string>
+    <string name="email_breach_error_network">Could not reach LeakCheck. Check your connection and try again.</string>
+    <string name="email_breach_error_timeout">The request to LeakCheck timed out. Try again.</string>
+    <string name="email_breach_error_server">LeakCheck is having trouble right now. Try again later.</string>
+    <string name="email_breach_error_generic">LeakCheck returned an unexpected response.</string>
+    <string name="email_breach_powered_by">Powered by LeakCheck</string>
+    <string name="email_breach_close">Close</string>
+    <!-- v0.5.7: ad-block category switches locked while the master switch is off -->
+    <string name="block_categories_locked">Turn on Ad &amp; tracker blocking to use category settings</string>
+    <!-- v0.5.7: non-blocking battery optimization prompt on launch -->
+    <string name="battery_prompt_title">Battery optimization exemption</string>
+    <string name="battery_prompt_body">Allow NetMode to run without battery restriction so background VPN protection is not killed unexpectedly.</string>
+    <string name="battery_prompt_allow">Allow</string>
 </resources>

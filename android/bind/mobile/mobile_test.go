@@ -222,3 +222,19 @@ func TestV056AdBlockHelpersWithoutEngine(t *testing.T) {
 	SetAdBlockCategoriesJSON("")
 	SetCustomBlocklist("")
 }
+
+func TestV057CheckEmailBreachJSONInvalidEmail(t *testing.T) {
+	raw := CheckEmailBreachJSON("  not-an-email ")
+	if !strings.Contains(raw, `"ok":false`) || !strings.Contains(raw, `"error":"invalid_email"`) {
+		t.Fatalf("CheckEmailBreachJSON invalid = %s", raw)
+	}
+	if !strings.Contains(raw, `"attribution":"Powered by LeakCheck"`) || !strings.Contains(raw, `"attribution_url":"https://leakcheck.io"`) {
+		t.Fatalf("attribution missing: %s", raw)
+	}
+	if strings.Contains(strings.ToLower(raw), "not-an-email") {
+		t.Fatalf("result leaked the email address: %s", raw)
+	}
+	if Version() != "v0.5.7" {
+		t.Fatalf("Version() = %q, want v0.5.7", Version())
+	}
+}

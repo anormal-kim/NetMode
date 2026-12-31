@@ -703,7 +703,7 @@
                                             <RowDefinition Height="Auto" />
                                         </Grid.RowDefinitions>
                                         <TextBlock Grid.Row="0" Grid.Column="0" Text="Version" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource SlateBrush}" Margin="0,0,14,8" />
-                                        <TextBlock x:Name="AboutVersionText" Grid.Row="0" Grid.Column="1" Text="v0.5.6" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource NavyInkBrush}" Margin="0,0,0,8" />
+                                        <TextBlock x:Name="AboutVersionText" Grid.Row="0" Grid.Column="1" Text="v0.5.7" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource NavyInkBrush}" Margin="0,0,0,8" />
                                         <TextBlock Grid.Row="1" Grid.Column="0" Text="Privacy" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource SlateBrush}" Margin="0,0,14,0" />
                                         <TextBlock Grid.Row="1" Grid.Column="1" Text="No browsing logs are saved to disk. Only your app settings are stored, in your user config folder." FontSize="12.5" Foreground="{DynamicResource NavyInkBrush}" TextWrapping="Wrap" />
                                     </Grid>
@@ -743,6 +743,49 @@
                                     </Grid>
                                 </StackPanel>
                             </Border>
+
+                            <!-- ============ Email breach check (v0.5.7, shown right above Advanced options) ============ -->
+                            <Button x:Name="EmailBreachButton"
+                                    Click="EmailBreachButton_Click"
+                                    FocusVisualStyle="{x:Null}"
+                                    Cursor="Hand"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Margin="0,0,0,12">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="Bd"
+                                                Background="{DynamicResource CardBrush}"
+                                                BorderBrush="{DynamicResource CardBorderBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="20"
+                                                Padding="16,14,16,14">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel>
+                                                    <TextBlock Text="Email breach check" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource NavyInkBrush}" />
+                                                    <TextBlock Text="Check if your email was exposed in a data breach" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="1"
+                                                           Text="›"
+                                                           FontSize="20"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource NavyInkBrush}"
+                                                           VerticalAlignment="Center"
+                                                           Margin="10,0,0,0" />
+                                            </Grid>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Bd" Property="Opacity" Value="0.92" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
 
                             <!-- ============ Advanced options toggle (collapsed by default) ============ -->
                             <Button x:Name="AdvancedToggleButton"
@@ -816,7 +859,9 @@
                                             <CheckBox x:Name="AdBlockToggle"
                                                       Style="{StaticResource ToggleSwitchStyle}"
                                                       Content="Ad &amp; tracker blocking"
-                                                      IsChecked="True" />
+                                                      IsChecked="True"
+                                                      Checked="AdBlockToggle_Toggled"
+                                                      Unchecked="AdBlockToggle_Toggled" />
                                             <TextBlock x:Name="AdBlockStatusText"
                                                        Text="Blocks ads and trackers while connected"
                                                        FontSize="12"
@@ -849,6 +894,14 @@
                                               Content="Malware &amp; Scam category"
                                               IsChecked="True"
                                               Click="BlockCategoryToggle_Click" />
+                                    <TextBlock x:Name="BlockCategoriesLockedText"
+                                               Text="Turn on Ad &amp; tracker blocking to use category settings"
+                                               FontSize="11.5"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource MutedBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,4,0,0"
+                                               Visibility="Collapsed" />
                                     <TextBlock Text="Pick which built-in categories are blocked. Each list is the ShadowWhisperer blocklist (Unlicense / public domain) and changes apply immediately."
                                                FontSize="11.5"
                                                Foreground="{DynamicResource MutedBrush}"

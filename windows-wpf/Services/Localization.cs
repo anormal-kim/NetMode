@@ -342,6 +342,45 @@ public static class Localization
         Add("Blocklist updated", "차단 목록을 업데이트했어요", "ブロックリストを更新しました");
         Add("Couldn't check · using the current list", "확인하지 못했어요 · 현재 목록으로 계속해요", "確認できませんでした · 現在のリストで続行します");
         Add("Connect first to check for list updates", "목록 업데이트를 확인하려면 먼저 연결하세요", "リスト更新の確認には先に接続してください");
+
+        // v0.5.7: email breach check (LeakCheck Public API) + category lock + battery prompt
+        Add("Email breach check", "이메일 유출 확인", "メール漏洩チェック");
+        Add("Check if your email was exposed in a data breach", "내 이메일이 데이터 유출에 노출됐는지 확인", "メールがデータ漏洩に含まれていないか確認");
+        Add("See whether this email address appears in known data breaches.",
+            "이 이메일 주소가 알려진 데이터 유출에 포함됐는지 확인합니다.",
+            "このメールアドレスが既知のデータ漏洩に含まれているか確認します。");
+        Add("Your email is hashed locally (SHA-256) before lookup and is never sent in plain text or saved.",
+            "이메일은 조회 전에 기기에서 SHA-256으로 해시되며, 평문으로 전송하거나 저장하지 않아요.",
+            "メールは照会前に端末内で SHA-256 ハッシュ化され、平文で送信したり保存したりしません。");
+        Add("Check", "확인", "確認");
+        Add("Checking LeakCheck…", "LeakCheck 확인 중…", "LeakCheck を確認中…");
+        Add("No breaches found", "유출된 기록이 없어요", "漏洩は見つかりませんでした");
+        Add("This email address was not found in the LeakCheck breach dataset.",
+            "이 이메일 주소는 LeakCheck 유출 데이터에서 찾지 못했어요.",
+            "このメールアドレスは LeakCheck の漏洩データに見つかりませんでした。");
+        Add("{0} breaches found", "유출 {0}건 발견", "{0} 件の漏洩が見つかりました");
+        Add("Exposed data", "노출된 정보", "漏洩した情報");
+        Add("Breached sites", "유출된 사이트", "漏洩したサイト");
+        Add("Showing the first {0} of {1} sources", "전체 {1}건 중 처음 {0}건 표시", "全 {1} 件のうち最初の {0} 件を表示");
+        Add("Enter a valid email address.", "올바른 이메일 주소를 입력해 주세요.", "有効なメールアドレスを入力してください。");
+        Add("Too many requests. Wait a moment and try again.",
+            "요청이 너무 많아요. 잠시 뒤에 다시 시도해 주세요.",
+            "リクエストが多すぎます。少し待ってからもう一度お試しください。");
+        Add("Could not reach LeakCheck. Check your connection and try again.",
+            "LeakCheck에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.",
+            "LeakCheck に接続できませんでした。インターネット接続を確認してもう一度お試しください。");
+        Add("The request to LeakCheck timed out. Try again.",
+            "LeakCheck 요청 시간이 초과됐어요. 다시 시도해 주세요.",
+            "LeakCheck へのリクエストがタイムアウトしました。もう一度お試しください。");
+        Add("LeakCheck is having trouble right now. Try again later.",
+            "LeakCheck가 지금 응답에 어려움을 겪고 있어요. 잠시 뒤에 다시 시도해 주세요.",
+            "LeakCheck が現在応答しにくい状態です。しばらくしてからもう一度お試しください。");
+        Add("LeakCheck returned an unexpected response.",
+            "LeakCheck가 예상하지 못한 응답을 보냈어요.",
+            "LeakCheck から予期しない応答が返りました。");
+        Add("Turn on Ad & tracker blocking to use category settings",
+            "분류 설정을 사용하려면 광고·추적 차단을 켜세요",
+            "カテゴリ設定を使うには広告・トラッキングブロックをオンにしてください");
     }
 
     private static void Add(string en, string ko, string ja)
