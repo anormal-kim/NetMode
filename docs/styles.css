@@ -709,7 +709,7 @@ section[id] { scroll-margin-top: calc(var(--header-h) + 12px); }
 .trust-text span { font-size: .82rem; font-weight: 500; color: var(--muted-2); }
 
 /* ==========================================================================
-   Full-device TUN tunnel band (v0.5.0)
+   Full-device TUN tunnel band (v0.5.0, v0.5.1 fixes)
    ========================================================================== */
 
 .tunnel-band {
