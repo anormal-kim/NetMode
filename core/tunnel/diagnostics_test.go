@@ -90,7 +90,9 @@ func TestProtectRejectAbortsDialAndIsRecorded(t *testing.T) {
 	_ = dialPeerTCP(t, peer, "198.51.100.10:443")
 	if !waitForCondition(t, 2*time.Second, func() bool {
 		st := engine.Stats()
-		return st.TCPDialErrors > 0 && st.LastError != ""
+		// The background DoH prewarm also fails protect() and records its own
+		// last_error, so wait for the TCP dial's own rejection message.
+		return st.TCPDialErrors > 0 && strings.Contains(st.LastError, "protection was rejected")
 	}) {
 		t.Fatalf("TCPDialErrors was not recorded: %+v", engine.Stats())
 	}
