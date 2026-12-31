@@ -24,6 +24,16 @@ type Proxy struct {
 	blocker   *AdBlocker
 	stats     *LiveStats
 
+	// plain carries forwarded plain-HTTP (non-CONNECT) proxy requests. Its
+	// dialer resolves through the DoH resolver, honors the socket protector
+	// and refuses loopback targets so a plain request can never loop back
+	// into NetMode itself.
+	plain *http.Transport
+
+	// allowLoopback is a test-only escape hatch that lets plain-HTTP
+	// forwarding reach a loopback httptest origin. Production is always false.
+	allowLoopback bool
+
 	mu       sync.Mutex
 	echCache map[string]ECHInfo
 }
@@ -59,7 +69,7 @@ func NewProxy(cfg Config, logger *log.Logger) (*Proxy, error) {
 	if cfg.AdBlock {
 		WarmBlocklist()
 	}
-	return &Proxy{
+	p := &Proxy{
 		cfg:       cfg,
 		resolver:  resolver,
 		logger:    logger,
@@ -67,7 +77,25 @@ func NewProxy(cfg Config, logger *log.Logger) (*Proxy, error) {
 		blocker:   blocker,
 		stats:     stats,
 		echCache:  make(map[string]ECHInfo),
-	}, nil
+	}
+	p.plain = &http.Transport{
+		Proxy: nil,
+		DialContext: func(ctx context.Context, network, addr string) (net.Conn, error) {
+			host, port, err := net.SplitHostPort(addr)
+			if err != nil {
+				return nil, err
+			}
+			return p.dialPlainUpstream(ctx, host, port)
+		},
+		DisableCompression:    true,
+		ForceAttemptHTTP2:     false,
+		MaxIdleConns:          64,
+		MaxIdleConnsPerHost:   8,
+		IdleConnTimeout:       60 * time.Second,
+		ExpectContinueTimeout: time.Second,
+		ResponseHeaderTimeout: 30 * time.Second,
+	}
+	return p, nil
 }
 
 // Stats returns the live in-memory statistics snapshot for the mini graph.
@@ -304,11 +332,14 @@ func (p *Proxy) Serve(ctx context.Context, ln net.Listener) error {
 	}
 }
 
-// ServeHTTP handles HTTP CONNECT requests. Plain HTTP proxy requests are
-// rejected with a short explanatory message.
+// ServeHTTP handles both proxy request forms:
+//   - HTTPS and other TLS traffic arrives as an HTTP CONNECT tunnel.
+//   - Plain http:// requests arrive in absolute form (GET http://host/path)
+//     and are forwarded as ordinary HTTP through the same DoH resolver,
+//     ad-block filter and socket protector.
 func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodConnect {
-		http.Error(w, "NetMode is an HTTP CONNECT proxy. Configure it as an HTTPS proxy, for example: curl -x http://127.0.0.1:8080 https://example.com", http.StatusMethodNotAllowed)
+		p.servePlainHTTP(w, r)
 		return
 	}
 
@@ -365,6 +396,153 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	client := &bufferedConn{Conn: clientConn, r: rw.Reader}
 	p.logger.Printf("[%s] CONNECT %s:%s", p.cfg.Mode, host, port)
 	p.relay(client, clientConn, upstream)
+}
+
+// errLoopbackTarget is returned when a plain HTTP proxy request would reach
+// a loopback or unspecified address. Forwarding those would let the proxy
+// call itself in an endless loop (or expose local-only services), so they
+// are refused.
+var errLoopbackTarget = errors.New("NetMode refuses to proxy to loopback addresses")
+
+// isLoopbackHostName reports whether host is a loopback name or literal
+// loopback/unspecified IP address.
+func isLoopbackHostName(host string) bool {
+	h := strings.ToLower(strings.Trim(strings.TrimSpace(host), "[]"))
+	if h == "localhost" || strings.HasSuffix(h, ".localhost") {
+		return true
+	}
+	if ip := net.ParseIP(h); ip != nil {
+		return ip.IsLoopback() || ip.IsUnspecified()
+	}
+	return false
+}
+
+// hopByHopHeaders are the RFC 7230 hop-by-hop headers that must never be
+// forwarded by a proxy.
+var hopByHopHeaders = []string{
+	"Connection",
+	"Proxy-Connection",
+	"Keep-Alive",
+	"Proxy-Authenticate",
+	"Proxy-Authorization",
+	"Te",
+	"Trailer",
+	"Transfer-Encoding",
+	"Upgrade",
+}
+
+// removeHopByHopHeaders strips the standard hop-by-hop headers and any
+// header named in the Connection header from h.
+func removeHopByHopHeaders(h http.Header) {
+	for _, conn := range h.Values("Connection") {
+		for _, name := range strings.Split(conn, ",") {
+			if name = strings.TrimSpace(name); name != "" {
+				h.Del(name)
+			}
+		}
+	}
+	for _, name := range hopByHopHeaders {
+		h.Del(name)
+	}
+}
+
+// servePlainHTTP forwards one absolute-form plain HTTP proxy request. The
+// upstream request is built fresh so hop-by-hop and proxy-only headers are
+// dropped, and the upstream connection is dialed through the DoH resolver.
+func (p *Proxy) servePlainHTTP(w http.ResponseWriter, r *http.Request) {
+	if !r.URL.IsAbs() || r.URL.Host == "" {
+		http.Error(w, "NetMode is a local HTTP/HTTPS proxy. Configure it as the proxy for your client (127.0.0.1:<port>) instead of opening it directly.", http.StatusBadRequest)
+		return
+	}
+	if !strings.EqualFold(r.URL.Scheme, "http") {
+		http.Error(w, "NetMode only forwards http:// requests directly; use CONNECT for other schemes", http.StatusBadRequest)
+		return
+	}
+	host := r.URL.Hostname()
+	port := r.URL.Port()
+	if port == "" {
+		port = "80"
+	}
+	if host == "" || !validPort(port) {
+		http.Error(w, "invalid HTTP proxy target: "+r.URL.Host, http.StatusBadRequest)
+		return
+	}
+	if p.blocker.ShouldBlock(host) {
+		p.logger.Printf("[%s] BLOCKED %s:%s (ad/tracker)", p.cfg.Mode, host, port)
+		http.Error(w, "Blocked by NetMode ad & tracker blocking", http.StatusForbidden)
+		return
+	}
+	if !p.allowLoopback && isLoopbackHostName(host) {
+		http.Error(w, errLoopbackTarget.Error(), http.StatusForbidden)
+		return
+	}
+	if r.Header.Get("Upgrade") != "" {
+		http.Error(w, "NetMode does not forward plain HTTP Upgrade connections", http.StatusNotImplemented)
+		return
+	}
+
+	outReq := r.Clone(r.Context())
+	outReq.RequestURI = ""
+	outReq.Close = false
+	if outReq.Host == "" {
+		outReq.Host = r.URL.Host
+	}
+	outReq.Header = r.Header.Clone()
+	removeHopByHopHeaders(outReq.Header)
+
+	resp, err := p.plain.RoundTrip(outReq)
+	if err != nil {
+		if errors.Is(err, errLoopbackTarget) {
+			http.Error(w, errLoopbackTarget.Error(), http.StatusForbidden)
+			return
+		}
+		p.logger.Printf("[%s] %s %s:%s failed: %v", p.cfg.Mode, r.Method, host, port, err)
+		http.Error(w, "NetMode upstream request failed: "+err.Error(), http.StatusBadGateway)
+		return
+	}
+	defer resp.Body.Close()
+
+	removeHopByHopHeaders(resp.Header)
+	for k, values := range resp.Header {
+		for _, v := range values {
+			w.Header().Add(k, v)
+		}
+	}
+	w.WriteHeader(resp.StatusCode)
+	p.logger.Printf("[%s] HTTP %s %s:%s -> %d", p.cfg.Mode, r.Method, host, port, resp.StatusCode)
+	if r.Method != http.MethodHead {
+		_, _ = copyBuffered(w, resp.Body)
+	}
+}
+
+// dialPlainUpstream resolves host through the DoH resolver, refuses loopback
+// and unspecified answers, then dials the resolved addresses with Happy
+// Eyeballs. It is the plain-HTTP counterpart of dialUpstream.
+func (p *Proxy) dialPlainUpstream(ctx context.Context, host, port string) (net.Conn, error) {
+	if !p.allowLoopback && isLoopbackHostName(host) {
+		return nil, errLoopbackTarget
+	}
+	ips, err := p.resolver.LookupIP(ctx, host)
+	if err != nil {
+		return nil, fmt.Errorf("DoH resolve %s: %w", host, err)
+	}
+	if !p.allowLoopback {
+		for _, ip := range ips {
+			if ip.IsLoopback() || ip.IsUnspecified() {
+				return nil, errLoopbackTarget
+			}
+		}
+	}
+	dialer := &net.Dialer{
+		Timeout:   6 * time.Second,
+		KeepAlive: 30 * time.Second,
+		Control:   protectControl(p.cfg.Protect),
+	}
+	conn, err := dialHappyEyeballs(ctx, dialer, port, interleaveAddresses(ips), HappyEyeballsDelay)
+	if err != nil {
+		return nil, fmt.Errorf("all resolved addresses for %s failed: %w", host, err)
+	}
+	return conn, nil
 }
 
 // relaySocketBufferSize is the best-effort send/receive socket buffer size
