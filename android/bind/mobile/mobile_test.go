@@ -1,12 +1,60 @@
 package mobile
 
 import (
+	"encoding/binary"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
 )
+
+// newWireDoHTestServer serves RFC 8484 wire-format (application/dns-message)
+// answers for any A query: 203.0.113.5. v0.5.8 sends every DoH query in wire
+// format, including the proxy/ProbeDNS path.
+func newWireDoHTestServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "POST required", http.StatusMethodNotAllowed)
+			return
+		}
+		if ct := r.Header.Get("Content-Type"); ct != "application/dns-message" {
+			http.Error(w, "wire format required", http.StatusUnsupportedMediaType)
+			return
+		}
+		query, _ := io.ReadAll(io.LimitReader(r.Body, 4096))
+		if len(query) < 12 {
+			http.Error(w, "bad query", http.StatusBadRequest)
+			return
+		}
+		// Find the end of the question section.
+		pos := 12
+		for pos < len(query) && query[pos] != 0 {
+			pos += 1 + int(query[pos])
+		}
+		pos++
+		if pos+4 > len(query) {
+			http.Error(w, "bad question", http.StatusBadRequest)
+			return
+		}
+		qtype := binary.BigEndian.Uint16(query[pos : pos+2])
+		qEnd := pos + 4
+		resp := make([]byte, qEnd)
+		copy(resp, query[:qEnd])
+		resp[2] = 0x81
+		resp[3] = 0x80
+		if qtype == 1 {
+			binary.BigEndian.PutUint16(resp[6:8], 1)
+			resp = append(resp, 0xC0, 0x0C, 0x00, 0x01, 0x00, 0x01, 0, 0, 0, 60, 0, 4, 203, 0, 113, 5)
+		}
+		w.Header().Set("Content-Type", "application/dns-message")
+		_, _ = w.Write(resp)
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
 
 type countingProtector struct {
 	calls int32
@@ -105,10 +153,7 @@ func TestProbeHelpersWithRunningProxy(t *testing.T) {
 	Stop()
 	StopTunnel()
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/dns-json")
-		_, _ = w.Write([]byte(`{"Status":0,"Answer":[{"name":"example.com","type":1,"ttl":60,"data":"203.0.113.5"}]}`))
-	}))
+	srv := newWireDoHTestServer(t)
 	defer srv.Close()
 
 	if err := Start("doh", "127.0.0.1:0", srv.URL+"/dns-query", DefaultSplitSize(), DefaultSplitDelayMs(), false, true, true, nil); err != nil {
@@ -137,10 +182,7 @@ func TestAllowlistAndStatsHelpers(t *testing.T) {
 		t.Fatalf("GetStatsJSON without engine = %s", rawStats)
 	}
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/dns-json")
-		_, _ = w.Write([]byte(`{"Status":0,"Answer":[{"name":"example.com","type":1,"ttl":60,"data":"203.0.113.5"}]}`))
-	}))
+	srv := newWireDoHTestServer(t)
 	defer srv.Close()
 
 	if err := Start("doh", "127.0.0.1:0", srv.URL+"/dns-query", DefaultSplitSize(), DefaultSplitDelayMs(), false, true, true, nil); err != nil {

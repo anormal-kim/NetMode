@@ -210,7 +210,7 @@ func TestBlockedLogRingBufferKeepsLast100NewestFirst(t *testing.T) {
 
 // --- CNAME cloaking ----------------------------------------------------------
 
-func TestCNAMEBlockingJSONPath(t *testing.T) {
+func TestCNAMEBlockingQueryPath(t *testing.T) {
 	var queries atomic.Int64
 	srv := newFakeDoHServer(t, func(name string, qtype int) (int, []DNSRecord) {
 		queries.Add(1)

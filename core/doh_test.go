@@ -2,18 +2,24 @@ package core
 
 import (
 	"context"
-	"encoding/json"
+	"encoding/base64"
+	"encoding/binary"
 	"errors"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
 
 type dohHandlerFunc func(name string, qtype int) (status int, answer []DNSRecord)
 
-// newFakeDoHServer serves Cloudflare-style application/dns-json responses.
+// newFakeDoHServer serves RFC 8484 wire-format (application/dns-message)
+// responses over HTTP POST. It fails the test when a query is not a proper
+// wire POST (wrong method, Content-Type, Accept or URL query parameters).
 func newFakeDoHServer(t *testing.T, handler dohHandlerFunc) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -21,28 +27,242 @@ func newFakeDoHServer(t *testing.T, handler dohHandlerFunc) *httptest.Server {
 			http.Error(w, "unexpected path", http.StatusNotFound)
 			return
 		}
-		if got := r.Header.Get("Accept"); got != "application/dns-json" {
-			t.Errorf("DoH Accept header = %q, want application/dns-json", got)
-		}
-		name := r.URL.Query().Get("name")
-		qtype, err := strconv.Atoi(r.URL.Query().Get("type"))
-		if err != nil {
-			http.Error(w, "bad type", http.StatusBadRequest)
+		if r.Method != http.MethodPost {
+			t.Errorf("DoH method = %q, want POST for RFC 8484 wire queries", r.Method)
+			http.Error(w, "bad method", http.StatusMethodNotAllowed)
 			return
 		}
-		status, answer := handler(name, qtype)
-		if answer == nil {
-			answer = []DNSRecord{}
+		if got := r.Header.Get("Content-Type"); got != "application/dns-message" {
+			t.Errorf("DoH Content-Type = %q, want application/dns-message", got)
 		}
-		w.Header().Set("Content-Type", "application/dns-json")
-		_ = json.NewEncoder(w).Encode(map[string]any{
-			"Status":   status,
-			"Question": []map[string]any{{"name": name, "type": qtype}},
-			"Answer":   answer,
-		})
+		if got := r.Header.Get("Accept"); got != "application/dns-message" {
+			t.Errorf("DoH Accept = %q, want application/dns-message", got)
+		}
+		if r.URL.RawQuery != "" {
+			t.Errorf("wire DoH POST must not carry query parameters: %q", r.URL.RawQuery)
+		}
+		query, err := io.ReadAll(io.LimitReader(r.Body, 4096))
+		if err != nil || len(query) < 12 {
+			http.Error(w, "bad query", http.StatusBadRequest)
+			return
+		}
+		key, _, ok := parseDNSQuestion(query)
+		if !ok {
+			http.Error(w, "bad question", http.StatusBadRequest)
+			return
+		}
+		status, answer := handler(key.host, int(key.qtype))
+		w.Header().Set("Content-Type", "application/dns-message")
+		_, _ = w.Write(dnsWireResponse(query, status, answer))
 	}))
 	t.Cleanup(srv.Close)
 	return srv
+}
+
+// dnsWireResponse builds a DNS wire response for query echoing its question
+// and carrying answer records (A, AAAA, CNAME, SVCB/HTTPS) with the given
+// RCODE. Records whose data cannot be encoded are skipped.
+func dnsWireResponse(query []byte, rcode int, answer []DNSRecord) []byte {
+	_, qEnd, ok := parseDNSQuestion(query)
+	if !ok || qEnd > len(query) {
+		qEnd = 12
+	}
+	resp := make([]byte, 12, 128)
+	copy(resp[0:2], query[0:2])
+	rd := query[2] & 0x01
+	resp[2] = 0x80 | rd // QR=1, copy RD
+	resp[3] = 0x80 | byte(rcode&0x0F)
+	binary.BigEndian.PutUint16(resp[4:6], 1) // QDCOUNT
+	resp = append(resp, query[12:qEnd]...)
+
+	var rrs [][]byte
+	for _, rec := range answer {
+		rdata, ok := encodeRecordRData(rec)
+		if !ok {
+			continue
+		}
+		var fixed [10]byte
+		binary.BigEndian.PutUint16(fixed[0:2], uint16(rec.Type))
+		binary.BigEndian.PutUint16(fixed[2:4], 1) // IN
+		ttl := uint32(rec.TTL)
+		binary.BigEndian.PutUint32(fixed[4:8], ttl)
+		binary.BigEndian.PutUint16(fixed[8:10], uint16(len(rdata)))
+		rr := append([]byte(nil), encodeDNSName(rec.Name)...)
+		rr = append(rr, fixed[:]...)
+		rr = append(rr, rdata...)
+		rrs = append(rrs, rr)
+	}
+	binary.BigEndian.PutUint16(resp[6:8], uint16(len(rrs)))
+	for _, rr := range rrs {
+		resp = append(resp, rr...)
+	}
+	return resp
+}
+
+func encodeRecordRData(rec DNSRecord) ([]byte, bool) {
+	switch rec.Type {
+	case TypeA:
+		ip := net.ParseIP(strings.TrimSpace(rec.Data))
+		if ip == nil || ip.To4() == nil {
+			return nil, false
+		}
+		return append([]byte(nil), ip.To4()...), true
+	case TypeAAAA:
+		ip := net.ParseIP(strings.TrimSpace(rec.Data))
+		if ip == nil || ip.To4() != nil || ip.To16() == nil {
+			return nil, false
+		}
+		return append([]byte(nil), ip.To16()...), true
+	case TypeCNAME:
+		return encodeDNSName(rec.Data), true
+	case TypeSVCB, TypeHTTPS:
+		return encodeSVCBPresentation(rec.Data)
+	}
+	return nil, false
+}
+
+// splitPresentationTokens splits SVCB presentation text on spaces, keeping
+// quoted values together.
+func splitPresentationTokens(s string) []string {
+	var out []string
+	var cur strings.Builder
+	inQuote := false
+	for _, r := range s {
+		switch {
+		case r == '"':
+			inQuote = !inQuote
+			cur.WriteRune(r)
+		case (r == ' ' || r == '\t') && !inQuote:
+			if cur.Len() > 0 {
+				out = append(out, cur.String())
+				cur.Reset()
+			}
+		default:
+			cur.WriteRune(r)
+		}
+	}
+	if cur.Len() > 0 {
+		out = append(out, cur.String())
+	}
+	return out
+}
+
+// encodeSVCBPresentation converts SVCB/HTTPS presentation text such as
+// `1 . alpn=h2 ech="AEn+..."` into RDATA bytes for the test server.
+func encodeSVCBPresentation(text string) ([]byte, bool) {
+	tokens := splitPresentationTokens(strings.TrimSpace(text))
+	if len(tokens) < 2 {
+		return nil, false
+	}
+	priority, err := strconv.Atoi(tokens[0])
+	if err != nil || priority < 0 || priority > 0xFFFF {
+		return nil, false
+	}
+	out := make([]byte, 2)
+	binary.BigEndian.PutUint16(out, uint16(priority))
+	if tokens[1] == "." {
+		out = append(out, 0)
+	} else {
+		out = append(out, encodeDNSName(tokens[1])...)
+	}
+	for _, tok := range tokens[2:] {
+		keyStr, val, hasVal := strings.Cut(tok, "=")
+		var key uint16
+		switch keyStr {
+		case "mandatory":
+			key = 0
+		case "alpn":
+			key = 1
+		case "no-default-alpn":
+			key = 2
+		case "port":
+			key = 3
+		case "ipv4hint":
+			key = 4
+		case "ech":
+			key = 5
+		case "ipv6hint":
+			key = 6
+		default:
+			continue
+		}
+		val = strings.TrimPrefix(strings.TrimSuffix(val, `"`), `"`)
+		var rdata []byte
+		switch key {
+		case 1:
+			for _, proto := range strings.Split(val, ",") {
+				if proto == "" {
+					continue
+				}
+				rdata = append(rdata, byte(len(proto)))
+				rdata = append(rdata, proto...)
+			}
+		case 2:
+		case 3:
+			port, perr := strconv.Atoi(val)
+			if perr != nil {
+				return nil, false
+			}
+			rdata = []byte{byte(port >> 8), byte(port)}
+		case 4:
+			for _, part := range strings.Split(val, ",") {
+				ip := net.ParseIP(strings.TrimSpace(part))
+				if ip == nil || ip.To4() == nil {
+					return nil, false
+				}
+				rdata = append(rdata, ip.To4()...)
+			}
+		case 5:
+			raw, derr := base64.StdEncoding.DecodeString(val)
+			if derr != nil {
+				return nil, false
+			}
+			rdata = raw
+		case 6:
+			for _, part := range strings.Split(val, ",") {
+				ip := net.ParseIP(strings.TrimSpace(part))
+				if ip == nil || ip.To16() == nil {
+					return nil, false
+				}
+				rdata = append(rdata, ip.To16()...)
+			}
+		default:
+			if hasVal {
+				rdata = []byte(val)
+			}
+		}
+		var hdr [4]byte
+		binary.BigEndian.PutUint16(hdr[0:2], key)
+		binary.BigEndian.PutUint16(hdr[2:4], uint16(len(rdata)))
+		out = append(out, hdr[:]...)
+		out = append(out, rdata...)
+	}
+	return out, true
+}
+
+// wireDoHServerHandler adapts a (name, qtype) handler to a raw wire request
+// handler, for ad-hoc httptest servers in tests that need custom delays.
+func wireDoHHandler(t *testing.T, handler dohHandlerFunc) http.HandlerFunc {
+	t.Helper()
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			t.Errorf("DoH method = %q, want POST", r.Method)
+			http.Error(w, "bad method", http.StatusMethodNotAllowed)
+			return
+		}
+		if ct := r.Header.Get("Content-Type"); ct != "application/dns-message" {
+			t.Errorf("DoH Content-Type = %q, want application/dns-message", ct)
+		}
+		query, _ := io.ReadAll(io.LimitReader(r.Body, 4096))
+		key, _, ok := parseDNSQuestion(query)
+		if !ok {
+			http.Error(w, "bad question", http.StatusBadRequest)
+			return
+		}
+		status, answer := handler(key.host, int(key.qtype))
+		w.Header().Set("Content-Type", "application/dns-message")
+		_, _ = w.Write(dnsWireResponse(query, status, answer))
+	}
 }
 
 func TestDoHResolverQueryAndLookupIP(t *testing.T) {

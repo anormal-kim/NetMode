@@ -2,14 +2,11 @@ package core
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net"
 	"net/http"
 	"net/url"
-	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -60,7 +57,7 @@ type DNSStatus struct {
 	RTTMs int64  `json:"rtt_ms"`
 }
 
-// DNSRecord is one answer record from a DNS-over-HTTPS JSON query.
+// DNSRecord is one answer record from a DNS-over-HTTPS query.
 type DNSRecord struct {
 	Name string `json:"name"`
 	Type int    `json:"type"`
@@ -98,15 +95,13 @@ func rcodeName(rcode int) string {
 	}
 }
 
-type dohJSONResponse struct {
-	Status int         `json:"Status"`
-	Answer []DNSRecord `json:"Answer"`
-}
-
-// DoHResolver queries DNS records over HTTPS using the RFC 8484 JSON API
-// (application/dns-json, as served by Cloudflare, Google and Quad9) or the
-// wire format (application/dns-message). With real-time DNS switching enabled
-// it races the built-in DoH pool and uses the fastest responder.
+// DoHResolver queries DNS records over HTTPS using the standard RFC 8484
+// wire format (application/dns-message) for every query: the proxy-mode
+// record path (Query, LookupIP) and the TUN engine's raw QueryWire path both
+// send identical wire queries to Cloudflare, Google and Quad9, so the
+// built-in AutoDNS race compares the three providers fairly. With real-time
+// DNS switching enabled it races the built-in DoH pool and uses the fastest
+// responder.
 type DoHResolver struct {
 	Endpoint string
 	Client   *http.Client
@@ -132,9 +127,9 @@ type DoHResolver struct {
 	manualRTT   time.Duration
 	manualKnown bool
 
-	refreshMu      sync.Mutex
-	refreshJSONSet map[dnsCacheKey]bool
-	refreshWireSet map[dnsWireCacheKey]bool
+	refreshMu        sync.Mutex
+	refreshRecordSet map[dnsCacheKey]bool
+	refreshWireSet   map[dnsWireCacheKey]bool
 
 	// adblock is the optional built-in ad/tracker blocker for this resolver.
 	adblock atomic.Pointer[AdBlocker]
@@ -163,7 +158,7 @@ type inflightLookup struct {
 // cache for the next visit.
 const LookupGraceWindow = 8 * time.Millisecond
 
-// NewDoHResolver creates a resolver for the given JSON DoH endpoint. Its HTTP
+// NewDoHResolver creates a resolver for the given RFC 8484 DoH endpoint. Its HTTP
 // client keeps a pool of keep-alive connections (HTTP/2 when offered) so
 // repeat DoH queries do not pay a new TCP/TLS handshake.
 func NewDoHResolver(endpoint string) *DoHResolver {
@@ -593,7 +588,7 @@ func (r *DoHResolver) refreshAutoDNS(ctx context.Context) {
 	}
 	traceCtx, cancel := context.WithTimeout(ctx, autoDNSRaceTimeout)
 	defer cancel()
-	_, _ = r.raceJSON(traceCtx, autoDNSProbeName, TypeA)
+	_, _ = r.raceRecords(traceCtx, autoDNSProbeName, TypeA)
 }
 
 // ResetAndRace forgets the sticky auto-DNS winner, its latency and every
@@ -616,7 +611,7 @@ func (r *DoHResolver) ResetAndRace(ctx context.Context) {
 	}
 	probeCtx, cancel := context.WithTimeout(ctx, autoDNSRaceTimeout)
 	defer cancel()
-	_, rtt, err := r.queryJSONOnce(probeCtx, r.httpClient(), r.Endpoint, autoDNSProbeName, TypeA)
+	_, rtt, err := r.queryRecordsOnce(probeCtx, r.httpClient(), r.Endpoint, autoDNSProbeName, TypeA)
 	if err == nil {
 		r.noteManualRTT(rtt)
 	}
@@ -666,7 +661,7 @@ func (r *DoHResolver) Probe(ctx context.Context, name string, qtype int) (DNSSta
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	_, err := r.queryNetworkJSON(ctx, name, qtype)
+	_, err := r.queryNetworkRecords(ctx, name, qtype)
 	return r.ActiveDNS(), err
 }
 
@@ -685,63 +680,40 @@ func (r *DoHResolver) Prewarm(ctx context.Context) {
 	warmCtx, cancel := context.WithTimeout(ctx, autoDNSRaceTimeout)
 	defer cancel()
 	if r.AutoDNSEnabled() {
-		_, _ = r.raceJSON(warmCtx, autoDNSProbeName, TypeA)
+		_, _ = r.raceRecords(warmCtx, autoDNSProbeName, TypeA)
 		return
 	}
-	_, rtt, err := r.queryJSONOnce(warmCtx, r.httpClient(), r.Endpoint, autoDNSProbeName, TypeA)
+	_, rtt, err := r.queryRecordsOnce(warmCtx, r.httpClient(), r.Endpoint, autoDNSProbeName, TypeA)
 	if err == nil {
 		r.noteManualRTT(rtt)
 	}
 }
 
 // ---------------------------------------------------------------------------
-// JSON DoH queries
+// RFC 8484 wire-format DoH queries (application/dns-message)
 // ---------------------------------------------------------------------------
 
-// queryJSONOnce performs one JSON DoH query and measures its round trip.
-func (r *DoHResolver) queryJSONOnce(ctx context.Context, client *http.Client, endpoint, name string, qtype int) ([]DNSRecord, time.Duration, error) {
-	u, err := url.Parse(endpoint)
-	if err != nil {
-		return nil, 0, fmt.Errorf("invalid DoH URL: %w", err)
-	}
-	q := u.Query()
-	q.Set("name", name)
-	q.Set("type", strconv.Itoa(qtype))
-	u.RawQuery = q.Encode()
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+// queryRecordsOnce performs one RFC 8484 wire-format DoH query (HTTP POST,
+// Content-Type application/dns-message) and decodes the answer section into
+// DNSRecord values. It measures the round trip and returns a *DNSError for a
+// non-zero DNS response code.
+func (r *DoHResolver) queryRecordsOnce(ctx context.Context, client *http.Client, endpoint, name string, qtype int) ([]DNSRecord, time.Duration, error) {
+	query, err := encodeDNSQuery(name, qtype)
 	if err != nil {
 		return nil, 0, err
 	}
-	req.Header.Set("Accept", "application/dns-json")
-
-	if client == nil {
-		client = http.DefaultClient
-	}
-	started := time.Now()
-	resp, err := client.Do(req)
+	body, rtt, err := r.queryWireOnce(ctx, client, endpoint, query)
 	if err != nil {
-		return nil, time.Since(started), fmt.Errorf("DoH query for %s (type %d): %w", name, qtype, err)
+		return nil, rtt, err
 	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	rtt := time.Since(started)
+	rcode, records, err := parseWireRecords(body)
 	if err != nil {
-		return nil, rtt, fmt.Errorf("read DoH response: %w", err)
+		return nil, rtt, fmt.Errorf("decode DoH wire response: %w", err)
 	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, rtt, fmt.Errorf("DoH server returned HTTP %d", resp.StatusCode)
+	if rcode != 0 {
+		return nil, rtt, &DNSError{Name: name, Type: qtype, RCode: rcode}
 	}
-
-	var out dohJSONResponse
-	if err := json.Unmarshal(body, &out); err != nil {
-		return nil, rtt, fmt.Errorf("decode DoH JSON response: %w", err)
-	}
-	if out.Status != 0 {
-		return nil, rtt, &DNSError{Name: name, Type: qtype, RCode: out.Status}
-	}
-	return out.Answer, rtt, nil
+	return records, rtt, nil
 }
 
 type dohRaceResult struct {
@@ -751,13 +723,14 @@ type dohRaceResult struct {
 	err     error
 }
 
-// raceJSON fires every resolver in the pool in parallel, returns the first
-// valid (NOERROR) answer and cancels the losers. A negative DNS answer is
-// returned only when no resolver produced a NOERROR answer.
-func (r *DoHResolver) raceJSON(ctx context.Context, name string, qtype int) ([]DNSRecord, error) {
+// raceRecords fires the same RFC 8484 wire query at every resolver in the
+// pool in parallel, returns the first valid (NOERROR) answer and cancels the
+// losers. A negative DNS answer is returned only when no resolver produced a
+// NOERROR answer.
+func (r *DoHResolver) raceRecords(ctx context.Context, name string, qtype int) ([]DNSRecord, error) {
 	servers := r.autoPool()
 	if len(servers) == 0 {
-		records, rtt, err := r.queryJSONOnce(ctx, r.httpClient(), r.Endpoint, name, qtype)
+		records, rtt, err := r.queryRecordsOnce(ctx, r.httpClient(), r.Endpoint, name, qtype)
 		if err == nil {
 			r.noteManualRTT(rtt)
 		}
@@ -771,12 +744,12 @@ func (r *DoHResolver) raceJSON(ctx context.Context, name string, qtype int) ([]D
 	for _, srv := range servers {
 		srv := srv
 		go func() {
-			records, rtt, err := r.queryJSONOnce(raceCtx, r.clientForAuto(srv.URL), srv.URL, name, qtype)
+			records, rtt, err := r.queryRecordsOnce(raceCtx, r.clientForAuto(srv.URL), srv.URL, name, qtype)
 			if err != nil && raceCtx.Err() == nil && !isDNSError(err) {
 				// One retry rides out a transient dial reset (for example a stale
 				// keep-alive socket left over from the previous network).
 				r.clientForAuto(srv.URL).CloseIdleConnections()
-				records, rtt, err = r.queryJSONOnce(raceCtx, r.clientForAuto(srv.URL), srv.URL, name, qtype)
+				records, rtt, err = r.queryRecordsOnce(raceCtx, r.clientForAuto(srv.URL), srv.URL, name, qtype)
 			}
 			results <- dohRaceResult{server: srv, records: records, rtt: rtt, err: err}
 		}()
@@ -820,18 +793,18 @@ func (r *DoHResolver) raceJSON(ctx context.Context, name string, qtype int) ([]D
 	return nil, fmt.Errorf("all DoH resolvers failed: %w", lastErr)
 }
 
-// queryNetworkJSON performs a JSON DoH query without reading or writing the
-// cache, using real-time DNS switching when enabled.
-func (r *DoHResolver) queryNetworkJSON(ctx context.Context, name string, qtype int) ([]DNSRecord, error) {
+// queryNetworkRecords performs a wire-format DoH query without reading or
+// writing the cache, using real-time DNS switching when enabled.
+func (r *DoHResolver) queryNetworkRecords(ctx context.Context, name string, qtype int) ([]DNSRecord, error) {
 	if !r.AutoDNSEnabled() {
-		records, rtt, err := r.queryJSONOnce(ctx, r.httpClient(), r.Endpoint, name, qtype)
+		records, rtt, err := r.queryRecordsOnce(ctx, r.httpClient(), r.Endpoint, name, qtype)
 		if err == nil {
 			r.noteManualRTT(rtt)
 		}
 		return records, err
 	}
 	if active, ok := r.currentAuto(); ok {
-		records, rtt, err := r.queryJSONOnce(ctx, r.clientForAuto(active.URL), active.URL, name, qtype)
+		records, rtt, err := r.queryRecordsOnce(ctx, r.clientForAuto(active.URL), active.URL, name, qtype)
 		if err == nil {
 			r.noteActiveRTT(rtt)
 			r.maybeMarkSlow(rtt)
@@ -846,7 +819,7 @@ func (r *DoHResolver) queryNetworkJSON(ctx context.Context, name string, qtype i
 		// stale after a network change) and re-race right now.
 		r.clientForAuto(active.URL).CloseIdleConnections()
 	}
-	return r.raceJSON(ctx, name, qtype)
+	return r.raceRecords(ctx, name, qtype)
 }
 
 // isDNSError reports whether err is a DNS-level negative answer rather than a
@@ -856,30 +829,30 @@ func isDNSError(err error) bool {
 	return errors.As(err, &dnsErr)
 }
 
-// refreshJSON triggers a single deduplicated background refresh for a stale
+// refreshRecords triggers a single deduplicated background refresh for a stale
 // cached answer (stale-while-revalidate).
-func (r *DoHResolver) refreshJSON(name string, qtype int) {
+func (r *DoHResolver) refreshRecords(name string, qtype int) {
 	key := dnsCacheKey{host: name, qtype: qtype}
 	r.refreshMu.Lock()
-	if r.refreshJSONSet == nil {
-		r.refreshJSONSet = make(map[dnsCacheKey]bool)
+	if r.refreshRecordSet == nil {
+		r.refreshRecordSet = make(map[dnsCacheKey]bool)
 	}
-	if r.refreshJSONSet[key] {
+	if r.refreshRecordSet[key] {
 		r.refreshMu.Unlock()
 		return
 	}
-	r.refreshJSONSet[key] = true
+	r.refreshRecordSet[key] = true
 	r.refreshMu.Unlock()
 
 	go func() {
 		defer func() {
 			r.refreshMu.Lock()
-			delete(r.refreshJSONSet, key)
+			delete(r.refreshRecordSet, key)
 			r.refreshMu.Unlock()
 		}()
 		ctx, cancel := context.WithTimeout(context.Background(), autoDNSRequestTimeout)
 		defer cancel()
-		records, err := r.queryNetworkJSON(ctx, name, qtype)
+		records, err := r.queryNetworkRecords(ctx, name, qtype)
 		if err == nil && len(records) > 0 && !r.inspectCNAMEBlocking(name, CNAMEsFromRecords(records)).blocked {
 			r.dnsCache().put(name, qtype, records)
 		}
@@ -912,11 +885,11 @@ func (r *DoHResolver) Query(ctx context.Context, name string, qtype int) ([]DNSR
 		if r.inspectCNAMEBlocking(name, CNAMEsFromRecords(cached)).blocked {
 			return blockedJSONRecords(name, qtype), nil
 		}
-		r.refreshJSON(name, qtype)
+		r.refreshRecords(name, qtype)
 		return cached, nil
 	}
 
-	records, err := r.queryNetworkJSON(ctx, name, qtype)
+	records, err := r.queryNetworkRecords(ctx, name, qtype)
 	if err != nil {
 		return nil, err
 	}
@@ -959,7 +932,7 @@ func (r *DoHResolver) queryColdShared(ctx context.Context, name string, qtype in
 	r.inflight[key] = call
 	r.inflightMu.Unlock()
 
-	records, err := r.queryNetworkJSON(ctx, name, qtype)
+	records, err := r.queryNetworkRecords(ctx, name, qtype)
 	if err == nil && r.inspectCNAMEBlocking(name, CNAMEsFromRecords(records)).blocked {
 		records = blockedJSONRecords(name, qtype)
 	} else if err == nil && len(records) > 0 {
@@ -1038,7 +1011,7 @@ func (r *DoHResolver) LookupIP(ctx context.Context, host string) ([]net.IP, erro
 			}
 			if ips := parseIPRecords(records); len(ips) > 0 {
 				staleIPs[qt] = ips
-				r.refreshJSON(host, qt)
+				r.refreshRecords(host, qt)
 				continue
 			}
 		}

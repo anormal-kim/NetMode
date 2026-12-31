@@ -2,7 +2,7 @@ package core
 
 import (
 	"context"
-	"encoding/json"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -20,8 +20,13 @@ func newSlowIPv6DoHServer(t testing.TB, aDelay, aaaaDelay time.Duration) (srv *h
 	aQueries = &atomic.Int64{}
 	aaaaQueries = &atomic.Int64{}
 	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		name := r.URL.Query().Get("name")
-		qtype, _ := strconv.Atoi(r.URL.Query().Get("type"))
+		query, _ := io.ReadAll(io.LimitReader(r.Body, 4096))
+		key, _, ok := parseDNSQuestion(query)
+		if !ok {
+			http.Error(w, "bad question", http.StatusBadRequest)
+			return
+		}
+		qtype := int(key.qtype)
 		delay := aDelay
 		if qtype == TypeAAAA {
 			delay = aaaaDelay
@@ -39,12 +44,12 @@ func newSlowIPv6DoHServer(t testing.TB, aDelay, aaaaDelay time.Duration) (srv *h
 		answer := []DNSRecord{}
 		switch qtype {
 		case TypeA:
-			answer = []DNSRecord{{Name: name, Type: TypeA, TTL: 60, Data: "203.0.113.10"}}
+			answer = []DNSRecord{{Name: key.host, Type: TypeA, TTL: 60, Data: "203.0.113.10"}}
 		case TypeAAAA:
-			answer = []DNSRecord{{Name: name, Type: TypeAAAA, TTL: 60, Data: "2001:db8::1"}}
+			answer = []DNSRecord{{Name: key.host, Type: TypeAAAA, TTL: 60, Data: "2001:db8::1"}}
 		}
-		w.Header().Set("Content-Type", "application/dns-json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"Status": 0, "Answer": answer})
+		w.Header().Set("Content-Type", "application/dns-message")
+		_, _ = w.Write(dnsWireResponse(query, 0, answer))
 	}))
 	t.Cleanup(srv.Close)
 	return srv, aQueries, aaaaQueries

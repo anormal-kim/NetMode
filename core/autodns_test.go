@@ -3,7 +3,6 @@ package core
 import (
 	"context"
 	"encoding/binary"
-	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -15,8 +14,10 @@ import (
 	"time"
 )
 
-// autoTestServer is a fake JSON DoH server with configurable delay, failure
-// injection and request counters, used to exercise real-time DNS switching.
+// autoTestServer is a fake RFC 8484 wire-format DoH server with configurable
+// delay, failure injection and request counters, used to exercise real-time
+// DNS switching. It rejects any request that is not a wire POST so the race
+// is proven to use the standard format for every provider.
 type autoTestServer struct {
 	server   *httptest.Server
 	delay    atomic.Int64 // nanoseconds
@@ -31,6 +32,25 @@ func newAutoTestServer(t *testing.T, answerIP string, delay time.Duration) *auto
 	ts.delay.Store(int64(delay))
 	ts.server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ts.queries.Add(1)
+		if r.Method != http.MethodPost {
+			t.Errorf("AutoDNS DoH method = %q, want POST", r.Method)
+			http.Error(w, "bad method", http.StatusMethodNotAllowed)
+			return
+		}
+		if ct := r.Header.Get("Content-Type"); ct != "application/dns-message" {
+			t.Errorf("AutoDNS DoH Content-Type = %q, want application/dns-message", ct)
+			http.Error(w, "bad content type", http.StatusUnsupportedMediaType)
+			return
+		}
+		if r.URL.RawQuery != "" {
+			t.Errorf("AutoDNS wire POST must not carry query parameters: %q", r.URL.RawQuery)
+		}
+		query, _ := io.ReadAll(io.LimitReader(r.Body, 4096))
+		key, _, ok := parseDNSQuestion(query)
+		if !ok {
+			http.Error(w, "bad question", http.StatusBadRequest)
+			return
+		}
 		if d := time.Duration(ts.delay.Load()); d > 0 {
 			timer := time.NewTimer(d)
 			defer timer.Stop()
@@ -45,13 +65,12 @@ func newAutoTestServer(t *testing.T, answerIP string, delay time.Duration) *auto
 			http.Error(w, "upstream down", http.StatusServiceUnavailable)
 			return
 		}
-		name := r.URL.Query().Get("name")
 		answer := make([]DNSRecord, 0, 1)
-		if r.URL.Query().Get("type") == "1" {
-			answer = append(answer, DNSRecord{Name: name, Type: TypeA, TTL: 60, Data: answerIP})
+		if key.qtype == TypeA {
+			answer = append(answer, DNSRecord{Name: key.host, Type: TypeA, TTL: 60, Data: answerIP})
 		}
-		w.Header().Set("Content-Type", "application/dns-json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"Status": 0, "Answer": answer})
+		w.Header().Set("Content-Type", "application/dns-message")
+		_, _ = w.Write(dnsWireResponse(query, 0, answer))
 	}))
 	t.Cleanup(ts.server.Close)
 	return ts
@@ -360,12 +379,14 @@ func TestStaleWhileRevalidateReturnsImmediately(t *testing.T) {
 		if n > 1 {
 			ip = "203.0.113.20"
 		}
-		name := r.URL.Query().Get("name")
-		w.Header().Set("Content-Type", "application/dns-json")
-		_ = json.NewEncoder(w).Encode(map[string]any{
-			"Status": 0,
-			"Answer": []DNSRecord{{Name: name, Type: TypeA, TTL: 1, Data: ip}},
-		})
+		query, _ := io.ReadAll(io.LimitReader(r.Body, 4096))
+		key, _, ok := parseDNSQuestion(query)
+		if !ok {
+			http.Error(w, "bad question", http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/dns-message")
+		_, _ = w.Write(dnsWireResponse(query, 0, []DNSRecord{{Name: key.host, Type: TypeA, TTL: 1, Data: ip}}))
 	}))
 	defer srv.Close()
 

@@ -3,8 +3,12 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -113,17 +117,163 @@ func TestRunRejectsBadInput(t *testing.T) {
 	}
 }
 
+// parseQuestionForCLITest extracts the question name, qtype and the offset
+// just past the question section from a raw DNS query.
+func parseQuestionForCLITest(query []byte) (string, int, int) {
+	pos := 12
+	var labels []string
+	for pos < len(query) && query[pos] != 0 {
+		l := int(query[pos])
+		pos++
+		if pos+l > len(query) {
+			break
+		}
+		labels = append(labels, string(query[pos:pos+l]))
+		pos += l
+	}
+	pos++
+	if pos+4 > len(query) {
+		return strings.Join(labels, "."), 0, pos
+	}
+	qtype := int(binary.BigEndian.Uint16(query[pos : pos+2]))
+	return strings.Join(labels, "."), qtype, pos + 4
+}
+
+func encodeNameForCLITest(name string) []byte {
+	name = strings.TrimSuffix(strings.TrimSpace(name), ".")
+	var out []byte
+	if name != "" {
+		for _, label := range strings.Split(name, ".") {
+			out = append(out, byte(len(label)))
+			out = append(out, label...)
+		}
+	}
+	return append(out, 0)
+}
+
+// encodeSVCBForCLITest encodes SVCB/HTTPS presentation text (priority, target,
+// alpn=..., ech="...") into RDATA bytes.
+func encodeSVCBForCLITest(text string) []byte {
+	fields := strings.Fields(strings.TrimSpace(text))
+	if len(fields) < 2 {
+		return nil
+	}
+	priority, _ := strconv.Atoi(fields[0])
+	out := []byte{byte(priority >> 8), byte(priority)}
+	if fields[1] == "." {
+		out = append(out, 0)
+	} else {
+		out = append(out, encodeNameForCLITest(fields[1])...)
+	}
+	for _, tok := range fields[2:] {
+		keyStr, val, _ := strings.Cut(tok, "=")
+		val = strings.Trim(val, `"`)
+		var key uint16
+		var rdata []byte
+		switch keyStr {
+		case "alpn":
+			key = 1
+			for _, proto := range strings.Split(val, ",") {
+				rdata = append(rdata, byte(len(proto)))
+				rdata = append(rdata, proto...)
+			}
+		case "no-default-alpn":
+			key = 2
+		case "port":
+			key = 3
+			p, _ := strconv.Atoi(val)
+			rdata = []byte{byte(p >> 8), byte(p)}
+		case "ech":
+			key = 5
+			raw, _ := base64.StdEncoding.DecodeString(val)
+			rdata = raw
+		default:
+			continue
+		}
+		out = append(out, byte(key>>8), byte(key), byte(len(rdata)>>8), byte(len(rdata)))
+		out = append(out, rdata...)
+	}
+	return out
+}
+
+// buildCLITestResponse builds a DNS wire response for query with RCODE and
+// A/AAAA/CNAME/HTTPS answers given as JSON-style maps.
+func buildCLITestResponse(query []byte, status int, answer []map[string]any) []byte {
+	_, _, qEnd := parseQuestionForCLITest(query)
+	if qEnd > len(query) || qEnd < 12 {
+		qEnd = 12
+	}
+	resp := make([]byte, 12)
+	copy(resp[0:2], query[0:2])
+	resp[2] = 0x81
+	resp[3] = 0x80 | byte(status&0x0F)
+	binary.BigEndian.PutUint16(resp[4:6], 1)
+	resp = append(resp, query[12:qEnd]...)
+	var rrs [][]byte
+	for _, rec := range answer {
+		name, _ := rec["name"].(string)
+		rtype := 0
+		switch v := rec["type"].(type) {
+		case int:
+			rtype = v
+		case float64:
+			rtype = int(v)
+		}
+		ttl := 0
+		switch v := rec["TTL"].(type) {
+		case int:
+			ttl = v
+		case float64:
+			ttl = int(v)
+		}
+		data, _ := rec["data"].(string)
+		var rdata []byte
+		switch rtype {
+		case 1:
+			if ip := net.ParseIP(data); ip != nil && ip.To4() != nil {
+				rdata = ip.To4()
+			}
+		case 28:
+			if ip := net.ParseIP(data); ip != nil && ip.To16() != nil {
+				rdata = ip.To16()
+			}
+		case 5:
+			rdata = encodeNameForCLITest(data)
+		case 64, 65:
+			rdata = encodeSVCBForCLITest(data)
+		}
+		if rdata == nil {
+			continue
+		}
+		var fixed [10]byte
+		binary.BigEndian.PutUint16(fixed[0:2], uint16(rtype))
+		binary.BigEndian.PutUint16(fixed[2:4], 1)
+		binary.BigEndian.PutUint32(fixed[4:8], uint32(ttl))
+		binary.BigEndian.PutUint16(fixed[8:10], uint16(len(rdata)))
+		rr := append(encodeNameForCLITest(name), fixed[:]...)
+		rr = append(rr, rdata...)
+		rrs = append(rrs, rr)
+	}
+	binary.BigEndian.PutUint16(resp[6:8], uint16(len(rrs)))
+	for _, rr := range rrs {
+		resp = append(resp, rr...)
+	}
+	return resp
+}
+
+// newTestDoH serves RFC 8484 wire-format DoH responses over HTTP POST.
 func newTestDoH(t *testing.T, handler func(name string, qtype int) (int, []map[string]any)) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		name := r.URL.Query().Get("name")
-		qtype, _ := strconv.Atoi(r.URL.Query().Get("type"))
-		status, answer := handler(name, qtype)
-		if answer == nil {
-			answer = []map[string]any{}
+		if r.Method != http.MethodPost || r.Header.Get("Content-Type") != "application/dns-message" {
+			http.Error(w, "wire POST required", http.StatusMethodNotAllowed)
+			return
 		}
-		w.Header().Set("Content-Type", "application/dns-json")
-		_ = json.NewEncoder(w).Encode(map[string]any{"Status": status, "Answer": answer})
+		query, _ := io.ReadAll(io.LimitReader(r.Body, 4096))
+		name, qtype, _ := parseQuestionForCLITest(query)
+		status, answer := handler(name, qtype)
+		w.Header().Set("Content-Type", "application/dns-message")
+		_, _ = w.Write(buildCLITestResponse(query, status, answer))
 	}))
 	t.Cleanup(srv.Close)
 	return srv
@@ -135,7 +285,7 @@ func TestRunCheckWithDoH(t *testing.T) {
 		case name == "ech.test" && qtype == 1:
 			return 0, []map[string]any{{"name": name, "type": 1, "TTL": 60, "data": "203.0.113.10"}}
 		case name == "ech.test" && qtype == 65:
-			return 0, []map[string]any{{"name": name, "type": 65, "TTL": 60, "data": `1 . alpn=h2 ech="AEn+FAKECONFIG"`}}
+			return 0, []map[string]any{{"name": name, "type": 65, "TTL": 60, "data": `1 . alpn=h2 ech="ZmFrZS1lY2gtY29uZmln"`}}
 		case name == "noech.test" && qtype == 1:
 			return 0, []map[string]any{{"name": name, "type": 1, "TTL": 60, "data": "203.0.113.11"}}
 		case name == "noech.test" && qtype == 65:
@@ -152,8 +302,8 @@ func TestRunCheckWithDoH(t *testing.T) {
 	for _, want := range []string{
 		"DNS/ECH diagnostics: ech.test",
 		"A          : 203.0.113.10",
-		`HTTPS      : 1 . alpn=h2 ech="AEn+FAKECONFIG"`,
-		"ECH        : advertised - ech=AEn+FAKECONFIG",
+		`HTTPS      : 1 . alpn=h2 ech="ZmFrZS1lY2gtY29uZmln"`,
+		"ECH        : advertised - ech=ZmFrZS1lY2gtY29uZmln",
 		"encrypted ECH handshake",
 	} {
 		if !strings.Contains(out, want) {

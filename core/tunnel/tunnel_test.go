@@ -209,7 +209,8 @@ func dialPeerUDP(t *testing.T, peer *testPeer, dst string) *gonet.UDPConn {
 }
 
 // ---------------------------------------------------------------------------
-// DoH test server (wire RFC 8484 POST + JSON GET for the ECH check)
+// DoH test server (RFC 8484 wire POST; the legacy JSON GET branch always
+// answers 405 in v0.5.8 and must never be used)
 // ---------------------------------------------------------------------------
 
 type dohTestServer struct {
@@ -290,6 +291,25 @@ func makeDNSResponse(query []byte, ttl uint32) []byte {
 	return resp
 }
 
+// waitForPrewarm waits until the engine's background DoH prewarm has issued
+// its single probe query (a wire POST in v0.5.8) and returns the current wire
+// call count.
+func waitForPrewarm(t *testing.T, doh *dohTestServer) int64 {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		if calls := doh.wireCalls.Load(); calls > 0 {
+			// Give any in-flight duplicate probe a moment to settle.
+			time.Sleep(20 * time.Millisecond)
+			return doh.wireCalls.Load()
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("DoH prewarm did not issue a wire query within 2s")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
 func newDoHTestServer(t *testing.T) *dohTestServer {
 	t.Helper()
 	d := &dohTestServer{}
@@ -317,7 +337,8 @@ func newDoHTestServer(t *testing.T) *dohTestServer {
 			return
 		}
 		query, _ := io.ReadAll(io.LimitReader(r.Body, 4096))
-		_, qtype, _ := parseQuestionForTest(query)
+		name, qtype, _ := parseQuestionForTest(query)
+		d.lastQTypes.Store(name+"/"+strconv.Itoa(int(qtype)), true)
 		ttl := uint32(60)
 		if qtype == 65 {
 			// Return a small HTTPS record so ECH checks are not exercised here.
@@ -460,6 +481,7 @@ func TestUDPDNSInterceptAndCache(t *testing.T) {
 	engine, peer, doh := startTestEngine(t, DefaultConfig(), "", nil)
 	conn := dialPeerUDP(t, peer, "10.0.0.2:53")
 
+	prewarmed := waitForPrewarm(t, doh)
 	q1 := buildDNSQuery(0x1234, "example.com", 1)
 	if _, err := conn.Write(q1); err != nil {
 		t.Fatalf("write DNS query: %v", err)
@@ -499,8 +521,8 @@ func TestUDPDNSInterceptAndCache(t *testing.T) {
 	if binary.BigEndian.Uint16(buf[0:2]) != 0x5678 {
 		t.Errorf("cached response ID = %#x, want 0x5678", binary.BigEndian.Uint16(buf[0:2]))
 	}
-	if calls := doh.wireCalls.Load(); calls != 1 {
-		t.Errorf("DoH wire calls = %d, want 1 (second query should hit cache)", calls)
+	if calls := doh.wireCalls.Load(); calls != prewarmed+1 {
+		t.Errorf("DoH wire calls = %d, want %d (one query; the second question should hit cache)", calls, prewarmed+1)
 	}
 	st := engine.Stats()
 	if st.DNSQueries != 2 {
@@ -650,8 +672,8 @@ func TestTCPECHModeChecksHTTPSRecord(t *testing.T) {
 	if !bytes.Equal(echoed, hello) {
 		t.Errorf("ECH mode altered ClientHello bytes")
 	}
-	if doh.jsonCalls.Load() < 1 {
-		t.Errorf("ECH mode did not query HTTPS/SVCB records through the DoH resolver")
+	if doh.wireCalls.Load() < 1 {
+		t.Errorf("ECH mode did not query HTTPS/SVCB records through the RFC 8484 wire DoH resolver")
 	}
 	if _, ok := doh.lastQTypes.Load("example.com/65"); !ok {
 		t.Errorf("ECH check did not request type 65 (HTTPS) for example.com")

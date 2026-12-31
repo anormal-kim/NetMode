@@ -33,7 +33,7 @@ Usage:
   netmode [options]           Run the proxy in this console with the options below
 
 Modes (--mode):
-  doh     Resolve hostnames via DoH (JSON API) and connect directly to the resolved IP
+  doh     Resolve hostnames via DoH (RFC 8484 application/dns-message) and connect directly to the resolved IP
   split   Split the TLS ClientHello across multiple TCP segments (2-segment split by default)
   ech     Check HTTPS/SVCB records for ECH advertisement, then connect with standard TLS
 

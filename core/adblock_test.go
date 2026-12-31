@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/binary"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -215,7 +216,8 @@ func TestResolverBlocksDomainWithoutNetwork(t *testing.T) {
 
 func TestProxyBlocksConnectAndCounts(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.Contains(r.URL.Query().Get("name"), "00px") {
+		query, _ := io.ReadAll(io.LimitReader(r.Body, 4096))
+		if key, _, ok := parseDNSQuestion(query); ok && strings.Contains(key.host, "00px") {
 			t.Error("blocked CONNECT target should never be resolved or dialed")
 		}
 		http.Error(w, "not found", http.StatusNotFound)

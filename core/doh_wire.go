@@ -3,16 +3,182 @@ package core
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
+	"math/rand/v2"
+	"net"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 )
+
+// encodeDNSQuery builds a standard DNS query message (RD=1, one question,
+// class IN) for name and qtype. The transaction ID is random; RFC 8484 wire
+// queries travel inside HTTPS so the ID is only used to echo it back.
+func encodeDNSQuery(name string, qtype int) ([]byte, error) {
+	name = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(name), "."))
+	if name == "" {
+		return nil, errors.New("empty DNS name")
+	}
+	if len(name) > 253 {
+		return nil, fmt.Errorf("DNS name too long: %d bytes", len(name))
+	}
+	msg := make([]byte, 12, 12+len(name)+6)
+	binary.BigEndian.PutUint16(msg[0:2], uint16(rand.Uint32N(1<<16)))
+	binary.BigEndian.PutUint16(msg[2:4], 0x0100) // RD=1
+	binary.BigEndian.PutUint16(msg[4:6], 1)      // QDCOUNT=1
+	for _, label := range strings.Split(name, ".") {
+		if label == "" {
+			return nil, fmt.Errorf("invalid DNS name %q", name)
+		}
+		if len(label) > 63 {
+			return nil, fmt.Errorf("DNS label too long in %q", name)
+		}
+		msg = append(msg, byte(len(label)))
+		msg = append(msg, label...)
+	}
+	msg = append(msg, 0)
+	msg = append(msg, byte(qtype>>8), byte(qtype), 0, 1) // QTYPE, QCLASS=IN
+	return msg, nil
+}
+
+// parseWireRecords decodes the answer section of a DNS wire response into
+// DNSRecord values (A, AAAA, CNAME, SVCB and HTTPS). It returns the response
+// code and the records in answer order; malformed trailing records are
+// ignored rather than failing the whole answer.
+func parseWireRecords(msg []byte) (int, []DNSRecord, error) {
+	if len(msg) < 12 {
+		return 0, nil, errors.New("DNS response is shorter than the 12-byte header")
+	}
+	rcode := int(msg[3] & 0x0F)
+	qd := int(binary.BigEndian.Uint16(msg[4:6]))
+	an := int(binary.BigEndian.Uint16(msg[6:8]))
+	pos := 12
+	for i := 0; i < qd; i++ {
+		_, next, ok := parseDNSName(msg, pos)
+		if !ok || next+4 > len(msg) {
+			return rcode, nil, errors.New("malformed DNS question section")
+		}
+		pos = next + 4
+	}
+	records := make([]DNSRecord, 0, an)
+	for i := 0; i < an; i++ {
+		owner, next, ok := parseDNSName(msg, pos)
+		if !ok || next+10 > len(msg) {
+			break
+		}
+		rtype := int(binary.BigEndian.Uint16(msg[next : next+2]))
+		ttl := binary.BigEndian.Uint32(msg[next+4 : next+8])
+		rdlen := int(binary.BigEndian.Uint16(msg[next+8 : next+10]))
+		rdataOff := next + 10
+		if rdataOff+rdlen > len(msg) {
+			break
+		}
+		rdata := msg[rdataOff : rdataOff+rdlen]
+		var data string
+		switch rtype {
+		case TypeA:
+			if len(rdata) == 4 {
+				data = net.IP(rdata).String()
+			}
+		case TypeAAAA:
+			if len(rdata) == 16 {
+				data = net.IP(rdata).String()
+			}
+		case TypeCNAME:
+			if target, _, ok := parseDNSName(msg, rdataOff); ok {
+				data = target
+			}
+		case TypeSVCB, TypeHTTPS:
+			if text, ok := svcbWirePresentation(msg, rdataOff, rdlen); ok {
+				data = text
+			}
+		}
+		if data != "" {
+			records = append(records, DNSRecord{Name: owner, Type: rtype, TTL: int(ttl), Data: data})
+		}
+		pos = rdataOff + rdlen
+	}
+	return rcode, records, nil
+}
+
+// svcbWirePresentation formats an SVCB / HTTPS RDATA field as presentation
+// text (priority, target and SvcParams such as alpn=... and ech="...") so the
+// existing ECH parser and DNSRecord callers keep working unchanged.
+func svcbWirePresentation(msg []byte, off, rdlen int) (string, bool) {
+	if rdlen < 3 || off+rdlen > len(msg) {
+		return "", false
+	}
+	rdata := msg[off : off+rdlen]
+	priority := binary.BigEndian.Uint16(rdata[0:2])
+	target, next, ok := parseDNSName(rdata, 2)
+	if !ok {
+		return "", false
+	}
+	if target == "" {
+		target = "."
+	}
+	parts := []string{strconv.Itoa(int(priority)), target}
+	for next+4 <= len(rdata) {
+		key := binary.BigEndian.Uint16(rdata[next : next+2])
+		l := int(binary.BigEndian.Uint16(rdata[next+2 : next+4]))
+		next += 4
+		if next+l > len(rdata) {
+			break
+		}
+		val := rdata[next : next+l]
+		next += l
+		switch key {
+		case 1: // alpn: length-prefixed protocol list
+			var items []string
+			for i := 0; i < len(val); {
+				n := int(val[i])
+				i++
+				if n == 0 || i+n > len(val) {
+					break
+				}
+				items = append(items, string(val[i:i+n]))
+				i += n
+			}
+			if len(items) > 0 {
+				parts = append(parts, "alpn="+strings.Join(items, ","))
+			}
+		case 2:
+			parts = append(parts, "no-default-alpn")
+		case 3:
+			if len(val) == 2 {
+				parts = append(parts, "port="+strconv.Itoa(int(binary.BigEndian.Uint16(val))))
+			}
+		case 4:
+			if len(val) > 0 && len(val)%4 == 0 {
+				ips := make([]string, 0, len(val)/4)
+				for i := 0; i+4 <= len(val); i += 4 {
+					ips = append(ips, net.IP(val[i:i+4]).String())
+				}
+				parts = append(parts, "ipv4hint="+strings.Join(ips, ","))
+			}
+		case 5: // ech: base64-encoded ECHConfigList
+			parts = append(parts, `ech="`+base64.StdEncoding.EncodeToString(val)+`"`)
+		case 6:
+			if len(val) > 0 && len(val)%16 == 0 {
+				ips := make([]string, 0, len(val)/16)
+				for i := 0; i+16 <= len(val); i += 16 {
+					ips = append(ips, net.IP(val[i:i+16]).String())
+				}
+				parts = append(parts, "ipv6hint="+strings.Join(ips, ","))
+			}
+		default:
+			parts = append(parts, fmt.Sprintf("key%d=%s", key, base64.StdEncoding.EncodeToString(val)))
+		}
+	}
+	return strings.Join(parts, " "), true
+}
 
 // dnsWireCacheKey identifies a DNS question for the wire-format cache.
 type dnsWireCacheKey struct {
