@@ -391,7 +391,7 @@ final class NetModeEngine: ObservableObject {
             guard let self = self else { return }
             if !process.isRunning {
                 DispatchQueue.main.async {
-                    self.phase = .error("The proxy engine stopped right away. Check the local port \(self.config.proxyPort).")
+                    self.phase = .error("The proxy engine stopped right away. Check the local port \(String(self.config.proxyPort)).")
                 }
                 return
             }

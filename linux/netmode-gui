@@ -1,0 +1,2121 @@
+#!/usr/bin/env python3
+"""NetMode for Linux - a native GTK 3 desktop GUI.
+
+This is the Linux desktop app for the NetMode local privacy proxy. It drives
+the bundled netmode engine (/usr/local/bin/netmode) and the GNOME proxy helper
+(/usr/local/bin/netmode-proxy), shows the same sky-blue design as the Windows,
+Android and macOS apps (welcome screen, animated signature line, connect
+button, mode pill, bottom navigation and the menu drawer), and keeps its
+settings in ~/.config/netmode/config.json.
+
+No logs, no telemetry. The proxy only ever listens on 127.0.0.1.
+"""
+
+import fcntl
+import json
+import math
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+import time
+import urllib.parse
+import urllib.request
+
+try:
+    import gi
+
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("Gdk", "3.0")
+    from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango
+
+    import cairo
+except Exception:
+    sys.stderr.write(
+        "NetMode GUI needs the GTK 3 desktop libraries (python3-gi, python3-gi-cairo,\n"
+        "gir1.2-gtk-3.0, python3-cairo). On Debian/Ubuntu install them with:\n"
+        "  sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-cairo\n"
+        "In a terminal you can always use the netmode CLI instead:\n"
+        "  netmode --mode doh --listen 127.0.0.1:8080\n"
+    )
+    sys.exit(1)
+
+APP_NAME = "NetMode"
+CURRENT_VERSION = "v0.4.3"
+DEFAULT_DOH_URL = "https://cloudflare-dns.com/dns-query"
+RELEASES_API = "https://api.github.com/repos/anormal-kim/NetMode/releases/latest"
+RELEASES_PAGE = "https://github.com/anormal-kim/NetMode/releases"
+REPO_PAGE = "https://github.com/anormal-kim/NetMode"
+
+DEFAULT_CONFIG = {
+    "schema": 1,
+    "mode": "doh",
+    "doh_url": DEFAULT_DOH_URL,
+    "split_size": 2,
+    "split_delay_ms": 1,
+    "proxy_port": 8080,
+    "theme_mode": "light",
+    "auto_update_check": True,
+    "welcome_completed": False,
+    "system_proxy_enabled": True,
+}
+
+
+# ---------------------------------------------------------------------------
+# Paths
+# ---------------------------------------------------------------------------
+
+
+def _config_dir():
+    base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
+    return os.path.join(base, "netmode")
+
+
+CONFIG_DIR = _config_dir()
+CONFIG_PATH = os.path.join(CONFIG_DIR, "config.json")
+PROXY_BACKUP_PATH = os.path.join(CONFIG_DIR, "proxy-backup")
+LOCK_PATH = os.path.join(CONFIG_DIR, "gui.lock")
+
+
+def find_asset_dir():
+    here = os.path.dirname(os.path.abspath(__file__))
+    candidates = []
+    override = os.environ.get("NETMODE_ASSETS_DIR")
+    if override:
+        candidates.append(override)
+    candidates.extend(
+        [
+            "/usr/share/netmode/assets",
+            os.path.normpath(os.path.join(here, "..", "share", "netmode", "assets")),
+            os.path.join(here, "assets"),
+            os.path.normpath(os.path.join(here, "..", "docs", "assets")),
+        ]
+    )
+    for candidate in candidates:
+        if os.path.isdir(candidate) and os.path.exists(os.path.join(candidate, "logo-mark.png")):
+            return candidate
+    return candidates[0]
+
+
+def load_pixbuf(path):
+    if not path or not os.path.exists(path):
+        return None
+    try:
+        return GdkPixbuf.Pixbuf.new_from_file(path)
+    except Exception:
+        return None
+
+
+def find_binary(env_name, names, extra=()):
+    override = os.environ.get(env_name)
+    if override and os.path.isfile(override) and os.access(override, os.X_OK):
+        return override
+    for name in names:
+        found = shutil.which(name)
+        if found:
+            return found
+    for candidate in list(extra) + ["/usr/local/bin/%s" % name for name in names] + [
+        "/usr/bin/%s" % name for name in names
+    ]:
+        if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            return candidate
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Configuration
+# ---------------------------------------------------------------------------
+
+
+def normalize_mode(raw):
+    value = (raw or "").strip().lower() if isinstance(raw, str) else ""
+    if value == "split":
+        return "split"
+    if value == "ech":
+        return "ech"
+    return "doh"
+
+
+def normalize_theme(raw):
+    value = (raw or "").strip().lower() if isinstance(raw, str) else ""
+    if value == "dark":
+        return "dark"
+    if value == "system":
+        return "system"
+    return "light"
+
+
+def mode_label(mode):
+    normalized = normalize_mode(mode)
+    if normalized == "split":
+        return "SNI Split"
+    if normalized == "ech":
+        return "ECH"
+    return "DoH"
+
+
+def clamp_int(value, low, high, default):
+    try:
+        number = int(value)
+    except Exception:
+        return default
+    return max(low, min(high, number))
+
+
+def as_bool(value, default):
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return bool(value)
+    if isinstance(value, str):
+        lowered = value.strip().lower()
+        if lowered in ("true", "1", "yes", "on"):
+            return True
+        if lowered in ("false", "0", "no", "off"):
+            return False
+    return default
+
+
+def validate_doh(raw):
+    text = (raw or "").strip()
+    try:
+        parsed = urllib.parse.urlparse(text)
+    except Exception:
+        return DEFAULT_DOH_URL
+    if parsed.scheme.lower() in ("https", "http") and parsed.netloc:
+        return text
+    return DEFAULT_DOH_URL
+
+
+def allowed_update_url(raw):
+    try:
+        parsed = urllib.parse.urlparse((raw or "").strip())
+    except Exception:
+        return False
+    return (
+        parsed.scheme.lower() == "https"
+        and parsed.netloc.lower() == "github.com"
+        and parsed.path.startswith("/anormal-kim/NetMode/")
+    )
+
+
+def compare_versions(a, b):
+    def parts(value):
+        trimmed = str(value).strip().lstrip("vV")
+        core = trimmed.split("-")[0]
+        result = []
+        for piece in core.split("."):
+            try:
+                result.append(int(piece))
+            except ValueError:
+                result.append(0)
+        return result
+
+    left = parts(a)
+    right = parts(b)
+    for index in range(max(len(left), len(right))):
+        x = left[index] if index < len(left) else 0
+        y = right[index] if index < len(right) else 0
+        if x != y:
+            return -1 if x < y else 1
+    return 0
+
+
+def load_config():
+    config = dict(DEFAULT_CONFIG)
+    try:
+        with open(CONFIG_PATH, "r", encoding="utf-8") as handle:
+            raw = json.load(handle)
+        if isinstance(raw, dict):
+            config["schema"] = clamp_int(raw.get("schema", 1), 1, 1000, 1)
+            config["mode"] = normalize_mode(raw.get("mode"))
+            doh_url = raw.get("doh_url")
+            if isinstance(doh_url, str) and doh_url.strip():
+                config["doh_url"] = doh_url.strip()
+            config["split_size"] = clamp_int(raw.get("split_size", 2), 2, 64, 2)
+            config["split_delay_ms"] = clamp_int(raw.get("split_delay_ms", 1), 0, 1000, 1)
+            config["proxy_port"] = clamp_int(raw.get("proxy_port", 8080), 1024, 65535, 8080)
+            config["theme_mode"] = normalize_theme(raw.get("theme_mode"))
+            config["auto_update_check"] = as_bool(raw.get("auto_update_check", True), True)
+            config["welcome_completed"] = as_bool(raw.get("welcome_completed", False), False)
+            config["system_proxy_enabled"] = as_bool(raw.get("system_proxy_enabled", True), True)
+    except Exception:
+        pass
+    return config
+
+
+def save_config(config):
+    try:
+        os.makedirs(CONFIG_DIR, exist_ok=True)
+        temp_path = CONFIG_PATH + ".tmp"
+        with open(temp_path, "w", encoding="utf-8") as handle:
+            json.dump(config, handle, indent=2, sort_keys=True)
+            handle.write("\n")
+        os.replace(temp_path, CONFIG_PATH)
+    except Exception:
+        # Settings persistence must never break the app.
+        pass
+
+
+def acquire_lock():
+    try:
+        os.makedirs(CONFIG_DIR, exist_ok=True)
+        handle = open(LOCK_PATH, "w")
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        handle.write(str(os.getpid()))
+        handle.flush()
+        return handle
+    except Exception:
+        return None
+
+
+def release_lock(handle):
+    if handle is None:
+        return
+    try:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+    except Exception:
+        pass
+    try:
+        handle.close()
+    except Exception:
+        pass
+
+
+# ---------------------------------------------------------------------------
+# Palette (same sky-blue light / sky-night dark values as macOS, Windows, Android)
+# ---------------------------------------------------------------------------
+
+
+def rgb(hex_value, alpha=1.0):
+    return (
+        float((hex_value >> 16) & 0xFF),
+        float((hex_value >> 8) & 0xFF),
+        float(hex_value & 0xFF),
+        float(alpha),
+    )
+
+
+LIGHT = {
+    "sky_top": rgb(0xB5DCFF),
+    "sky_mid": rgb(0xA8D6FF),
+    "sky_bottom": rgb(0x8EC5FA),
+    "ink": rgb(0x0D1E52),
+    "secondary": rgb(0x3F5590),
+    "muted": rgb(0x4A5D8C),
+    "accent": rgb(0x102A7C),
+    "accent_text": rgb(0xFFFFFF),
+    "accent_hover": rgb(0x17369B),
+    "mint": rgb(0x3DF56D),
+    "mint_ink": rgb(0x0A3A26),
+    "on_sky": rgb(0xFFFFFF),
+    "link": rgb(0x1A4BB5),
+    "card": rgb(0xFAFDFF),
+    "card_border": rgb(0xFFFFFF),
+    "sheet": rgb(0xF4F9FF),
+    "input": rgb(0xFFFFFF),
+    "input_border": rgb(0x102A7C, 0.18),
+    "input_focus": rgb(0x185ADC, 0.65),
+    "chip_idle": rgb(0xF1F5FB),
+    "chip_selected": rgb(0x3DF56D, 0.16),
+    "chip_border": rgb(0x102A7C, 0.18),
+    "divider": rgb(0xFFFFFF, 0.5),
+    "pill": rgb(0xFFFFFF, 0.18),
+    "pill_hover": rgb(0xFFFFFF, 0.28),
+    "pill_border": rgb(0xFFFFFF, 0.5),
+    "scrim": rgb(0x0C265C, 0.28),
+    "nav_active": rgb(0xFFFFFF, 0.18),
+    "nav_active_hover": rgb(0xFFFFFF, 0.10),
+    "success": rgb(0x0F8A41),
+    "error": rgb(0xC33A3A),
+    "connect_ring": rgb(0x3DF56D),
+    "connect_glow": rgb(0xFFFFFF),
+    "connect_ring_idle": rgb(0x102A7C, 0.40),
+    "connect_fill_top": rgb(0xFFFFFF, 0.55),
+    "connect_fill_bottom": rgb(0xFFFFFF, 0.18),
+    "connect_tint_start": rgb(0x3DF56D, 0.33),
+    "connect_tint_end": rgb(0x3DF56D, 0.13),
+    "connect_label_connected": rgb(0x0A3A26),
+    "connect_label_idle": rgb(0x0D1E52),
+    "line_edge": rgb(0xFFFFFF),
+    "line_soft": rgb(0xBFFFD3),
+    "line_accent": rgb(0x3DF56D),
+    "line_glow_idle": rgb(0xFFFFFF),
+    "line_glow_connecting": rgb(0xD9FFE6),
+    "welcome_bg": rgb(0xFFFFFF),
+    "welcome_title": rgb(0x0B0F19),
+    "welcome_sub": rgb(0x4A5D8C),
+    "cta_bg": rgb(0x102A7C),
+    "cta_hover": rgb(0x17369B),
+    "cta_text": rgb(0xFFFFFF),
+    "popover_bg": rgb(0xF8FBFF),
+    "popover_border": rgb(0xFFFFFF),
+}
+
+DARK = {
+    "sky_top": rgb(0x0D1B2A),
+    "sky_mid": rgb(0x101F30),
+    "sky_bottom": rgb(0x13263A),
+    "ink": rgb(0xE8F1FA),
+    "secondary": rgb(0x9FB6CE),
+    "muted": rgb(0x9FB6CE),
+    "accent": rgb(0x2CE59B),
+    "accent_text": rgb(0x06231A),
+    "accent_hover": rgb(0x25C986),
+    "mint": rgb(0x2CE59B),
+    "mint_ink": rgb(0x2CE59B),
+    "on_sky": rgb(0xE8F1FA),
+    "link": rgb(0x7CD8FF),
+    "card": rgb(0x15293D),
+    "card_border": rgb(0x1F3A52),
+    "sheet": rgb(0x101F31),
+    "input": rgb(0x0F2032),
+    "input_border": rgb(0x3A5876),
+    "input_focus": rgb(0x2CE59B),
+    "chip_idle": rgb(0x16293C),
+    "chip_selected": rgb(0x2CE59B, 0.20),
+    "chip_border": rgb(0x506E8A, 0.20),
+    "divider": rgb(0x415A73, 0.20),
+    "pill": rgb(0x1B3A55, 0.50),
+    "pill_hover": rgb(0x1B3A55, 0.70),
+    "pill_border": rgb(0x2CE59B, 0.30),
+    "scrim": rgb(0x060E18, 0.60),
+    "nav_active": rgb(0x2CE59B, 0.18),
+    "nav_active_hover": rgb(0x2CE59B, 0.10),
+    "success": rgb(0x2CE59B),
+    "error": rgb(0xFF7B7B),
+    "connect_ring": rgb(0x2CE59B),
+    "connect_glow": rgb(0xE8F1FA),
+    "connect_ring_idle": rgb(0xE8F1FA, 0.40),
+    "connect_fill_top": rgb(0x274B6B, 0.55),
+    "connect_fill_bottom": rgb(0x274B6B, 0.18),
+    "connect_tint_start": rgb(0x2CE59B, 0.33),
+    "connect_tint_end": rgb(0x2CE59B, 0.13),
+    "connect_label_connected": rgb(0xE8F1FA),
+    "connect_label_idle": rgb(0xE8F1FA),
+    "line_edge": rgb(0xE8F1FA),
+    "line_soft": rgb(0x8FF0C8),
+    "line_accent": rgb(0x2CE59B),
+    "line_glow_idle": rgb(0xE8F1FA),
+    "line_glow_connecting": rgb(0x8FF0C8),
+    "welcome_bg": rgb(0xFFFFFF),
+    "welcome_title": rgb(0x0B0F19),
+    "welcome_sub": rgb(0x4A5D8C),
+    "cta_bg": rgb(0x102A7C),
+    "cta_hover": rgb(0x17369B),
+    "cta_text": rgb(0xFFFFFF),
+    "popover_bg": rgb(0x15293D),
+    "popover_border": rgb(0x1F3A52),
+}
+
+
+def css_rgba(color, alpha=None):
+    value = color[3] if alpha is None else alpha
+    return "rgba(%d,%d,%d,%.3f)" % (int(color[0]), int(color[1]), int(color[2]), value)
+
+
+def cairo_rgba(color, alpha=None):
+    value = color[3] if alpha is None else alpha
+    return (color[0] / 255.0, color[1] / 255.0, color[2] / 255.0, float(value))
+
+
+def build_css(palette):
+    colors = dict((key, css_rgba(value)) for key, value in palette.items())
+    return """
+button { background-image: none; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; }
+button:focus { outline-style: none; }
+entry { background-image: none; box-shadow: none; text-shadow: none; }
+spinbutton { background-image: none; box-shadow: none; }
+separator { background-color: %(divider)s; min-height: 1px; }
+
+window.netmode-window {
+    background-image: linear-gradient(to bottom, %(sky_top)s 0%%, %(sky_mid)s 38%%, %(sky_bottom)s 100%%);
+    background-color: %(sky_mid)s;
+}
+
+.brand-label { color: %(on_sky)s; font-weight: 800; font-size: 17px; }
+.status-title { color: %(ink)s; font-weight: 800; font-size: 22px; }
+.status-detail { color: %(ink)s; font-weight: 600; font-size: 13px; }
+
+.timer-chip { background-color: %(pill)s; border: 1px solid %(pill_border)s; border-radius: 999px; padding: 6px 16px; }
+.timer-text { color: %(on_sky)s; font-weight: 600; font-size: 14px; }
+.timer-dot { color: %(mint)s; font-size: 11px; }
+
+.nav-button { background-color: transparent; border: none; border-radius: 16px; padding: 6px 10px; margin: 4px 10px; color: %(on_sky)s; }
+.nav-button:hover { background-color: %(nav_active_hover)s; }
+.nav-button.active { background-color: %(nav_active)s; }
+.nav-button label { color: %(on_sky)s; font-size: 12px; font-weight: 700; }
+
+.mode-button { background-color: %(pill)s; border: 1px solid %(pill_border)s; border-radius: 999px; padding: 7px 18px; color: %(on_sky)s; }
+.mode-button:hover { background-color: %(pill_hover)s; }
+.mode-button label { color: %(on_sky)s; font-size: 15px; font-weight: 700; }
+
+popover { background-color: %(popover_bg)s; border: 1px solid %(popover_border)s; border-radius: 14px; padding: 6px; }
+.popover-item { background-color: transparent; border: none; border-radius: 9px; padding: 9px 12px; }
+.popover-item:hover { background-color: %(chip_selected)s; }
+.popover-item label { color: %(ink)s; font-size: 13.5px; font-weight: 600; }
+
+.welcome { background-color: %(welcome_bg)s; }
+.welcome-title { color: %(welcome_title)s; font-weight: 900; font-size: 32px; }
+.welcome-sub { color: %(welcome_sub)s; font-size: 15px; }
+.cta-button { background-color: %(cta_bg)s; border: none; border-radius: 12px; padding: 16px 0; }
+.cta-button:hover { background-color: %(cta_hover)s; }
+.cta-button label { color: %(cta_text)s; font-size: 22px; font-weight: 800; }
+
+.scrim { background-color: %(scrim)s; }
+.sheet { background-color: %(sheet)s; border-left-width: 1px; border-left-style: solid; border-left-color: %(divider)s; }
+.menu-kicker { color: %(accent)s; font-size: 11px; font-weight: 800; }
+.menu-title { color: %(ink)s; font-weight: 900; font-size: 26px; }
+.icon-button { background-color: %(input)s; border: none; border-radius: 999px; min-width: 34px; min-height: 34px; padding: 0; color: %(ink)s; }
+.icon-button:hover { background-color: %(chip_idle)s; }
+.icon-button label { color: %(ink)s; font-size: 13px; font-weight: 800; }
+
+.card { background-color: %(card)s; border: 1px solid %(card_border)s; border-radius: 18px; padding: 16px; }
+.card-title { color: %(secondary)s; font-size: 11px; font-weight: 800; }
+.card-heading { color: %(ink)s; font-size: 14px; font-weight: 700; }
+.card-text { color: %(muted)s; font-size: 12px; }
+.card-label { color: %(ink)s; font-size: 12.5px; font-weight: 600; }
+
+.chip-button { background-color: %(chip_idle)s; border: 1px solid %(chip_border)s; border-radius: 11px; padding: 8px 10px; }
+.chip-button label { color: %(ink)s; font-size: 13px; font-weight: 700; }
+.chip-button.selected { background-color: %(chip_selected)s; border-color: %(mint)s; }
+
+.field { background-color: %(input)s; color: %(ink)s; border: 1px solid %(input_border)s; border-radius: 10px; padding: 7px 10px; font-size: 13px; }
+.field:focus { border-color: %(input_focus)s; }
+spinbutton.field { padding: 2px 4px; }
+spinbutton.field entry { background-color: transparent; border: none; color: %(ink)s; padding: 0 4px; }
+spinbutton.field button { background-color: transparent; border: none; color: %(ink)s; min-width: 22px; min-height: 22px; padding: 0 4px; }
+
+.primary-button { background-color: %(accent)s; border: none; border-radius: 11px; padding: 8px 16px; }
+.primary-button:hover { background-color: %(accent_hover)s; }
+.primary-button label { color: %(accent_text)s; font-size: 13px; font-weight: 800; }
+
+.secondary-button { background-color: %(input)s; border: 1px solid %(input_border)s; border-radius: 10px; padding: 6px 12px; }
+.secondary-button:hover { background-color: %(chip_idle)s; }
+.secondary-button label { color: %(ink)s; font-size: 12.5px; font-weight: 600; }
+
+.ghost-button { background-color: transparent; border: none; padding: 4px 2px; }
+.ghost-button:hover { background-color: transparent; }
+.ghost-button label { color: %(ink)s; font-size: 12.5px; font-weight: 700; }
+
+.link-button { background-color: transparent; border: none; padding: 4px 2px; }
+.link-button:hover { background-color: transparent; }
+.link-button label { color: %(link)s; font-size: 12.5px; font-weight: 700; }
+
+.advanced-toggle { background-color: %(card)s; border: 1px solid %(card_border)s; border-radius: 18px; padding: 16px; }
+.advanced-toggle:hover { background-color: %(card)s; }
+.advanced-chevron { color: %(ink)s; font-size: 12px; font-weight: 800; }
+
+.connect-button { background-color: transparent; border: none; padding: 0; min-width: 0; min-height: 0; }
+.connect-button:hover { background-color: transparent; }
+.connect-button:active { background-color: transparent; }
+.connect-button:disabled { background-color: transparent; }
+""" % colors
+
+
+def load_css(provider, css):
+    data = css.encode("utf-8")
+    try:
+        provider.load_from_data(data)
+    except Exception:
+        try:
+            provider.load_from_data(data, len(data))
+        except Exception:
+            pass
+
+
+def system_prefers_dark():
+    try:
+        result = subprocess.run(
+            ["gsettings", "get", "org.gnome.desktop.interface", "color-scheme"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            timeout=2,
+        )
+        output = result.stdout.decode("utf-8", "replace").strip()
+        if "prefer-dark" in output:
+            return True
+        if "prefer-light" in output:
+            return False
+    except Exception:
+        pass
+    try:
+        settings = Gtk.Settings.get_default()
+        if settings is not None:
+            theme_name = str(settings.get_property("gtk-theme-name") or "").lower()
+            if theme_name.endswith("-dark") or "dark" in theme_name:
+                return True
+    except Exception:
+        pass
+    return False
+
+
+# ---------------------------------------------------------------------------
+# Signature line: arch -> glowing mint dashed flowing line
+# ---------------------------------------------------------------------------
+
+
+def ease_morph(progress):
+    """Cubic-bezier(0.65, 0, 0.35, 1), solved the same way as the other apps."""
+    if progress <= 0:
+        return 0.0
+    if progress >= 1:
+        return 1.0
+    x1, y1, x2, y2 = 0.65, 0.0, 0.35, 1.0
+    cx = 3 * x1
+    bx = 3 * (x2 - x1) - cx
+    ax = 1 - cx - bx
+    cy = 3 * y1
+    by = 3 * (y2 - y1) - cy
+    ay = 1 - cy - by
+
+    def sample_x(t):
+        return ((ax * t + bx) * t + cx) * t
+
+    def sample_y(t):
+        return ((ay * t + by) * t + cy) * t
+
+    def sample_dx(t):
+        return (3 * ax * t + 2 * bx) * t + cx
+
+    x = progress
+    for _ in range(8):
+        err = sample_x(x) - progress
+        if abs(err) < 1e-6:
+            return sample_y(x)
+        d = sample_dx(x)
+        if abs(d) < 1e-6:
+            break
+        x -= err / d
+    lo = 0.0
+    hi = 1.0
+    x = progress
+    for _ in range(24):
+        value = sample_x(x)
+        if abs(value - progress) < 1e-6:
+            break
+        if value < progress:
+            lo = x
+        else:
+            hi = x
+        x = (lo + hi) / 2
+    return sample_y(x)
+
+
+class SignatureLine(Gtk.DrawingArea):
+    DESIGN_W = 560.0
+    DESIGN_H = 262.0
+    BASELINE_Y = 238.0
+    CENTER_X = 280.0
+    ARCH_R = 84.0
+    ARCH_H = 152.0
+    SHOULDER = 46.0
+    CIRCLE_K = 0.5523
+    STROKE = 5.4
+    DASH_ON = 15.0
+    DASH_OFF = 17.0
+    DASH_PERIOD = 32.0
+    DASH_CYCLE = 0.82
+    MORPH_SECONDS = 0.62
+    BREATH_SECONDS = 2.6
+    LOGO_HEIGHT = 106.0
+
+    def __init__(self, window):
+        super().__init__()
+        self.window = window
+        self.set_size_request(-1, 140)
+        self.set_hexpand(True)
+        self.phase = "disconnected"
+        self.lift_from = 1.0
+        self.lift_to = 1.0
+        self.morph_start = 0.0
+        self.flow_start = 0.0
+        self.logo = load_pixbuf(os.path.join(window.assets, "logo-mark.png"))
+        self._scaled_logo = None
+        self._scaled_logo_key = None
+        self.connect("draw", self.on_draw)
+
+    def set_phase(self, phase):
+        if phase == self.phase:
+            return
+        now = time.monotonic()
+        current = self.current_lift(now)
+        target = 1.0 if phase == "disconnected" else 0.0
+        if abs(current - target) > 1e-4:
+            self.lift_from = current
+            self.lift_to = target
+            self.morph_start = now
+        else:
+            self.lift_from = target
+            self.lift_to = target
+        if phase != "disconnected" and self.phase == "disconnected":
+            self.flow_start = now
+        self.phase = phase
+        self.queue_draw()
+
+    def current_lift(self, now):
+        if now <= self.morph_start:
+            return self.lift_from
+        progress = min(1.0, max(0.0, (now - self.morph_start) / self.MORPH_SECONDS))
+        return self.lift_from + (self.lift_to - self.lift_from) * ease_morph(progress)
+
+    def trace_path(self, cr, lift):
+        xl = self.CENTER_X - self.ARCH_R
+        xr = self.CENTER_X + self.ARCH_R
+
+        def y(height):
+            return self.BASELINE_Y - lift * height
+
+        cr.move_to(0.0, y(0.0))
+        cr.line_to(xl - self.SHOULDER, y(0.0))
+        cr.curve_to(
+            xl - self.SHOULDER * 0.45,
+            y(0.0),
+            xl,
+            y(self.SHOULDER * 0.45),
+            xl,
+            y(self.SHOULDER),
+        )
+        cr.line_to(xl, y(self.ARCH_H - self.ARCH_R))
+        cr.curve_to(
+            xl,
+            y(self.ARCH_H - self.ARCH_R + self.ARCH_R * self.CIRCLE_K),
+            self.CENTER_X - self.ARCH_R * self.CIRCLE_K,
+            y(self.ARCH_H),
+            self.CENTER_X,
+            y(self.ARCH_H),
+        )
+        cr.curve_to(
+            self.CENTER_X + self.ARCH_R * self.CIRCLE_K,
+            y(self.ARCH_H),
+            xr,
+            y(self.ARCH_H - self.ARCH_R + self.ARCH_R * self.CIRCLE_K),
+            xr,
+            y(self.ARCH_H - self.ARCH_R),
+        )
+        cr.line_to(xr, y(self.SHOULDER))
+        cr.curve_to(
+            xr,
+            y(self.SHOULDER * 0.45),
+            xr + self.SHOULDER * 0.45,
+            y(0.0),
+            xr + self.SHOULDER,
+            y(0.0),
+        )
+        cr.line_to(self.DESIGN_W, y(0.0))
+
+    def scaled_logo(self, width, height):
+        key = (width, height)
+        if self.logo is None:
+            return None
+        if key == self._scaled_logo_key and self._scaled_logo is not None:
+            return self._scaled_logo
+        try:
+            self._scaled_logo = self.logo.scale_simple(
+                max(1, width), max(1, height), GdkPixbuf.InterpType.BILINEAR
+            )
+            self._scaled_logo_key = key
+        except Exception:
+            self._scaled_logo = None
+        return self._scaled_logo
+
+    def on_draw(self, widget, cr):
+        allocation = self.get_allocation()
+        width = allocation.width
+        height = allocation.height
+        if width <= 0 or height <= 0:
+            return False
+        now = time.monotonic()
+        palette = self.window.palette_data
+        scale = min(width / self.DESIGN_W, height / self.DESIGN_H)
+        origin_x = (width - self.DESIGN_W * scale) / 2.0
+        origin_y = (height - self.DESIGN_H * scale) / 2.0
+        lift = self.current_lift(now)
+
+        cr.save()
+        cr.translate(origin_x, origin_y)
+        cr.scale(scale, scale)
+        cr.set_line_cap(cairo.LINE_CAP_ROUND)
+        cr.set_line_join(cairo.LINE_JOIN_ROUND)
+
+        # 1) Soft glow behind the line.
+        self.trace_path(cr, lift)
+        cr.set_line_width(self.STROKE * 2.8)
+        if self.phase == "disconnected":
+            fraction = (now % self.BREATH_SECONDS) / self.BREATH_SECONDS
+            breathe = 0.5 + 0.5 * math.sin(2.0 * math.pi * fraction)
+            cr.set_source_rgba(*cairo_rgba(palette["line_glow_idle"], 0.16 + 0.20 * breathe))
+        elif self.phase == "connecting":
+            cr.set_source_rgba(*cairo_rgba(palette["line_glow_connecting"], 120.0 / 255.0))
+        else:
+            cr.set_source_rgba(*cairo_rgba(palette["line_accent"], 110.0 / 255.0))
+        cr.stroke_preserve()
+
+        # 2) Main line.
+        cr.set_line_width(self.STROKE)
+        if self.phase == "disconnected":
+            cr.set_dash([])
+            cr.set_source_rgba(*cairo_rgba(palette["line_edge"], 245.0 / 255.0))
+            cr.stroke_preserve()
+        else:
+            edge = palette["line_edge"]
+            soft = palette["line_soft"]
+            core = palette["line_accent"]
+            gradient = cairo.LinearGradient(0.0, 235.0, self.DESIGN_W, 235.0)
+            gradient.add_color_stop_rgba(0.0, *cairo_rgba(edge))
+            gradient.add_color_stop_rgba(0.2, *cairo_rgba(soft))
+            gradient.add_color_stop_rgba(0.5, *cairo_rgba(core))
+            gradient.add_color_stop_rgba(0.8, *cairo_rgba(soft))
+            gradient.add_color_stop_rgba(1.0, *cairo_rgba(edge))
+            elapsed = max(0.0, now - self.flow_start)
+            position = (elapsed % self.DASH_CYCLE) / self.DASH_CYCLE
+            dash_offset = (self.DASH_PERIOD - position * self.DASH_PERIOD) % self.DASH_PERIOD
+            cr.set_source(gradient)
+            cr.set_dash([self.DASH_ON, self.DASH_OFF], dash_offset)
+            cr.stroke_preserve()
+        cr.new_path()
+        cr.restore()
+
+        # 3) Logo mark sitting inside the arch / above the line.
+        if self.logo is not None:
+            logo_h = self.LOGO_HEIGHT
+            logo_w = logo_h * self.logo.get_width() / max(1, self.logo.get_height())
+            dest_w = int(round(logo_w * scale))
+            dest_h = int(round(logo_h * scale))
+            scaled = self.scaled_logo(dest_w, dest_h)
+            if scaled is not None:
+                left = origin_x + (self.CENTER_X - logo_w / 2.0) * scale
+                top = origin_y + (self.BASELINE_Y - 2.0 - logo_h) * scale
+                Gdk.cairo_set_source_pixbuf(cr, scaled, left, top)
+                cr.paint()
+        return False
+
+
+# ---------------------------------------------------------------------------
+# Circular connect button with mint glow ring
+# ---------------------------------------------------------------------------
+
+
+class ConnectButton(Gtk.DrawingArea):
+    PULSE_SECONDS = 2.4
+
+    def __init__(self, window):
+        super().__init__()
+        self.window = window
+        self.set_size_request(236, 236)
+        self.phase = "disconnected"
+        self.logo = load_pixbuf(os.path.join(window.assets, "logo-mark.png"))
+        self._scaled_logo = None
+        self._scaled_logo_key = None
+        self.connect("draw", self.on_draw)
+
+    def set_phase(self, phase):
+        if phase == self.phase:
+            return
+        self.phase = phase
+        self.queue_draw()
+
+    def scaled_logo(self, width, height):
+        key = (width, height)
+        if self.logo is None:
+            return None
+        if key == self._scaled_logo_key and self._scaled_logo is not None:
+            return self._scaled_logo
+        try:
+            self._scaled_logo = self.logo.scale_simple(
+                max(1, width), max(1, height), GdkPixbuf.InterpType.BILINEAR
+            )
+            self._scaled_logo_key = key
+        except Exception:
+            self._scaled_logo = None
+        return self._scaled_logo
+
+    def on_draw(self, widget, cr):
+        allocation = self.get_allocation()
+        width = allocation.width
+        height = allocation.height
+        if width <= 0 or height <= 0:
+            return False
+        now = time.monotonic()
+        palette = self.window.palette_data
+        cx = width / 2.0
+        cy = height / 2.0
+        outer = min(width, height) / 2.0
+        radius = outer * 0.79
+
+        # 1) Pulse rings (connected only).
+        if self.phase == "connected":
+            cr.set_line_width(2.0)
+            for index in (0, 1):
+                t = ((now / self.PULSE_SECONDS) + index * 0.5) % 1.0
+                ring_radius = radius * (1.0 + 0.30 * t)
+                cr.set_source_rgba(*cairo_rgba(palette["connect_ring"], 0.40 * (1.0 - t)))
+                cr.arc(cx, cy, ring_radius, 0.0, 2.0 * math.pi)
+                cr.stroke()
+
+        # 2) Soft outer glow around the circle.
+        cr.set_line_width(18.0)
+        if self.phase == "connected":
+            cr.set_source_rgba(*cairo_rgba(palette["connect_ring"], 52.0 / 255.0))
+        elif self.phase == "connecting":
+            pulse = 0.5 + 0.5 * math.sin(now * 2.0 * math.pi / 1.2)
+            cr.set_source_rgba(*cairo_rgba(palette["connect_glow"], (40.0 + 60.0 * pulse) / 255.0))
+        else:
+            cr.set_source_rgba(*cairo_rgba(palette["connect_glow"], 70.0 / 255.0))
+        cr.arc(cx, cy, radius + 2.0, 0.0, 2.0 * math.pi)
+        cr.stroke()
+
+        # 3) Frosted circle fill.
+        fill = cairo.RadialGradient(
+            cx, cy - radius * 0.25, 0.0, cx, cy - radius * 0.25, radius * 1.45
+        )
+        fill.add_color_stop_rgba(0.0, *cairo_rgba(palette["connect_fill_top"]))
+        fill.add_color_stop_rgba(1.0, *cairo_rgba(palette["connect_fill_bottom"]))
+        cr.set_source(fill)
+        cr.arc(cx, cy, radius, 0.0, 2.0 * math.pi)
+        cr.fill()
+
+        if self.phase == "connected":
+            tint = cairo.RadialGradient(cx, cy, 0.0, cx, cy, radius)
+            tint.add_color_stop_rgba(0.0, *cairo_rgba(palette["connect_tint_start"]))
+            tint.add_color_stop_rgba(1.0, *cairo_rgba(palette["connect_tint_end"]))
+            cr.set_source(tint)
+            cr.arc(cx, cy, radius, 0.0, 2.0 * math.pi)
+            cr.fill()
+
+        # 4) Ring border.
+        if self.phase == "connected":
+            cr.set_line_width(2.6)
+            cr.set_source_rgba(*cairo_rgba(palette["connect_ring"]))
+        elif self.phase == "connecting":
+            cr.set_line_width(2.0)
+            cr.set_source_rgba(*cairo_rgba(palette["connect_glow"], 235.0 / 255.0))
+        else:
+            cr.set_line_width(1.3)
+            cr.set_source_rgba(*cairo_rgba(palette["connect_ring_idle"]))
+        cr.arc(cx, cy, radius, 0.0, 2.0 * math.pi)
+        cr.stroke()
+
+        # 5) Logo mark.
+        if self.logo is not None:
+            logo_h = radius * 0.80
+            logo_w = logo_h * self.logo.get_width() / max(1, self.logo.get_height())
+            logo_center_y = cy - radius * 0.17
+            scaled = self.scaled_logo(int(round(logo_w)), int(round(logo_h)))
+            if scaled is not None:
+                Gdk.cairo_set_source_pixbuf(
+                    cr, scaled, cx - logo_w / 2.0, logo_center_y - logo_h / 2.0
+                )
+                cr.paint()
+
+        # 6) Label.
+        if self.phase == "connected":
+            label = "Connected"
+            label_color = palette["connect_label_connected"]
+        elif self.phase == "connecting":
+            label = "Connecting..."
+            label_color = palette["connect_label_idle"]
+        else:
+            label = "Connect"
+            label_color = palette["connect_label_idle"]
+        size = radius * (0.165 if self.phase == "connecting" else 0.205)
+        cr.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+        cr.set_font_size(size)
+        extents = cr.text_extents(label)
+        cr.set_source_rgba(*cairo_rgba(label_color))
+        cr.move_to(cx - extents.x_advance / 2.0, cy + radius * 0.60)
+        cr.show_text(label)
+        return False
+
+
+# ---------------------------------------------------------------------------
+# Main window
+# ---------------------------------------------------------------------------
+
+
+class NetModeWindow(Gtk.Window):
+    def __init__(self, lock_handle):
+        super().__init__(title=APP_NAME)
+        self.lock_handle = lock_handle
+        self.set_default_size(520, 760)
+        self.set_size_request(460, 620)
+        self.get_style_context().add_class("netmode-window")
+        try:
+            self.set_icon_name("netmode")
+        except Exception:
+            pass
+
+        self.config = load_config()
+        self.assets = find_asset_dir()
+        self.palette_data = LIGHT
+        self.phase = "disconnected"
+        self.error_message = ""
+        self.proc = None
+        self.connected_at = None
+        self.latency_ms = None
+        self.proxy_applied = False
+        self.update_status = "Not checked yet."
+        self.show_menu = False
+        self.advanced_expanded = False
+        self.auto_update_scheduled = False
+        self.reconnect_source = None
+        self.latency_source = None
+        self.shutting_down = False
+        self.last_timer_text = ""
+        self.last_latency_text = ""
+        self._cleaned_up = False
+
+        self.css_provider = Gtk.CssProvider()
+        screen = Gdk.Screen.get_default()
+        if screen is not None:
+            Gtk.StyleContext.add_provider_for_screen(
+                screen, self.css_provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+            )
+
+        self.recover_proxy_from_crash()
+        self.build_ui()
+        self.apply_theme()
+        self.refresh_status()
+        self.update_nav_buttons()
+
+        self.connect("destroy", self.on_destroy)
+        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGINT, self.on_signal)
+        GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, self.on_signal)
+        GLib.timeout_add(33, self.on_frame)
+        self.schedule_auto_update()
+
+    # ----- Theme -----------------------------------------------------------------
+
+    def resolve_palette(self):
+        mode = normalize_theme(self.config.get("theme_mode"))
+        if mode == "dark":
+            return DARK
+        if mode == "system" and system_prefers_dark():
+            return DARK
+        return LIGHT
+
+    def apply_theme(self):
+        self.palette_data = self.resolve_palette()
+        load_css(self.css_provider, build_css(self.palette_data))
+        self.signature.queue_draw()
+        self.connect_canvas.queue_draw()
+        self.update_theme_buttons()
+
+    def update_theme_buttons(self):
+        selected = normalize_theme(self.config.get("theme_mode"))
+        for mode, button in self.theme_buttons.items():
+            context = button.get_style_context()
+            if mode == selected:
+                context.add_class("selected")
+            else:
+                context.remove_class("selected")
+
+    # ----- UI construction -------------------------------------------------------
+
+    def build_ui(self):
+        overlay = Gtk.Overlay()
+        self.add(overlay)
+
+        self.stack = Gtk.Stack()
+        self.stack.set_transition_type(Gtk.StackTransitionType.NONE)
+        self.stack.add_named(self.build_welcome(), "welcome")
+        self.stack.add_named(self.build_main(), "main")
+        if self.config.get("welcome_completed"):
+            self.stack.set_visible_child_name("main")
+        else:
+            self.stack.set_visible_child_name("welcome")
+        overlay.add(self.stack)
+
+        self.menu_container = self.build_menu()
+        overlay.add_overlay(self.menu_container)
+
+        self.show_all()
+        self.menu_container.hide()
+
+    def make_label(self, text, css_class, start=True, wrap=False, max_chars=40):
+        label = Gtk.Label(label=text)
+        label.get_style_context().add_class(css_class)
+        if start:
+            label.set_xalign(0.0)
+        if wrap:
+            label.set_line_wrap(True)
+            label.set_max_width_chars(max_chars)
+        return label
+
+    def build_welcome(self):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        box.get_style_context().add_class("welcome")
+        box.set_vexpand(True)
+
+        top_spacer = Gtk.Box()
+        top_spacer.set_vexpand(True)
+        box.pack_start(top_spacer, True, True, 0)
+
+        illustration = load_pixbuf(os.path.join(self.assets, "welcome-illustration.png"))
+        if illustration is not None:
+            target_w = 420
+            target_h = int(round(target_w * illustration.get_height() / max(1, illustration.get_width())))
+            if target_h > 300:
+                target_h = 300
+                target_w = int(round(target_h * illustration.get_width() / max(1, illustration.get_height())))
+            try:
+                scaled = illustration.scale_simple(
+                    max(1, target_w), max(1, target_h), GdkPixbuf.InterpType.BILINEAR
+                )
+            except Exception:
+                scaled = None
+            if scaled is not None:
+                image = Gtk.Image.new_from_pixbuf(scaled)
+            else:
+                image = Gtk.Image.new_from_icon_name("security-high-symbolic", Gtk.IconSize.DIALOG)
+        else:
+            image = Gtk.Image.new_from_icon_name("security-high-symbolic", Gtk.IconSize.DIALOG)
+            image.set_pixel_size(96)
+        box.pack_start(image, False, False, 0)
+
+        title = Gtk.Label(label="Welcome to Net. MODE")
+        title.get_style_context().add_class("welcome-title")
+        title.set_margin_top(18)
+        title.set_justify(Gtk.Justification.CENTER)
+        box.pack_start(title, False, False, 0)
+
+        subtitle = Gtk.Label(label="Private DNS and safer connections, one simple button.")
+        subtitle.get_style_context().add_class("welcome-sub")
+        subtitle.set_margin_top(10)
+        subtitle.set_line_wrap(True)
+        subtitle.set_justify(Gtk.Justification.CENTER)
+        box.pack_start(subtitle, False, False, 0)
+
+        bottom_spacer = Gtk.Box()
+        bottom_spacer.set_vexpand(True)
+        box.pack_start(bottom_spacer, True, True, 0)
+
+        lets_go = Gtk.Button(label="Let's Go")
+        lets_go.get_style_context().add_class("cta-button")
+        lets_go.set_relief(Gtk.ReliefStyle.NONE)
+        lets_go.set_margin_start(24)
+        lets_go.set_margin_end(24)
+        lets_go.set_margin_bottom(28)
+        lets_go.connect("clicked", self.on_lets_go)
+        box.pack_start(lets_go, False, False, 0)
+        return box
+
+    def build_main(self):
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+
+        # Brand header
+        header = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        header.set_margin_top(12)
+        logo = load_pixbuf(os.path.join(self.assets, "logo-mark.png"))
+        if logo is not None:
+            logo_h = 52
+            logo_w = int(round(logo_h * logo.get_width() / max(1, logo.get_height())))
+            try:
+                scaled = logo.scale_simple(logo_w, logo_h, GdkPixbuf.InterpType.BILINEAR)
+            except Exception:
+                scaled = None
+            if scaled is not None:
+                header.pack_start(Gtk.Image.new_from_pixbuf(scaled), False, False, 0)
+            else:
+                header.pack_start(
+                    Gtk.Image.new_from_icon_name("security-high-symbolic", Gtk.IconSize.DIALOG),
+                    False,
+                    False,
+                    0,
+                )
+        else:
+            header.pack_start(
+                Gtk.Image.new_from_icon_name("security-high-symbolic", Gtk.IconSize.DIALOG),
+                False,
+                False,
+                0,
+            )
+        brand = Gtk.Label(label="NET. Mode")
+        brand.get_style_context().add_class("brand-label")
+        try:
+            attributes = Pango.AttrList()
+            attributes.insert(Pango.attr_letter_spacing_new(int(2.2 * Pango.SCALE)))
+            brand.set_attributes(attributes)
+        except Exception:
+            pass
+        header.pack_start(brand, False, False, 0)
+        root.pack_start(header, False, False, 0)
+
+        # Center column
+        scrolled = Gtk.ScrolledWindow()
+        scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scrolled.set_shadow_type(Gtk.ShadowType.NONE)
+        scrolled.set_vexpand(True)
+        column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        column.set_margin_top(8)
+        column.set_margin_bottom(8)
+        column.set_margin_start(16)
+        column.set_margin_end(16)
+        scrolled.add(column)
+        root.pack_start(scrolled, True, True, 0)
+
+        self.signature = SignatureLine(self)
+        column.pack_start(self.signature, False, False, 0)
+
+        status_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
+        self.status_title = Gtk.Label(label="Not connected...")
+        self.status_title.get_style_context().add_class("status-title")
+        self.status_title.set_line_wrap(True)
+        self.status_title.set_justify(Gtk.Justification.CENTER)
+        self.status_title.set_max_width_chars(42)
+        self.status_title.set_hexpand(True)
+        status_box.pack_start(self.status_title, False, False, 0)
+        self.status_detail = Gtk.Label(
+            label="Local proxy · 127.0.0.1:%d" % int(self.config["proxy_port"])
+        )
+        self.status_detail.get_style_context().add_class("status-detail")
+        status_box.pack_start(self.status_detail, False, False, 0)
+        column.pack_start(status_box, False, False, 0)
+
+        self.connect_button = Gtk.Button()
+        self.connect_button.get_style_context().add_class("connect-button")
+        self.connect_button.set_relief(Gtk.ReliefStyle.NONE)
+        self.connect_button.set_can_default(False)
+        self.connect_button.set_halign(Gtk.Align.CENTER)
+        self.connect_button.set_tooltip_text("Connect or disconnect")
+        self.connect_canvas = ConnectButton(self)
+        self.connect_button.add(self.connect_canvas)
+        self.connect_button.connect("clicked", self.on_connect_clicked)
+        column.pack_start(self.connect_button, False, False, 2)
+
+        # Mode pill (single chevron)
+        self.mode_button = Gtk.MenuButton()
+        self.mode_button.get_style_context().add_class("mode-button")
+        self.mode_button.set_relief(Gtk.ReliefStyle.NONE)
+        self.mode_button.set_halign(Gtk.Align.CENTER)
+        self.mode_button.set_tooltip_text("Connection mode")
+        mode_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.mode_label = Gtk.Label(label=mode_label(self.config.get("mode")))
+        self.mode_chevron = Gtk.Label(label="▾")
+        mode_box.pack_start(self.mode_label, False, False, 0)
+        mode_box.pack_start(self.mode_chevron, False, False, 0)
+        self.mode_button.add(mode_box)
+
+        popover = Gtk.Popover()
+        pop_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        pop_box.set_margin_top(6)
+        pop_box.set_margin_bottom(6)
+        pop_box.set_margin_start(6)
+        pop_box.set_margin_end(6)
+        options = (
+            ("doh", "DoH — Private DNS (recommended)"),
+            ("split", "SNI Split — Hides the site name"),
+            ("ech", "ECH — Checks the handshake"),
+        )
+        for mode, title in options:
+            item = Gtk.Button(label=title)
+            item.get_style_context().add_class("popover-item")
+            item.set_relief(Gtk.ReliefStyle.NONE)
+            item.connect("clicked", self.on_mode_selected, mode, popover)
+            pop_box.pack_start(item, False, False, 0)
+        pop_box.show_all()
+        popover.add(pop_box)
+        self.mode_button.set_popover(popover)
+        column.pack_start(self.mode_button, False, False, 0)
+
+        # Live timer + ms chip
+        self.timer_chip = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.timer_chip.get_style_context().add_class("timer-chip")
+        self.timer_chip.set_halign(Gtk.Align.CENTER)
+        dot = Gtk.Label(label="●")
+        dot.get_style_context().add_class("timer-dot")
+        self.timer_label = Gtk.Label(label="00:00:00")
+        self.timer_label.get_style_context().add_class("timer-text")
+        self.latency_label = Gtk.Label(label="· -- ms")
+        self.latency_label.get_style_context().add_class("timer-text")
+        self.timer_chip.pack_start(dot, False, False, 0)
+        self.timer_chip.pack_start(self.timer_label, False, False, 0)
+        self.timer_chip.pack_start(self.latency_label, False, False, 0)
+        column.pack_start(self.timer_chip, False, False, 0)
+
+        # Bottom navigation
+        root.pack_start(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL), False, False, 0)
+        nav = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0, homogeneous=True)
+        nav.set_size_request(-1, 62)
+        self.nav_home = self.build_nav_button("go-home-symbolic", "home", self.on_nav_home)
+        self.nav_menu = self.build_nav_button("open-menu-symbolic", "menu", self.on_nav_menu)
+        nav.pack_start(self.nav_home, True, True, 0)
+        nav.pack_start(self.nav_menu, True, True, 0)
+        root.pack_start(nav, False, False, 0)
+        return root
+
+    def build_nav_button(self, icon_name, title, handler):
+        button = Gtk.Button()
+        button.get_style_context().add_class("nav-button")
+        button.set_relief(Gtk.ReliefStyle.NONE)
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+        icon = Gtk.Image.new_from_icon_name(icon_name, Gtk.IconSize.BUTTON)
+        try:
+            icon.set_pixel_size(20)
+        except Exception:
+            pass
+        label = Gtk.Label(label=title)
+        content.pack_start(icon, False, False, 0)
+        content.pack_start(label, False, False, 0)
+        button.add(content)
+        button.connect("clicked", handler)
+        return button
+
+    def make_card(self, title):
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        card.get_style_context().add_class("card")
+        card.pack_start(self.make_label(title, "card-title"), False, False, 0)
+        return card
+
+    def build_menu(self):
+        container = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        container.set_halign(Gtk.Align.FILL)
+        container.set_valign(Gtk.Align.FILL)
+
+        scrim = Gtk.EventBox()
+        scrim.set_hexpand(True)
+        scrim.set_vexpand(True)
+        scrim.get_style_context().add_class("scrim")
+        scrim.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
+        scrim.connect("button-press-event", self.on_scrim_press)
+        container.pack_start(scrim, True, True, 0)
+
+        panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        panel.set_size_request(400, -1)
+        panel.set_halign(Gtk.Align.END)
+        panel.set_valign(Gtk.Align.FILL)
+        panel.set_vexpand(True)
+        panel.get_style_context().add_class("sheet")
+        container.pack_end(panel, False, True, 0)
+
+        scrolled = Gtk.ScrolledWindow()
+        scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scrolled.set_shadow_type(Gtk.ShadowType.NONE)
+        scrolled.set_vexpand(True)
+        panel.pack_start(scrolled, True, True, 0)
+
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        content.set_margin_top(18)
+        content.set_margin_bottom(24)
+        content.set_margin_start(18)
+        content.set_margin_end(18)
+        scrolled.add(content)
+
+        # Header
+        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        titles = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        titles.pack_start(self.make_label("NET. MODE", "menu-kicker"), False, False, 0)
+        titles.pack_start(self.make_label("Menu", "menu-title"), False, False, 0)
+        header.pack_start(titles, True, True, 0)
+        close_button = Gtk.Button(label="✕")
+        close_button.get_style_context().add_class("icon-button")
+        close_button.set_relief(Gtk.ReliefStyle.NONE)
+        close_button.set_valign(Gtk.Align.START)
+        close_button.set_tooltip_text("Close menu")
+        close_button.connect("clicked", self.on_close_menu)
+        header.pack_end(close_button, False, False, 0)
+        content.pack_start(header, False, False, 0)
+
+        # Appearance card
+        appearance = self.make_card("APPEARANCE")
+        appearance.pack_start(self.make_label("Theme", "card-heading"), False, False, 0)
+        theme_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8, homogeneous=True)
+        self.theme_buttons = {}
+        for title, mode in (("Light", "light"), ("Dark", "dark"), ("System", "system")):
+            button = Gtk.Button(label=title)
+            button.get_style_context().add_class("chip-button")
+            button.set_relief(Gtk.ReliefStyle.NONE)
+            button.connect("clicked", self.on_theme_clicked, mode)
+            self.theme_buttons[mode] = button
+            theme_row.pack_start(button, True, True, 0)
+        appearance.pack_start(theme_row, False, False, 0)
+        appearance.pack_start(
+            self.make_label(
+                "Light keeps the classic sky-blue look. Dark uses a calm sky-night palette. "
+                "System follows your desktop.",
+                "card-text",
+                wrap=True,
+                max_chars=52,
+            ),
+            False,
+            False,
+            0,
+        )
+        content.pack_start(appearance, False, False, 0)
+
+        # Updates card
+        updates = self.make_card("UPDATES")
+        auto_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        auto_row.pack_start(
+            self.make_label("Auto-check updates on launch", "card-label"), True, True, 0
+        )
+        self.auto_update_switch = Gtk.Switch()
+        self.auto_update_switch.set_active(bool(self.config.get("auto_update_check", True)))
+        self.auto_update_switch.set_valign(Gtk.Align.CENTER)
+        self.auto_update_switch.connect("notify::active", self.on_auto_update_toggled)
+        auto_row.pack_end(self.auto_update_switch, False, False, 0)
+        updates.pack_start(auto_row, False, False, 0)
+        updates.pack_start(
+            self.make_label(
+                "Checks quietly when NetMode opens and only speaks up when a new version is ready.",
+                "card-text",
+                wrap=True,
+                max_chars=52,
+            ),
+            False,
+            False,
+            0,
+        )
+        check_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        check_text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+        check_text.pack_start(self.make_label("GitHub release check", "card-heading"), False, False, 0)
+        self.update_status_label = self.make_label(self.update_status, "card-text", wrap=True, max_chars=30)
+        check_text.pack_start(self.update_status_label, False, False, 0)
+        check_row.pack_start(check_text, True, True, 0)
+        check_button = Gtk.Button(label="Check for updates")
+        check_button.get_style_context().add_class("secondary-button")
+        check_button.set_relief(Gtk.ReliefStyle.NONE)
+        check_button.set_valign(Gtk.Align.CENTER)
+        check_button.connect("clicked", self.on_check_updates_clicked)
+        check_row.pack_end(check_button, False, False, 0)
+        updates.pack_start(check_row, False, False, 0)
+        releases_button = Gtk.Button(label="Open Releases ↗")
+        releases_button.get_style_context().add_class("link-button")
+        releases_button.set_relief(Gtk.ReliefStyle.NONE)
+        releases_button.set_halign(Gtk.Align.START)
+        releases_button.connect("clicked", self.on_open_releases)
+        updates.pack_start(releases_button, False, False, 0)
+        content.pack_start(updates, False, False, 0)
+
+        # About card
+        about = self.make_card("ABOUT")
+        about.pack_start(
+            self.make_label("Version %s" % CURRENT_VERSION, "card-heading"), False, False, 0
+        )
+        about.pack_start(
+            self.make_label(
+                "No logs, no telemetry. Settings stay on this computer. The system proxy is "
+                "restored automatically when you disconnect or quit.",
+                "card-text",
+                wrap=True,
+                max_chars=52,
+            ),
+            False,
+            False,
+            0,
+        )
+        about_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        reset_button = Gtk.Button(label="Reset Welcome Screen")
+        reset_button.get_style_context().add_class("ghost-button")
+        reset_button.set_relief(Gtk.ReliefStyle.NONE)
+        reset_button.connect("clicked", self.on_reset_welcome)
+        about_row.pack_start(reset_button, False, False, 0)
+        repo_button = Gtk.Button(label="GitHub repository ↗")
+        repo_button.get_style_context().add_class("link-button")
+        repo_button.set_relief(Gtk.ReliefStyle.NONE)
+        repo_button.connect("clicked", self.on_open_repo)
+        about_row.pack_end(repo_button, False, False, 0)
+        about.pack_start(about_row, False, False, 0)
+        content.pack_start(about, False, False, 0)
+
+        # Advanced options (collapsed by default)
+        self.advanced_toggle_button = Gtk.Button()
+        self.advanced_toggle_button.get_style_context().add_class("advanced-toggle")
+        self.advanced_toggle_button.set_relief(Gtk.ReliefStyle.NONE)
+        toggle_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        toggle_text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        toggle_text.pack_start(self.make_label("Advanced options", "card-heading"), False, False, 0)
+        toggle_text.pack_start(
+            self.make_label(
+                "Custom DNS server, split pieces, local port, diagnostics",
+                "card-text",
+                wrap=True,
+                max_chars=36,
+            ),
+            False,
+            False,
+            0,
+        )
+        toggle_box.pack_start(toggle_text, True, True, 0)
+        self.advanced_chevron = self.make_label("▾", "advanced-chevron", start=False)
+        self.advanced_chevron.set_valign(Gtk.Align.CENTER)
+        toggle_box.pack_end(self.advanced_chevron, False, False, 0)
+        self.advanced_toggle_button.add(toggle_box)
+        self.advanced_toggle_button.connect("clicked", self.on_advanced_toggled)
+        content.pack_start(self.advanced_toggle_button, False, False, 0)
+
+        self.advanced_revealer = Gtk.Revealer()
+        self.advanced_revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
+        self.advanced_revealer.set_transition_duration(180)
+        self.advanced_revealer.set_reveal_child(False)
+
+        form = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        form.get_style_context().add_class("card")
+        form.set_margin_top(8)
+        form.pack_start(self.make_label("ADVANCED", "card-title"), False, False, 0)
+
+        form.pack_start(self.make_label("DoH server URL", "card-heading"), False, False, 0)
+        self.doh_entry = Gtk.Entry()
+        self.doh_entry.get_style_context().add_class("field")
+        self.doh_entry.set_text(str(self.config.get("doh_url", DEFAULT_DOH_URL)))
+        self.doh_entry.connect("changed", self.on_doh_changed)
+        form.pack_start(self.doh_entry, False, False, 0)
+        form.pack_start(
+            self.make_label(
+                "The DNS-over-HTTPS server used to look up website addresses. The default works everywhere.",
+                "card-text",
+                wrap=True,
+                max_chars=52,
+            ),
+            False,
+            False,
+            0,
+        )
+
+        _, self.split_spin = self.make_stepper(form, "SNI split pieces", "split_size", 2, 64, 1, "")
+        _, self.delay_spin = self.make_stepper(form, "Split delay", "split_delay_ms", 0, 1000, 1, " ms")
+        _, self.port_spin = self.make_stepper(
+            form, "Local port (127.0.0.1)", "proxy_port", 1024, 65535, 1, ""
+        )
+
+        system_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        system_label = self.make_label(
+            "Apply to all browsers & supported apps (system proxy)", "card-label", wrap=True, max_chars=34
+        )
+        system_row.pack_start(system_label, True, True, 0)
+        self.system_proxy_switch = Gtk.Switch()
+        self.system_proxy_switch.set_active(bool(self.config.get("system_proxy_enabled", True)))
+        self.system_proxy_switch.set_valign(Gtk.Align.CENTER)
+        self.system_proxy_switch.connect("notify::active", self.on_system_proxy_toggled)
+        system_row.pack_end(self.system_proxy_switch, False, False, 0)
+        form.pack_start(system_row, False, False, 0)
+        form.pack_start(
+            self.make_label(
+                "Loopback only — the proxy listens on 127.0.0.1 and is never exposed to your "
+                "local network. Scope: browsers and apps that honour the GNOME system proxy. "
+                "Games and apps that ignore it bypass NetMode.",
+                "card-text",
+                wrap=True,
+                max_chars=52,
+            ),
+            False,
+            False,
+            0,
+        )
+
+        save_button = Gtk.Button(label="Save changes")
+        save_button.get_style_context().add_class("primary-button")
+        save_button.set_relief(Gtk.ReliefStyle.NONE)
+        save_button.set_halign(Gtk.Align.START)
+        save_button.connect("clicked", self.on_save_changes)
+        form.pack_start(save_button, False, False, 0)
+
+        self.advanced_revealer.add(form)
+        content.pack_start(self.advanced_revealer, False, False, 0)
+        return container
+
+    def make_stepper(self, parent, prefix, key, low, high, step, suffix):
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        label = Gtk.Label(label="%s: %d%s" % (prefix, int(self.config[key]), suffix))
+        label.get_style_context().add_class("card-heading")
+        label.set_xalign(0.0)
+        spin = Gtk.SpinButton.new_with_range(low, high, step)
+        spin.set_digits(0)
+        spin.set_numeric(True)
+        spin.set_value(int(self.config[key]))
+        spin.get_style_context().add_class("field")
+        spin.set_valign(Gtk.Align.CENTER)
+        spin.set_width_chars(6)
+        spin.connect("value-changed", self.on_stepper_changed, key, label, prefix, suffix)
+        row.pack_start(label, True, True, 0)
+        row.pack_end(spin, False, False, 0)
+        parent.pack_start(row, False, False, 0)
+        return label, spin
+
+    # ----- Frame loop ------------------------------------------------------------
+
+    def on_frame(self):
+        if self.shutting_down:
+            return False
+        try:
+            if not self.get_visible():
+                return True
+            page = self.stack.get_visible_child_name()
+            if page == "main":
+                self.signature.queue_draw()
+                self.connect_canvas.queue_draw()
+                if self.phase == "connected" and self.connected_at is not None:
+                    elapsed = max(0, int(time.monotonic() - self.connected_at))
+                    text = "%02d:%02d:%02d" % (
+                        elapsed // 3600,
+                        (elapsed % 3600) // 60,
+                        elapsed % 60,
+                    )
+                    if text != self.last_timer_text:
+                        self.last_timer_text = text
+                        self.timer_label.set_text(text)
+                    if self.latency_ms is not None:
+                        latency = "· %d ms" % int(self.latency_ms)
+                    else:
+                        latency = "· -- ms"
+                    if latency != self.last_latency_text:
+                        self.last_latency_text = latency
+                        self.latency_label.set_text(latency)
+        except Exception:
+            pass
+        return True
+
+    # ----- Welcome / navigation --------------------------------------------------
+
+    def on_lets_go(self, button):
+        self.config["welcome_completed"] = True
+        save_config(self.config)
+        self.stack.set_visible_child_name("main")
+        self.update_nav_buttons()
+        self.schedule_auto_update()
+
+    def on_nav_home(self, button):
+        self.close_menu()
+
+    def on_nav_menu(self, button):
+        self.open_menu()
+
+    def open_menu(self):
+        self.show_menu = True
+        self.set_advanced_expanded(False, animate=False)
+        self.refresh_menu_values()
+        self.menu_container.show_all()
+        self.menu_container.show()
+        self.update_nav_buttons()
+
+    def close_menu(self):
+        self.show_menu = False
+        self.menu_container.hide()
+        self.update_nav_buttons()
+
+    def update_nav_buttons(self):
+        for button, active in ((self.nav_home, not self.show_menu), (self.nav_menu, self.show_menu)):
+            context = button.get_style_context()
+            if active:
+                context.add_class("active")
+            else:
+                context.remove_class("active")
+
+    def refresh_menu_values(self):
+        try:
+            self.update_status_label.set_text(self.update_status)
+        except Exception:
+            pass
+
+    def on_scrim_press(self, widget, event):
+        self.close_menu()
+        return True
+
+    def on_close_menu(self, button):
+        self.close_menu()
+
+    def set_advanced_expanded(self, expanded, animate=True):
+        self.advanced_expanded = bool(expanded)
+        self.advanced_revealer.set_reveal_child(self.advanced_expanded)
+        self.advanced_chevron.set_text("▴" if self.advanced_expanded else "▾")
+
+    def on_advanced_toggled(self, button):
+        self.set_advanced_expanded(not self.advanced_expanded)
+
+    # ----- Theme / updates / about actions ---------------------------------------
+
+    def on_theme_clicked(self, button, mode):
+        self.config["theme_mode"] = normalize_theme(mode)
+        save_config(self.config)
+        self.apply_theme()
+
+    def on_auto_update_toggled(self, switch, pspec):
+        self.config["auto_update_check"] = bool(switch.get_active())
+        save_config(self.config)
+
+    def on_check_updates_clicked(self, button):
+        self.check_for_update(silent=False)
+
+    def on_open_releases(self, button):
+        self.open_uri(RELEASES_PAGE)
+
+    def on_open_repo(self, button):
+        self.open_uri(REPO_PAGE)
+
+    def open_uri(self, uri):
+        try:
+            Gtk.show_uri_on_window(self, uri, Gdk.CURRENT_TIME)
+        except Exception:
+            try:
+                Gtk.show_uri(screen=None, uri=uri, timestamp=Gdk.CURRENT_TIME)
+            except Exception:
+                pass
+
+    def on_reset_welcome(self, button):
+        self.config["welcome_completed"] = False
+        save_config(self.config)
+        self.close_menu()
+        self.stack.set_visible_child_name("welcome")
+
+    def schedule_auto_update(self):
+        if self.auto_update_scheduled:
+            return
+        self.auto_update_scheduled = True
+        if not self.config.get("auto_update_check", True):
+            return
+        GLib.timeout_add(1500, self.auto_update_tick)
+
+    def auto_update_tick(self):
+        self.check_for_update(silent=True)
+        return False
+
+    def check_for_update(self, silent=False):
+        self.update_status = "Checking GitHub..."
+        try:
+            self.update_status_label.set_text(self.update_status)
+        except Exception:
+            pass
+        threading.Thread(target=self.update_worker, args=(silent,), daemon=True).start()
+
+    def update_worker(self, silent):
+        info = None
+        try:
+            request = urllib.request.Request(
+                RELEASES_API,
+                headers={
+                    "Accept": "application/vnd.github+json",
+                    "User-Agent": "NetMode-Linux/%s" % CURRENT_VERSION,
+                    "X-GitHub-Api-Version": "2022-11-28",
+                },
+            )
+            with urllib.request.urlopen(request, timeout=8) as response:
+                payload = json.loads(response.read().decode("utf-8"))
+            tag = str(payload.get("tag_name", "")).strip()
+            url = str(payload.get("html_url", "")).strip()
+            if tag:
+                info = (tag, url, compare_versions(tag, CURRENT_VERSION) > 0)
+        except Exception:
+            info = None
+        GLib.idle_add(self.apply_update_result, silent, info)
+
+    def apply_update_result(self, silent, info):
+        if info is None:
+            if silent:
+                self.update_status = "Not checked yet."
+            else:
+                self.update_status = "Could not check for updates."
+        else:
+            tag, url, available = info
+            if available:
+                self.update_status = "Update available: %s" % tag
+                self.show_update_dialog(tag, url)
+            else:
+                self.update_status = "Up to date (%s)." % tag
+        try:
+            self.update_status_label.set_text(self.update_status)
+        except Exception:
+            pass
+        return False
+
+    def show_update_dialog(self, tag, url):
+        dialog = Gtk.MessageDialog(
+            transient_for=self,
+            modal=True,
+            message_type=Gtk.MessageType.INFO,
+            buttons=Gtk.ButtonsType.NONE,
+            text="NetMode %s is ready" % tag,
+        )
+        dialog.format_secondary_text(
+            "A newer version is available on GitHub. Open the download page to get it?"
+        )
+        dialog.add_button("Later", Gtk.ResponseType.CANCEL)
+        dialog.add_button("Update now", Gtk.ResponseType.OK)
+
+        def on_response(dlg, response_id):
+            dlg.destroy()
+            if response_id == Gtk.ResponseType.OK and allowed_update_url(url):
+                self.open_uri(url)
+
+        dialog.connect("response", on_response)
+        dialog.show_all()
+
+    # ----- Advanced options ------------------------------------------------------
+
+    def on_doh_changed(self, entry):
+        self.config["doh_url"] = entry.get_text()
+
+    def on_stepper_changed(self, spin, key, label, prefix, suffix):
+        value = int(spin.get_value())
+        self.config[key] = value
+        label.set_text("%s: %d%s" % (prefix, value, suffix))
+
+    def on_system_proxy_toggled(self, switch, pspec):
+        self.config["system_proxy_enabled"] = bool(switch.get_active())
+
+    def on_save_changes(self, button):
+        validated = validate_doh(self.doh_entry.get_text())
+        self.doh_entry.set_text(validated)
+        self.config["doh_url"] = validated
+        self.config["split_size"] = clamp_int(int(self.split_spin.get_value()), 2, 64, 2)
+        self.config["split_delay_ms"] = clamp_int(int(self.delay_spin.get_value()), 0, 1000, 1)
+        self.config["proxy_port"] = clamp_int(int(self.port_spin.get_value()), 1024, 65535, 8080)
+        self.config["system_proxy_enabled"] = bool(self.system_proxy_switch.get_active())
+        save_config(self.config)
+        self.refresh_status()
+        if self.phase == "connected":
+            self.disconnect()
+            self.schedule_reconnect()
+
+    # ----- Mode ------------------------------------------------------------------
+
+    def on_mode_selected(self, button, mode, popover):
+        try:
+            popover.popdown()
+        except Exception:
+            pass
+        self.select_mode(mode)
+
+    def select_mode(self, mode):
+        mode = normalize_mode(mode)
+        if normalize_mode(self.config.get("mode")) == mode:
+            self.mode_label.set_text(mode_label(mode))
+            return
+        self.config["mode"] = mode
+        save_config(self.config)
+        self.mode_label.set_text(mode_label(mode))
+        if self.phase == "connected":
+            self.disconnect()
+            self.schedule_reconnect()
+
+    def schedule_reconnect(self):
+        if self.reconnect_source is not None:
+            try:
+                GLib.source_remove(self.reconnect_source)
+            except Exception:
+                pass
+        self.reconnect_source = GLib.timeout_add(300, self.reconnect_tick)
+
+    def reconnect_tick(self):
+        self.reconnect_source = None
+        if self.phase not in ("connecting", "connected"):
+            self.connect()
+        return False
+
+    # ----- Engine process + proxy --------------------------------------------------
+
+    def core_binary(self):
+        return find_binary("NETMODE_BIN", ["netmode"])
+
+    def proxy_binary(self):
+        here = os.path.dirname(os.path.abspath(__file__))
+        return find_binary(
+            "NETMODE_PROXY_BIN",
+            ["netmode-proxy"],
+            extra=[os.path.join(here, "netmode-proxy")],
+        )
+
+    def apply_proxy(self, port):
+        proxy = self.proxy_binary()
+        if proxy is None:
+            return False
+        try:
+            result = subprocess.run(
+                [proxy, "on", str(port)],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=6,
+            )
+            return result.returncode == 0
+        except Exception:
+            return False
+
+    def restore_proxy(self):
+        proxy = self.proxy_binary()
+        if proxy is None:
+            return
+        try:
+            subprocess.run(
+                [proxy, "off"],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=6,
+            )
+        except Exception:
+            pass
+
+    def recover_proxy_from_crash(self):
+        if os.path.exists(PROXY_BACKUP_PATH):
+            self.restore_proxy()
+
+    def stop_core(self):
+        process = self.proc
+        self.proc = None
+        if process is None:
+            return
+        try:
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=2)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    try:
+                        process.wait(timeout=1)
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+
+    def set_error(self, message):
+        self.error_message = message
+        self.phase = "error"
+        self.connected_at = None
+        self.latency_ms = None
+        self.refresh_status()
+
+    def on_connect_clicked(self, button):
+        if self.phase in ("connected", "connecting"):
+            self.disconnect()
+        else:
+            self.connect()
+
+    def connect(self):
+        if self.phase in ("connecting", "connected"):
+            return
+        self.phase = "connecting"
+        self.error_message = ""
+        self.refresh_status()
+        self.stop_core()
+        if self.proxy_applied or os.path.exists(PROXY_BACKUP_PATH):
+            self.restore_proxy()
+            self.proxy_applied = False
+        core = self.core_binary()
+        if core is None:
+            self.set_error("The netmode engine was not found. Reinstall the netmode package.")
+            return
+        port = int(self.config["proxy_port"])
+        args = [
+            core,
+            "--mode",
+            normalize_mode(self.config.get("mode")),
+            "--listen",
+            "127.0.0.1:%d" % port,
+            "--doh-url",
+            str(self.config.get("doh_url", DEFAULT_DOH_URL)),
+            "--split-size",
+            str(int(self.config["split_size"])),
+            "--split-delay-ms",
+            str(int(self.config["split_delay_ms"])),
+            "--no-update-check",
+        ]
+        try:
+            self.proc = subprocess.Popen(
+                args,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except Exception as exc:
+            self.set_error("Could not start the proxy engine: %s" % exc)
+            return
+        process = self.proc
+        GLib.timeout_add(350, self.after_start, process)
+
+    def after_start(self, process):
+        if self.proc is not process:
+            return False
+        if process.poll() is not None:
+            self.proc = None
+            self.set_error(
+                "The proxy engine stopped right away. Check the local port %d."
+                % int(self.config["proxy_port"])
+            )
+            return False
+        proxy_error = None
+        use_proxy = bool(self.config.get("system_proxy_enabled", True))
+        if use_proxy and not self.apply_proxy(int(self.config["proxy_port"])):
+            proxy_error = (
+                "The system proxy could not be set. GNOME gsettings is required for the system proxy."
+            )
+        self.proxy_applied = use_proxy and proxy_error is None
+        self.connected_at = time.monotonic()
+        self.latency_ms = None
+        self.phase = "connected"
+        self.start_latency()
+        if proxy_error:
+            self.error_message = proxy_error
+            self.phase = "error"
+        self.refresh_status()
+        return False
+
+    def disconnect(self):
+        self.stop_latency()
+        self.stop_core()
+        if self.proxy_applied or os.path.exists(PROXY_BACKUP_PATH):
+            self.restore_proxy()
+        self.proxy_applied = False
+        self.connected_at = None
+        self.latency_ms = None
+        self.phase = "disconnected"
+        self.error_message = ""
+        self.refresh_status()
+
+    def shutdown_cleanly(self):
+        if self._cleaned_up:
+            return
+        self._cleaned_up = True
+        try:
+            self.stop_latency()
+        except Exception:
+            pass
+        try:
+            self.stop_core()
+        except Exception:
+            pass
+        try:
+            if self.proxy_applied or os.path.exists(PROXY_BACKUP_PATH):
+                self.restore_proxy()
+        except Exception:
+            pass
+        self.proxy_applied = False
+
+    def refresh_status(self):
+        canvas_phase = self.phase if self.phase in ("connecting", "connected") else "disconnected"
+        self.signature.set_phase(canvas_phase)
+        self.connect_canvas.set_phase(canvas_phase)
+        if self.phase == "connected":
+            title = "Connected · %s" % mode_label(self.config.get("mode"))
+        elif self.phase == "connecting":
+            title = "Connecting..."
+        elif self.phase == "error":
+            title = self.error_message or "Not connected..."
+        else:
+            title = "Not connected..."
+        self.status_title.set_text(title)
+        self.status_detail.set_text("Local proxy · 127.0.0.1:%d" % int(self.config["proxy_port"]))
+        connected = self.phase == "connected"
+        self.status_detail.set_opacity(0.72 if connected else 0.0)
+        self.timer_chip.set_opacity(1.0 if connected else 0.0)
+        self.mode_button.set_sensitive(self.phase != "connecting")
+        self.connect_button.set_sensitive(self.phase != "connecting")
+        self.mode_label.set_text(mode_label(self.config.get("mode")))
+        if not connected:
+            self.last_timer_text = ""
+            self.last_latency_text = ""
+            self.timer_label.set_text("00:00:00")
+            self.latency_label.set_text("· -- ms")
+        else:
+            self.last_latency_text = ""
+
+    # ----- Latency ---------------------------------------------------------------
+
+    def start_latency(self):
+        self.stop_latency()
+        self.measure_latency()
+        self.latency_source = GLib.timeout_add_seconds(20, self.on_latency_tick)
+
+    def on_latency_tick(self):
+        if self.phase != "connected":
+            self.latency_source = None
+            return False
+        self.measure_latency()
+        return True
+
+    def stop_latency(self):
+        if self.latency_source is not None:
+            try:
+                GLib.source_remove(self.latency_source)
+            except Exception:
+                pass
+            self.latency_source = None
+
+    def measure_latency(self):
+        if self.phase != "connected":
+            return
+        port = int(self.config["proxy_port"])
+        threading.Thread(target=self.latency_worker, args=(port,), daemon=True).start()
+
+    def latency_worker(self, port):
+        ms = None
+        try:
+            proxy = "http://127.0.0.1:%d" % port
+            opener = urllib.request.build_opener(
+                urllib.request.ProxyHandler({"http": proxy, "https": proxy})
+            )
+            request = urllib.request.Request("https://cp.cloudflare.com/generate_204", method="GET")
+            started = time.monotonic()
+            with opener.open(request, timeout=4) as response:
+                status = getattr(response, "status", None)
+                if status is None:
+                    status = response.getcode()
+                if 200 <= int(status) < 400:
+                    ms = int((time.monotonic() - started) * 1000)
+        except Exception:
+            ms = None
+        GLib.idle_add(self.apply_latency, port, ms)
+
+    def apply_latency(self, port, ms):
+        if self.phase == "connected" and int(self.config["proxy_port"]) == port:
+            self.latency_ms = ms
+        return False
+
+    # ----- Shutdown --------------------------------------------------------------
+
+    def on_signal(self):
+        self.shutting_down = True
+        self.shutdown_cleanly()
+        release_lock(self.lock_handle)
+        self.lock_handle = None
+        try:
+            Gtk.main_quit()
+        except Exception:
+            pass
+        return GLib.SOURCE_REMOVE
+
+    def on_destroy(self, widget):
+        self.shutting_down = True
+        self.shutdown_cleanly()
+        release_lock(self.lock_handle)
+        self.lock_handle = None
+        try:
+            Gtk.main_quit()
+        except Exception:
+            pass
+
+
+def main(argv=None):
+    lock = acquire_lock()
+    if lock is None:
+        sys.stderr.write("NetMode is already running.\n")
+        return 0
+    try:
+        ok, _argv = Gtk.init_check(list(sys.argv if argv is None else argv))
+    except Exception:
+        ok = False
+    if not ok:
+        release_lock(lock)
+        sys.stderr.write(
+            "NetMode GUI needs a graphical desktop session (GTK 3).\n"
+            "Run the netmode CLI in a terminal instead: netmode --mode doh --listen 127.0.0.1:8080\n"
+        )
+        return 1
+    window = NetModeWindow(lock)
+    try:
+        Gtk.main()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        try:
+            window.shutdown_cleanly()
+        except Exception:
+            pass
+        release_lock(window.lock_handle)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

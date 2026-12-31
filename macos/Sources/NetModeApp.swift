@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Foundation
 
 // MARK: - Shared runtime
 
@@ -21,6 +22,272 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 extension UpdateInfo: Identifiable {
     var id: String { latest }
+}
+
+// MARK: - Brand assets
+
+enum BrandAssets {
+    static let logoMark: NSImage? = load("logo-mark")
+    static let welcomeIllustration: NSImage? = load("welcome-illustration")
+
+    private static func load(_ name: String) -> NSImage? {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "png") else {
+            return nil
+        }
+        return NSImage(contentsOf: url)
+    }
+}
+
+// MARK: - Signature line
+
+/// The NetMode signature line: a rounded arch above the logo mark while
+/// disconnected that morphs (in 0.62 s) into a straight mint dashed stream
+/// flowing left to right while connecting or connected.
+///
+/// The geometry is the same 560 x 262 design space used by the Windows and
+/// Android apps.
+struct SignatureLineView: View {
+    enum Phase: Equatable {
+        case disconnected
+        case connecting
+        case connected
+    }
+
+    let phase: Phase
+    let dark: Bool
+    let logo: NSImage?
+
+    // Morph state: lift 1 = rounded arch, 0 = flat straight line.
+    @State private var liftFrom: CGFloat = 1
+    @State private var liftTo: CGFloat = 1
+    @State private var morphStart: Date = Date(timeIntervalSince1970: 0)
+    @State private var flowStart: Date = Date(timeIntervalSince1970: 0)
+    @State private var lastPhase: Phase = .disconnected
+
+    private static let designWidth: CGFloat = 560
+    private static let designHeight: CGFloat = 262
+    private static let baselineY: CGFloat = 238
+    private static let centerX: CGFloat = 280
+    private static let archRadius: CGFloat = 84
+    private static let archHeight: CGFloat = 152
+    private static let shoulder: CGFloat = 46
+    private static let circleK: CGFloat = 0.5523
+    private static let strokeWidth: CGFloat = 5.4
+    private static let dashOn: CGFloat = 15
+    private static let dashOff: CGFloat = 17
+    private static let dashPeriod: CGFloat = 32
+    private static let dashCycleSeconds: Double = 0.82
+    private static let morphSeconds: Double = 0.62
+    private static let breathSeconds: Double = 2.6
+    private static let logoHeight: CGFloat = 106
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: false)) { timeline in
+            GeometryReader { geo in
+                let size = geo.size
+                let scale = min(size.width / Self.designWidth, size.height / Self.designHeight)
+                let originX = (size.width - Self.designWidth * scale) / 2
+                let originY = (size.height - Self.designHeight * scale) / 2
+                ZStack(alignment: .topLeading) {
+                    Canvas { context, canvasSize in
+                        draw(context: &context, size: canvasSize, date: timeline.date)
+                    }
+                    logoView(scale: scale, originX: originX, originY: originY)
+                }
+            }
+        }
+        .onAppear { retarget(phase, now: Date()) }
+        .onChange(of: phase) { newPhase in retarget(newPhase, now: Date()) }
+    }
+
+    @ViewBuilder
+    private func logoView(scale: CGFloat, originX: CGFloat, originY: CGFloat) -> some View {
+        let boxHeight = Self.logoHeight * scale
+        let centerX = originX + Self.centerX * scale
+        let centerY = originY + (Self.baselineY - 2 - Self.logoHeight / 2) * scale
+        if let image = logo, image.size.height > 0 {
+            let aspect = image.size.width / image.size.height
+            Image(nsImage: image)
+                .resizable()
+                .interpolation(.high)
+                .frame(width: boxHeight * aspect, height: boxHeight)
+                .position(x: centerX, y: centerY)
+        } else {
+            Image(systemName: "lock.shield.fill")
+                .font(.system(size: max(16, 46 * scale)))
+                .foregroundColor(Color(hex: dark ? 0x2CE59B : 0x3DF56D))
+                .position(x: centerX, y: centerY)
+        }
+    }
+
+    private func retarget(_ newPhase: Phase, now: Date) {
+        let current = currentLift(at: now)
+        let target: CGFloat = newPhase == .disconnected ? 1 : 0
+        if abs(current - target) > 0.0001 {
+            liftFrom = current
+            liftTo = target
+            morphStart = now
+        } else {
+            liftFrom = target
+            liftTo = target
+        }
+        if newPhase != .disconnected && lastPhase == .disconnected {
+            flowStart = now
+        }
+        lastPhase = newPhase
+    }
+
+    private func currentLift(at date: Date) -> CGFloat {
+        let elapsed = date.timeIntervalSince(morphStart)
+        if elapsed <= 0 { return liftFrom }
+        let progress = min(1.0, elapsed / Self.morphSeconds)
+        return liftFrom + (liftTo - liftFrom) * CGFloat(Self.easeMorph(progress))
+    }
+
+    private func flowPhase(at date: Date) -> CGFloat {
+        let elapsed = max(0, date.timeIntervalSince(flowStart))
+        let position = elapsed.truncatingRemainder(dividingBy: Self.dashCycleSeconds) / Self.dashCycleSeconds
+        return -CGFloat(position) * Self.dashPeriod
+    }
+
+    private func draw(context: inout GraphicsContext, size: CGSize, date: Date) {
+        let scale = min(size.width / Self.designWidth, size.height / Self.designHeight)
+        guard scale > 0 else { return }
+        let originX = (size.width - Self.designWidth * scale) / 2
+        let originY = (size.height - Self.designHeight * scale) / 2
+        let path = Self.linePath(lift: currentLift(at: date))
+
+        context.translateBy(x: originX, y: originY)
+        context.scaleBy(x: scale, y: scale)
+
+        // 1) Soft glow behind the line.
+        let glowColor: Color
+        let glowAlpha: Double
+        switch phase {
+        case .disconnected:
+            let fraction = date.timeIntervalSinceReferenceDate
+                .truncatingRemainder(dividingBy: Self.breathSeconds) / Self.breathSeconds
+            let breathe = 0.5 + 0.5 * sin(2 * Double.pi * fraction)
+            glowColor = Color(hex: dark ? 0xE8F1FA : 0xFFFFFF)
+            glowAlpha = 0.16 + 0.20 * breathe
+        case .connecting:
+            glowColor = Color(hex: dark ? 0x8FF0C8 : 0xD9FFE6)
+            glowAlpha = 120.0 / 255.0
+        case .connected:
+            glowColor = Color(hex: dark ? 0x2CE59B : 0x3DF56D)
+            glowAlpha = 110.0 / 255.0
+        }
+        context.stroke(
+            path,
+            with: .color(glowColor.opacity(glowAlpha)),
+            style: StrokeStyle(lineWidth: Self.strokeWidth * 2.8, lineCap: .round, lineJoin: .round)
+        )
+
+        // 2) Main line.
+        if phase == .disconnected {
+            let lineColor = Color(hex: dark ? 0xE8F1FA : 0xFFFFFF, alpha: 245.0 / 255.0)
+            context.stroke(
+                path,
+                with: .color(lineColor),
+                style: StrokeStyle(lineWidth: Self.strokeWidth, lineCap: .round, lineJoin: .round)
+            )
+        } else {
+            let edge = Color(hex: dark ? 0xE8F1FA : 0xFFFFFF)
+            let soft = Color(hex: dark ? 0x8FF0C8 : 0xDBFFE8)
+            let core = Color(hex: dark ? 0x2CE59B : 0x5CF98A)
+            let gradient = Gradient(stops: [
+                Gradient.Stop(color: edge, location: 0.0),
+                Gradient.Stop(color: soft, location: 0.2),
+                Gradient.Stop(color: core, location: 0.5),
+                Gradient.Stop(color: soft, location: 0.8),
+                Gradient.Stop(color: edge, location: 1.0)
+            ])
+            let shading = GraphicsContext.Shading.linearGradient(
+                gradient,
+                startPoint: CGPoint(x: 0, y: Self.baselineY),
+                endPoint: CGPoint(x: Self.designWidth, y: Self.baselineY)
+            )
+            context.stroke(
+                path,
+                with: shading,
+                style: StrokeStyle(
+                    lineWidth: Self.strokeWidth,
+                    lineCap: .round,
+                    lineJoin: .round,
+                    dash: [Self.dashOn, Self.dashOff],
+                    dashPhase: flowPhase(at: date)
+                )
+            )
+        }
+    }
+
+    private static func linePath(lift: CGFloat) -> Path {
+        let xl = centerX - archRadius
+        let xr = centerX + archRadius
+        func y(_ height: CGFloat) -> CGFloat { baselineY - lift * height }
+
+        var path = Path()
+        path.move(to: CGPoint(x: 0, y: y(0)))
+        path.addLine(to: CGPoint(x: xl - shoulder, y: y(0)))
+        path.addCurve(
+            to: CGPoint(x: xl, y: y(shoulder)),
+            control1: CGPoint(x: xl - shoulder * 0.45, y: y(0)),
+            control2: CGPoint(x: xl, y: y(shoulder * 0.45))
+        )
+        path.addLine(to: CGPoint(x: xl, y: y(archHeight - archRadius)))
+        path.addCurve(
+            to: CGPoint(x: centerX, y: y(archHeight)),
+            control1: CGPoint(x: xl, y: y(archHeight - archRadius + archRadius * circleK)),
+            control2: CGPoint(x: centerX - archRadius * circleK, y: y(archHeight))
+        )
+        path.addCurve(
+            to: CGPoint(x: xr, y: y(archHeight - archRadius)),
+            control1: CGPoint(x: centerX + archRadius * circleK, y: y(archHeight)),
+            control2: CGPoint(x: xr, y: y(archHeight - archRadius + archRadius * circleK))
+        )
+        path.addLine(to: CGPoint(x: xr, y: y(shoulder)))
+        path.addCurve(
+            to: CGPoint(x: xr + shoulder, y: y(0)),
+            control1: CGPoint(x: xr, y: y(shoulder * 0.45)),
+            control2: CGPoint(x: xr + shoulder * 0.45, y: y(0))
+        )
+        path.addLine(to: CGPoint(x: designWidth, y: y(0)))
+        return path
+    }
+
+    /// Cubic-bezier(0.65, 0, 0.35, 1) easing, solved the same way as the web UI.
+    private static func easeMorph(_ p: Double) -> Double {
+        if p <= 0 { return 0 }
+        if p >= 1 { return 1 }
+        let x1 = 0.65, y1 = 0.0, x2 = 0.35, y2 = 1.0
+        let cx = 3 * x1
+        let bx = 3 * (x2 - x1) - cx
+        let ax = 1 - cx - bx
+        let cy = 3 * y1
+        let by = 3 * (y2 - y1) - cy
+        let ay = 1 - cy - by
+        func sampleX(_ t: Double) -> Double { ((ax * t + bx) * t + cx) * t }
+        func sampleY(_ t: Double) -> Double { ((ay * t + by) * t + cy) * t }
+        func sampleDX(_ t: Double) -> Double { (3 * ax * t + 2 * bx) * t + cx }
+        var x = p
+        for _ in 0..<8 {
+            let err = sampleX(x) - p
+            if abs(err) < 1e-6 { return sampleY(x) }
+            let d = sampleDX(x)
+            if abs(d) < 1e-6 { break }
+            x -= err / d
+        }
+        var lo = 0.0
+        var hi = 1.0
+        x = p
+        for _ in 0..<24 {
+            let v = sampleX(x)
+            if abs(v - p) < 1e-6 { break }
+            if v < p { lo = x } else { hi = x }
+            x = (lo + hi) / 2
+        }
+        return sampleY(x)
+    }
 }
 
 // MARK: - Palette
@@ -199,30 +466,38 @@ struct RootView: View {
 
     // MARK: Main layer
 
+    private var signaturePhase: SignatureLineView.Phase {
+        switch engine.phase {
+        case .connected: return .connected
+        case .connecting: return .connecting
+        default: return .disconnected
+        }
+    }
+
     private var mainLayer: some View {
         ZStack {
             palette.background.ignoresSafeArea()
             VStack(spacing: 0) {
-                Image(systemName: "lock.shield.fill")
-                    .font(.system(size: 40))
-                    .foregroundColor(palette.onSky)
-                    .padding(.top, 28)
-                Text("NET. Mode")
-                    .font(.system(size: 17, weight: .bold))
-                    .tracking(2.2)
-                    .foregroundColor(palette.onSky)
-                    .padding(.top, 6)
+                brandHeader
 
-                Spacer(minLength: 8)
+                Spacer(minLength: 4)
                 ScrollView {
-                    VStack(spacing: 14) {
+                    VStack(spacing: 10) {
+                        SignatureLineView(
+                            phase: signaturePhase,
+                            dark: palette.dark,
+                            logo: BrandAssets.logoMark
+                        )
+                        .frame(height: 132)
+                        .frame(maxWidth: 520)
+                        .padding(.horizontal, 16)
                         statusArea
                         connectButton
                         modePicker
                         timerPill
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
+                    .padding(.vertical, 8)
                 }
                 Spacer(minLength: 0)
 
@@ -241,12 +516,35 @@ struct RootView: View {
         }
     }
 
+    private var brandHeader: some View {
+        VStack(spacing: 4) {
+            if let logo = BrandAssets.logoMark {
+                Image(nsImage: logo)
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 46, height: 52)
+            } else {
+                Image(systemName: "lock.shield.fill")
+                    .font(.system(size: 34))
+                    .foregroundColor(palette.onSky)
+            }
+            Text("NET. Mode")
+                .font(.system(size: 17, weight: .bold))
+                .tracking(2.2)
+                .foregroundColor(palette.onSky)
+        }
+        .padding(.top, 12)
+    }
+
     private var statusArea: some View {
         VStack(spacing: 5) {
             Text(statusTitle)
                 .font(.system(size: 22, weight: .bold))
                 .foregroundColor(palette.ink)
-            Text("Local proxy · 127.0.0.1:\(engine.config.proxyPort)")
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 24)
+            Text("Local proxy · 127.0.0.1:\(String(engine.config.proxyPort))")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundColor(palette.ink.opacity(engine.isConnected ? 0.72 : 0))
         }
@@ -279,9 +577,17 @@ struct RootView: View {
                     .stroke(engine.isConnected ? palette.mint : palette.ink.opacity(0.32), lineWidth: engine.isConnected ? 3 : 1.6)
                     .frame(width: 166, height: 166)
                 VStack(spacing: 6) {
-                    Image(systemName: "lock.shield.fill")
-                        .font(.system(size: 44))
-                        .foregroundColor(palette.mint)
+                    if let logo = BrandAssets.logoMark {
+                        Image(nsImage: logo)
+                            .resizable()
+                            .interpolation(.high)
+                            .aspectRatio(contentMode: .fit)
+                            .frame(width: 48, height: 55)
+                    } else {
+                        Image(systemName: "lock.shield.fill")
+                            .font(.system(size: 44))
+                            .foregroundColor(palette.mint)
+                    }
                     Text(connectLabel)
                         .font(.system(size: 22, weight: .bold))
                         .foregroundColor(engine.isConnected ? (palette.dark ? palette.onSky : Color(hex: 0x0A3A26)) : palette.ink)
@@ -318,8 +624,11 @@ struct RootView: View {
             .padding(.vertical, 10)
             .background(Capsule().fill(palette.pill))
             .overlay(Capsule().stroke(palette.onSky.opacity(0.5), lineWidth: 1))
+            .contentShape(Capsule())
         }
         .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .buttonStyle(.plain)
         .fixedSize()
         .disabled(engine.phase == .connecting)
     }
@@ -384,28 +693,41 @@ struct RootView: View {
 
     private var welcomeLayer: some View {
         VStack(spacing: 0) {
-            Spacer()
-            Image(systemName: "lock.shield.fill")
-                .font(.system(size: 92))
-                .foregroundColor(Color(hex: 0x3DF56D))
+            Spacer(minLength: 12)
+            if let illustration = BrandAssets.welcomeIllustration {
+                Image(nsImage: illustration)
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(contentMode: .fit)
+                    .frame(maxWidth: 440, maxHeight: 300)
+                    .padding(.horizontal, 28)
+            } else {
+                Image(systemName: "lock.shield.fill")
+                    .font(.system(size: 92))
+                    .foregroundColor(Color(hex: 0x3DF56D))
+            }
             Text("Welcome to Net. MODE")
                 .font(.system(size: 34, weight: .heavy))
                 .foregroundColor(Color(hex: 0x0B0F19))
-                .padding(.top, 22)
+                .padding(.top, 18)
             Text("Private DNS and safer connections, one simple button.")
                 .font(.system(size: 15))
                 .foregroundColor(Color(hex: 0x4A5D8C))
                 .padding(.top, 10)
-            Spacer()
-            Button("Let's Go") {
+            Spacer(minLength: 12)
+            Button {
                 engine.config.welcomeCompleted = true
                 engine.saveConfig()
+            } label: {
+                Text("Let's Go")
+                    .font(.system(size: 22, weight: .bold))
+                    .foregroundColor(.white)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 18)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: 0x102A7C)))
+                    .contentShape(RoundedRectangle(cornerRadius: 12))
             }
-            .font(.system(size: 22, weight: .bold))
-            .foregroundColor(.white)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 18)
-            .background(RoundedRectangle(cornerRadius: 12).fill(Color(hex: 0x102A7C)))
+            .buttonStyle(.plain)
             .padding(.horizontal, 40)
             .padding(.bottom, 36)
         }
@@ -582,17 +904,17 @@ struct RootView: View {
                     ))
                     Text("The DNS-over-HTTPS server used to look up website addresses. The default works everywhere.")
                         .font(.system(size: 11.5)).foregroundColor(palette.muted)
-                    Stepper("SNI split pieces: \(engine.config.splitSize)", value: Binding(
+                    Stepper("SNI split pieces: \(String(engine.config.splitSize))", value: Binding(
                         get: { engine.config.splitSize },
                         set: { engine.config.splitSize = min(64, max(2, $0)) }
                     ), in: 2...64)
                     .foregroundColor(palette.ink)
-                    Stepper("Split delay: \(engine.config.splitDelayMs) ms", value: Binding(
+                    Stepper("Split delay: \(String(engine.config.splitDelayMs)) ms", value: Binding(
                         get: { engine.config.splitDelayMs },
                         set: { engine.config.splitDelayMs = min(1000, max(0, $0)) }
                     ), in: 0...1000, step: 1)
                     .foregroundColor(palette.ink)
-                    Stepper("Local port (127.0.0.1): \(engine.config.proxyPort)", value: Binding(
+                    Stepper("Local port (127.0.0.1): \(String(engine.config.proxyPort))", value: Binding(
                         get: { engine.config.proxyPort },
                         set: { engine.config.proxyPort = min(65535, max(1024, $0)) }
                     ), in: 1024...65535, step: 1)

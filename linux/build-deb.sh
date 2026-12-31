@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Builds NetMode Debian/Ubuntu .deb packages (amd64 and arm64) from the Go core.
+# Builds NetMode Debian/Ubuntu .deb packages (amd64 and arm64) from the Go core,
+# the native GTK 3 desktop GUI and the GNOME proxy helper.
 #
 # Usage:
 #   linux/build-deb.sh             # builds both netmode_<version>_amd64.deb and arm64
@@ -28,6 +29,17 @@ go_arch() {
 
 mkdir -p "$DIST"
 
+if command -v python3 >/dev/null 2>&1; then
+  echo "==> Syntax-checking the GTK 3 desktop app"
+  python3 - <<'PY' "$ROOT/linux/netmode-gui"
+import sys
+
+path = sys.argv[1]
+with open(path, "r", encoding="utf-8") as handle:
+    compile(handle.read(), path, "exec")
+PY
+fi
+
 for ARCH in "${ARCHES[@]}"; do
   GOARCH="$(go_arch "$ARCH")"
   PKG="$WORK/netmode_${VERSION}_${ARCH}"
@@ -37,6 +49,7 @@ for ARCH in "${ARCHES[@]}"; do
            "$PKG/usr/local/bin" \
            "$PKG/usr/lib/systemd/user" \
            "$PKG/usr/share/applications" \
+           "$PKG/usr/share/netmode/assets" \
            "$PKG/usr/share/icons/hicolor/256x256/apps" \
            "$PKG/usr/share/doc/netmode"
 
@@ -47,10 +60,14 @@ for ARCH in "${ARCHES[@]}"; do
   )
   chmod 0755 "$PKG/usr/local/bin/netmode"
 
+  install -m 0755 "$ROOT/linux/netmode-gui" "$PKG/usr/local/bin/netmode-gui"
   install -m 0755 "$ROOT/linux/netmode-proxy" "$PKG/usr/local/bin/netmode-proxy"
   install -m 0644 "$ROOT/linux/netmode.service" "$PKG/usr/lib/systemd/user/netmode.service"
   install -m 0644 "$ROOT/linux/netmode.desktop" "$PKG/usr/share/applications/netmode.desktop"
   install -m 0644 "$ROOT/docs/assets/icon-256.png" "$PKG/usr/share/icons/hicolor/256x256/apps/netmode.png"
+  install -m 0644 "$ROOT/docs/assets/welcome-illustration.png" "$PKG/usr/share/netmode/assets/welcome-illustration.png"
+  install -m 0644 "$ROOT/docs/assets/logo-mark.png" "$PKG/usr/share/netmode/assets/logo-mark.png"
+  install -m 0644 "$ROOT/docs/assets/icon-256.png" "$PKG/usr/share/netmode/assets/icon-256.png"
   install -m 0644 "$ROOT/linux/README.md" "$PKG/usr/share/doc/netmode/README.md"
 
   SIZE_KB="$(du -sk "$PKG" | awk '{print $1}')"
@@ -63,13 +80,15 @@ Architecture: ${ARCH}
 Maintainer: anormal-kim <https://github.com/anormal-kim/NetMode>
 Installed-Size: ${SIZE_KB}
 Depends: libc6
+Recommends: python3, python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, python3-cairo
 Homepage: https://github.com/anormal-kim/NetMode
 Description: Local DNS-over-HTTPS and TLS privacy proxy
  NetMode runs a loopback-only HTTP CONNECT proxy on 127.0.0.1:8080 with
  three modes: doh (DNS-over-HTTPS), split (SNI ClientHello splitting) and
  ech (HTTPS/SVCB ECH advertisement check). This package installs the
- netmode CLI, a systemd user service template (netmode.service), a GNOME
- proxy toggle helper (netmode-proxy), a desktop entry and an icon.
+ netmode CLI, the native GTK 3 desktop app (netmode-gui), a systemd user
+ service template (netmode.service), a GNOME proxy toggle helper
+ (netmode-proxy), a desktop entry and icons.
 EOF
   chmod 0644 "$PKG/DEBIAN/control"
 

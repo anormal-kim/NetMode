@@ -46,6 +46,15 @@ chmod +x "$APP/Contents/MacOS/NetMode"
 echo "==> Info.plist"
 cp "$ROOT/macos/Info.plist" "$APP/Contents/Info.plist"
 
+echo "==> Brand assets"
+for ASSET in welcome-illustration.png logo-mark.png; do
+  if [ -f "$ROOT/docs/assets/$ASSET" ]; then
+    cp "$ROOT/docs/assets/$ASSET" "$APP/Contents/Resources/$ASSET"
+  else
+    echo "warning: missing docs/assets/$ASSET" >&2
+  fi
+done
+
 echo "==> App icon"
 ICON_SRC="$ROOT/docs/assets/icon-256.png"
 if [ -f "$ICON_SRC" ]; then

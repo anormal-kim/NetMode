@@ -1,9 +1,10 @@
 [Desktop Entry]
 Type=Application
 Name=NetMode
-Comment=Toggle the NetMode local privacy proxy for this GNOME session
-Exec=netmode-proxy toggle
+Comment=Local DNS-over-HTTPS and TLS privacy proxy
+Exec=/usr/local/bin/netmode-gui
 Icon=netmode
-Terminal=true
+Terminal=false
 Categories=Network;Utility;
 Keywords=NetMode;proxy;doh;dns;privacy;
+StartupWMClass=netmode-gui

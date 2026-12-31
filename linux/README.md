@@ -1,8 +1,14 @@
 # NetMode for Linux
 
 NetMode's Go core is a self-contained static binary for Linux (`amd64` and
-`arm64`). This folder adds a Debian/Ubuntu `.deb` package with:
+`arm64`). This folder adds a native GTK 3 desktop app and a Debian/Ubuntu
+`.deb` package with:
 
+- `/usr/local/bin/netmode-gui` — the native **GTK 3 desktop GUI** (Python 3 +
+  PyGObject, Cairo drawing, zero Chromium wrapper). It shows the NetMode
+  welcome screen, the animated signature line, the circular Connect button,
+  the 3-mode pill, the live timer and the menu drawer, and it drives the
+  bundled engine and GNOME proxy helper for you.
 - `/usr/local/bin/netmode` — the NetMode CLI proxy engine
   (`--mode doh|split|ech`, `--listen 127.0.0.1:8080`, `--doh-url`,
   `--split-size`, `--split-delay-ms`, `--check <domain>`, `--version`, `--help`)
@@ -11,11 +17,15 @@ NetMode's Go core is a self-contained static binary for Linux (`amd64` and
   previous settings from `~/.config/netmode/proxy-backup`
 - `/usr/lib/systemd/user/netmode.service` — systemd **user** service template
 - `/usr/share/applications/netmode.desktop` — desktop entry
+  (`Exec=/usr/local/bin/netmode-gui`, `Terminal=false`, `Icon=netmode`)
 - `/usr/share/icons/hicolor/256x256/apps/netmode.png` — application icon
+- `/usr/share/netmode/assets/` — `welcome-illustration.png`, `logo-mark.png`
+  and `icon-256.png` used by the desktop app
 
 Defaults match every other platform: mode `doh`, DoH server
 `https://cloudflare-dns.com/dns-query`, local proxy `127.0.0.1:8080`, SNI split
-2 pieces, 1 ms delay. No logs, no telemetry, no telemetry endpoints.
+2 pieces, 1 ms delay. Settings live in `~/.config/netmode/config.json`. No
+logs, no telemetry, no telemetry endpoints.
 
 ## Build
 
@@ -38,7 +48,47 @@ sudo dpkg -i netmode_0.4.3_amd64.deb     # or arm64 on ARM machines
 netmode --version
 ```
 
-## Usage
+The `.deb` recommends the standard desktop packages the GUI uses:
+`python3`, `python3-gi`, `python3-gi-cairo`, `gir1.2-gtk-3.0` and
+`python3-cairo`. They ship with Ubuntu and Debian GNOME desktops; on a minimal
+system install them with:
+
+```bash
+sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-cairo
+```
+
+## Desktop app (GUI)
+
+Start **NetMode** from your application menu, or run:
+
+```bash
+netmode-gui
+```
+
+The app opens on the welcome screen the first time. Press **Let's Go**, pick a
+mode (`DoH`, `SNI Split` or `ECH`) and press the big circular **Connect**
+button. While connected you get a live timer with a latency reading in ms, and
+the signature line above the logo flows as a mint dashed stream.
+
+- **Theme** — `Light` (classic sky blue), `Dark` (sky-night palette) or
+  `System` (follows the GNOME desktop colour scheme).
+- **Menu** (bottom bar) — Theme, `Auto-check updates on launch`, `Check for
+  updates`, `Open Releases`, `Reset Welcome Screen`, About, and the collapsed
+  **Advanced options**: DoH server URL, SNI split pieces, split delay, local
+  port and the GNOME system proxy toggle. Press **Save changes** to apply;
+  if you are connected the app reconnects with the new settings.
+- **System proxy** — when enabled, the app calls
+  `netmode-proxy on <port>` on connect and `netmode-proxy off` on disconnect,
+  quit, `SIGINT` or `SIGTERM`. A leftover backup in
+  `~/.config/netmode/proxy-backup` (for example after a crash) is restored on
+  the next launch.
+- **Single instance** — a lock file in `~/.config/netmode/gui.lock` keeps a
+  second copy from starting, and the engine child process is stopped cleanly
+  when the window closes.
+- **No display / no GTK** — in a headless terminal the app exits with a short
+  message and points you to the `netmode` CLI below.
+
+## CLI fallback
 
 Run the proxy in the foreground:
 
@@ -77,7 +127,5 @@ sudo dpkg -r netmode
 
 ## Automated builds
 
-`downloads/NetMode-linux-workflow.yml` is a GitHub Actions workflow that builds
-the `.deb` packages and a `tar.gz` of the binaries on `ubuntu-latest` and
-uploads them as artifacts. Upload it from the GitHub web UI (the connected
-GitHub token cannot push `.github/workflows/*`).
+`.github/workflows/linux-build.yml` builds the `.deb` packages and the
+`tar.gz` archives on `ubuntu-latest` and uploads them as artifacts.
