@@ -709,6 +709,93 @@ section[id] { scroll-margin-top: calc(var(--header-h) + 12px); }
 .trust-text span { font-size: .82rem; font-weight: 500; color: var(--muted-2); }
 
 /* ==========================================================================
+   Full-device TUN tunnel band (v0.5.0)
+   ========================================================================== */
+
+.tunnel-band {
+  background: linear-gradient(180deg, #F6FBFF 0%, #E9F4FF 100%);
+  padding-top: 84px;
+  padding-bottom: 84px;
+  border-top: 1px solid rgba(15, 39, 74, .05);
+  border-bottom: 1px solid rgba(15, 39, 74, .05);
+}
+.tunnel-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  align-items: stretch;
+}
+.tunnel-card {
+  padding: 26px 24px 24px;
+  border-radius: 24px;
+  background: #fff;
+  border: 1px solid rgba(15, 39, 74, .08);
+  box-shadow: 0 24px 48px -36px rgba(15, 39, 74, .45);
+}
+.tunnel-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-size: .74rem;
+  font-weight: 600;
+  color: #17407A;
+  background: #E3F1FF;
+  border: 1px solid rgba(47, 109, 184, .18);
+}
+.tunnel-pill-mint {
+  color: #0B4A2A;
+  background: #D8FFE4;
+  border-color: rgba(30, 212, 90, .32);
+}
+.tunnel-card h3 {
+  margin: 16px 0 0;
+  font-size: 1.18rem;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  color: var(--navy);
+}
+.tunnel-card p {
+  margin: 10px 0 0;
+  font-size: .93rem;
+  line-height: 1.58;
+  color: var(--muted);
+}
+.tunnel-card code,
+.tunnel-points code {
+  font-family: var(--mono);
+  font-size: .86em;
+}
+.tunnel-points {
+  list-style: none;
+  margin: 22px 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 22px;
+}
+.tunnel-points li {
+  position: relative;
+  padding-left: 22px;
+  font-size: .92rem;
+  line-height: 1.5;
+  color: #35557B;
+}
+.tunnel-points li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: .42em;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--mint);
+  box-shadow: 0 0 0 3px rgba(61, 245, 109, .2);
+}
+.tunnel-honest { margin-top: 22px; }
+
+/* ==========================================================================
    Why NetMode
    ========================================================================== */
 
@@ -1392,6 +1479,8 @@ code {
 .trust-grid .reveal:nth-child(4) { --reveal-delay: 210ms; }
 .trust-grid .reveal:nth-child(5) { --reveal-delay: 280ms; }
 .trust-grid .reveal:nth-child(6) { --reveal-delay: 350ms; }
+.tunnel-grid .reveal:nth-child(2) { --reveal-delay: 70ms; }
+.tunnel-grid .reveal:nth-child(3) { --reveal-delay: 140ms; }
 .feature-list li:nth-child(2) { --reveal-delay: 50ms; }
 .feature-list li:nth-child(3) { --reveal-delay: 100ms; }
 .feature-list li:nth-child(4) { --reveal-delay: 150ms; }
@@ -1418,6 +1507,7 @@ code {
   .download-grid { grid-template-columns: 1fr; max-width: 640px; }
 
   .trust-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tunnel-grid { grid-template-columns: 1fr; max-width: 640px; margin-inline: auto; }
   .steps { grid-template-columns: 1fr; }
   .step:not(:last-child)::after { display: none; }
   .modes-grid { grid-template-columns: 1fr; }
@@ -1451,6 +1541,7 @@ code {
   .checksum .copy-btn { align-self: center; }
 
   .trust-grid { grid-template-columns: 1fr; }
+  .tunnel-points { grid-template-columns: 1fr; }
   .why-grid { grid-template-columns: 1fr; }
   .why-card { padding: 22px 20px; }
   .step { padding: 22px 18px; }

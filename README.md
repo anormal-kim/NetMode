@@ -2,7 +2,7 @@
 
 [![Build](https://github.com/anormal-kim/NetMode/actions/workflows/build.yml/badge.svg)](https://github.com/anormal-kim/NetMode/actions/workflows/build.yml)
 
-**A mode-selectable network utility** — one dependency-free Go core with native Windows, Android and Linux apps (a C# / .NET 8 WPF desktop app, a Kotlin Android app, and a GTK 3 Linux desktop app in `.deb` packages), for DNS-over-HTTPS, TLS ClientHello (SNI) splitting, and ECH advertisement checks.
+**A mode-selectable network utility** — one shared Go core (standard library plus the Apache-2.0 gVisor netstack for the full-device TUN tunnel) with native Windows, Android and Linux apps (a C# / .NET 8 WPF desktop app, a Kotlin Android app, and a GTK 3 Linux desktop app in `.deb` packages), for DNS-over-HTTPS, TLS ClientHello (SNI) splitting, and ECH advertisement checks.
 
 **Website:** [https://netmode.dpdns.org](https://netmode.dpdns.org) — source in [`docs/`](docs/) (static HTML/CSS/JS, no trackers).
 
@@ -16,28 +16,34 @@
 
 > **v0.4.3** brought a faster `core/` (in-memory DNS TTL cache, parallel A + AAAA DoH lookups, Happy Eyeballs dialing, tuned HTTP/2 DoH connection pool, TCP_NODELAY, pooled 256 KiB relay buffers and a 1 ms default SNI split delay), a **Light / Dark / System** theme across Android and Windows WPF, a cleaner everyday-user menu with a collapsed **Advanced options** section, a silent launch-time auto-update check on Windows and Android (with an off toggle), the first **Linux `.deb`** packages (amd64 / arm64) and the first **macOS disk image** (`NetMode-macOS.dmg`, universal, ad-hoc signed).
 
-> **v0.4.4 (latest release)** focuses on **Windows, Android and Linux**. The Linux `.deb` packages now ship a **native GTK 3 desktop GUI** (`netmode-gui`: welcome screen, Light / Dark / System themes, animated Cairo signature line, the three modes, live timer with milliseconds, collapsed **Advanced options** and GNOME proxy restore, with the CLI fallback preserved), and every platform reports `0.4.4` (Android `versionCode 4`, `versionName 0.4.4`). **macOS support is sunset after v0.4.3** — the legacy `NetMode-macOS.dmg` stays in the v0.4.3 release and is no longer updated.
+> **v0.4.4** focuses on **Windows, Android and Linux**. The Linux `.deb` packages now ship a **native GTK 3 desktop GUI** (`netmode-gui`: welcome screen, Light / Dark / System themes, animated Cairo signature line, the three modes, live timer with milliseconds, collapsed **Advanced options** and GNOME proxy restore, with the CLI fallback preserved), and every platform reports `0.4.4` (Android `versionCode 4`, `versionName 0.4.4`). **macOS support is sunset after v0.4.3** — the legacy `NetMode-macOS.dmg` stays in the v0.4.3 release and is no longer updated.
 
-## Latest Release — v0.4.4
+> **v0.5.0 (latest release)** adds a **full-device TUN tunnel** to all three platforms — **Windows (Wintun), Android (`VpnService` `0.0.0.0/0` + `::/0`), and Linux (`/dev/net/tun`)** — built on one shared Go engine (`core/tunnel`, gVisor netstack, Apache-2.0). DNS (UDP/TCP port 53) is answered through the cached DoH resolver (`10.0.0.2`), TCP flows are re-dialed through the selected mode (DoH dial, SNI Split on TCP 443, ECH advertisement check), and other UDP (games, QUIC, voice) is relayed through protected sockets. Counters are memory-only and nothing is logged or written to disk. Every platform reports `0.5.0` (Android `versionCode 5`, `versionName 0.5.0`), and a new `THIRD_PARTY_NOTICES.md` records the **commercial-safe** license audit — **zero GPL/AGPL/LGPL/NC dependencies**. **Honest testing note:** real-device TUN runtime verification (a physical Android phone, Windows with `wintun.dll`, and a Linux kernel TUN interface) is still pending; every build passes CI and the HTTP proxy fallback stays available.
 
-[Release page](https://github.com/anormal-kim/NetMode/releases/tag/v0.4.4) · [Website](https://netmode.dpdns.org)
+## Latest Release — v0.5.0
+
+[Release page](https://github.com/anormal-kim/NetMode/releases/tag/v0.5.0) · [Website](https://netmode.dpdns.org)
 
 | Platform | Asset | Size | SHA-256 |
 | --- | --- | --- | --- |
-| Android 10+ (release-signed, versionCode `4`, versionName `0.4.4`) | `NetMode.apk` | 17,629,176 bytes (16.81 MiB) | `7b58f075bfabbf48d4ba0fe4575481535e90826434725779fe989ef6567cd48a` |
-| Windows 10/11 (x64) | `NetMode-Setup.exe` | 50,120,309 bytes (47.80 MiB) | `ae6c309035997a2456b086e48669b7394607e5c88148e48172df00b5f44c35e2` |
-| Linux amd64 (Debian / Ubuntu, native GTK 3 GUI) | `netmode_0.4.4_amd64.deb` | 2,770,400 bytes (2.64 MiB) | `a2c2d75c6771927fa11ba36cebcc5abb7a83316e933205c7afb6acfeb197ec62` |
-| Linux arm64 (Debian / Ubuntu, native GTK 3 GUI) | `netmode_0.4.4_arm64.deb` | 2,430,280 bytes (2.32 MiB) | `166530c40d12bd51b5f38f4cf11ffaa932940018a45b63c276cf362b92e9a83f` |
+| Android 10+ (release-signed, versionCode `5`, versionName `0.5.0`) | `NetMode.apk` | 23,147,176 bytes (22.07 MiB) | `dd90fbf05ff476b414a4315cbabdf634475be226d6bed41286ff072588974b6c` |
+| Windows 10/11 (x64) | `NetMode-Setup.exe` | 50,975,904 bytes (48.61 MiB) | `8a89d2084cc4d3182ebd861756fc0b2753dca96ab9aabaceb5149bf5650bc7a6` |
+| Linux amd64 (Debian / Ubuntu, native GTK 3 GUI + TUN) | `netmode_0.5.0_amd64.deb` | 3,500,200 bytes (3.34 MiB) | `98f07124cf5b33451a19c995f8b1eb12b157016125169b3d45bdfac4c07ab6f6` |
+| Linux arm64 (Debian / Ubuntu, native GTK 3 GUI + TUN) | `netmode_0.5.0_arm64.deb` | 3,085,696 bytes (2.94 MiB) | `f97a58d3bc24634e8eb924cd4f7b27d162a13ac991e431e1d771197d0ad8077b` |
 
-`NetMode.apk` is signed with **APK Signature Scheme v2** — certificate DN `CN=NetMode, O=NetMode, C=US`, SHA-256 fingerprint `58:06:E8:B6:AA:B5:BF:BA:92:3D:22:1A:C5:24:1D:05:6E:4A:D3:23:D0:DD:43:36:82:3A:E6:AC:7C:1A:1C:77`. It uses the same release key as v0.4.1, v0.4.2 and v0.4.3, so v0.4.4 installs in place over any of them (only the debug-signed v0.4.0 APK needs a one-time uninstall). `NetMode-Setup.exe` reports `0.4.4` everywhere (installer, manifest, About screen and update check). The Linux packages are built from the same commit with `linux/build-deb.sh` (see [`linux/README.md`](linux/README.md)) and now include the native GTK 3 desktop app `netmode-gui`.
+`NetMode.apk` is signed with **APK Signature Scheme v2** — certificate DN `CN=NetMode, O=NetMode, C=US`, SHA-256 fingerprint `58:06:E8:B6:AA:B5:BF:BA:92:3D:22:1A:C5:24:1D:05:6E:4A:D3:23:D0:DD:43:36:82:3A:E6:AC:7C:1A:1C:77`. It uses the same release key as v0.4.1, v0.4.2, v0.4.3 and v0.4.4, so v0.5.0 installs in place over any of them (only the debug-signed v0.4.0 APK needs a one-time uninstall). `NetMode-Setup.exe` reports `0.5.0` everywhere (installer, manifest, About screen and update check). The Linux packages are built from the same commit with `linux/build-deb.sh` (see [`linux/README.md`](linux/README.md)) and include the native GTK 3 desktop app `netmode-gui` with the tunnel switch.
 
-### v0.4.4 highlights
+### v0.5.0 highlights
 
-- **Linux native GTK 3 desktop GUI (`netmode-gui`)** — a real desktop app in the `.deb` (Python 3 + PyGObject, Cairo drawing, not a Chromium wrapper): welcome screen with the official `welcome-illustration.png` and `logo-mark.png` brand assets, **Light / Dark / System** themes, animated Cairo signature line (arch → mint dashed stream), circular Connect button, 3-mode pill (`DoH` / `SNI Split` / `ECH`), live timer with milliseconds, menu drawer, a collapsed **Advanced options** section (DoH URL, split size/delay, local port, system proxy) and GNOME proxy restore on disconnect/exit. The `netmode` CLI engine and `netmode-proxy` helper are preserved as a fallback.
-- **Version bump to `0.4.4`** on every platform — Windows WPF app, installer, manifest and About screen; Android `versionCode 4` / `versionName 0.4.4` (release-signed, same key as v0.4.1–v0.4.3); and the Go core (`NetMode v0.4.4`).
-- **macOS sunset after v0.4.3** — v0.4.4 ships for three platforms (Windows, Android, Linux); the legacy `NetMode-macOS.dmg` remains preserved in the [v0.4.3 release](https://github.com/anormal-kim/NetMode/releases/tag/v0.4.3).
-- **v0.4.3 features retained** — faster core (DNS TTL cache, parallel A + AAAA, Happy Eyeballs, tuned HTTP/2 pool, pooled 256 KiB buffers, 1 ms split delay), Light / Dark / System themes, launch-time auto-update check with off toggle, and the collapsed Advanced options menu.
-- **Default DoH unchanged** — `https://cloudflare-dns.com/dns-query`; the three modes (`doh`, `split`, `ech`) are unchanged.
+- **Full-device TUN tunnel engine (`core/tunnel`, gVisor Apache-2.0)** — one userspace packet forwarder shared by all three platforms. It terminates IP packets from the OS TUN device with gVisor's `pkg/tcpip` netstack, answers **DNS on UDP/TCP port 53** (to `10.0.0.2` and any other destination) through the **cached racing DoH resolver**, re-dials every **TCP flow** through the mode-specific client transforms (DoH dial, **SNI Split** on TCP 443 in `split` mode, **ECH advertisement check** in `ech` mode), and relays **non-53 UDP** (games, QUIC/HTTP-3, voice) through protected host sockets with a 60 s idle timeout. Counters (`dns_queries`, `tcp_flows`, `udp_flows`) are **memory-only** — no logs, no telemetry, no packet captures on disk.
+- **Android: real `VpnService` TUN mode (default ON)** — `NetMode.apk` builds a real **`0.0.0.0/0` (+ `::/0`) TUN interface** with DNS `10.0.0.2` and hands its file descriptor to the Go engine, so every app, game and QUIC flow is handled, not only proxy-aware apps. A **Full-device tunnel** switch in **Advanced options** turns it off; if the tunnel cannot start, NetMode **falls back automatically** to the local HTTP proxy on `127.0.0.1:<port>` and says so in the status line. `versionCode 5`, `versionName 0.5.0`, same release key as v0.4.1–v0.4.4 (APK Signature Scheme v2, RSA 4096).
+- **Linux: `/dev/net/tun` tunnel mode (`--tunnel`)** — opens `/dev/net/tun` (`IFF_TUN | IFF_NO_PI`), applies policy routing with **`SO_MARK` loop avoidance**, backs up and restores `/etc/resolv.conf` and the policy rules, and writes an atomic **crash-recovery snapshot** that is restored on the next launch after a crash. Needs root or `CAP_NET_ADMIN`; without them the CLI and the GTK 3 app fall back to the GNOME/system HTTP proxy mode. The **Full-device tunnel (TUN)** switch (default ON) lives in the GUI's collapsed **Advanced options**; the `.deb` now recommends `iproute2`.
+- **Linux bug fix found on real Ubuntu WSL** — the GTK window's own `connect()` / `disconnect()` methods shadowed `Gtk.Widget.connect` / `disconnect` and broke signal wiring. They were renamed to `start_connection()` / `stop_connection()` (plus `launch_engine()`), so `netmode-gui` connects reliably on Ubuntu WSL and desktop.
+- **Windows: official `Wintun` tunnel + automatic fallback** — the WPF app and `netmode-core.exe` run a full-device Wintun tunnel through the **MIT-licensed** `golang.zx2c4.com/wintun` bindings. **`wintun.dll` is not bundled**: place the official signed DLL from <https://www.wintun.net/> next to `NetMode.exe` / `netmode-core.exe` and run NetMode **as Administrator**. Without the DLL or elevation, NetMode automatically falls back to **System HTTP Proxy mode** and shows a toast and status line saying so. A **Full-device tunnel** toggle (default ON) is in the menu; the status line shows `Full-device tunnel · DNS 10.0.0.2` while the tunnel is active, and the latency probe bypasses the local proxy in that case.
+- **Commercial-safe licenses (`THIRD_PARTY_NOTICES.md`)** — a new notices file lists every third-party component, version and license with the full license texts: gVisor and `google/btree` (Apache-2.0), `golang.org/x/exp`, `golang.org/x/sys`, `golang.org/x/time` (BSD-3-Clause), `golang.zx2c4.com/wintun` (MIT) and the MIT-licensed .NET 8 runtime. **Zero GPL, AGPL, LGPL or non-commercial (NC) dependencies** are linked into or bundled with any NetMode binary or package. The Wintun prebuilt `wintun.dll` is not redistributed; its separate Wintun Prebuilt Binaries License text is included in the notices.
+- **Version bump to `0.5.0`** on every platform — Windows WPF app, installer (`AppVersion 0.5.0`), manifest and About screen; Android `versionCode 5` / `versionName 0.5.0` (release-signed, same key as v0.4.1–v0.4.4); the Go core (`NetMode v0.5.0`); and `netmode-gui` (`v0.5.0`).
+- **Previous releases retained** — v0.4.4's native GTK 3 desktop GUI, v0.4.3's faster core (DNS TTL cache, parallel A + AAAA, Happy Eyeballs, tuned HTTP/2 pool, pooled 256 KiB buffers, 1 ms split delay), Light / Dark / System themes, launch-time auto-update check with off toggle, and the collapsed Advanced options menu.
+- **Default DoH unchanged** — `https://cloudflare-dns.com/dns-query`; the three modes (`doh`, `split`, `ech`) are unchanged. No WireGuard / remote VPN server mode, no accounts, no logs, no telemetry.
 
 ---
 
@@ -56,11 +62,13 @@
 | Go core supervisor | ✅ Working | `NetMode.exe` launches `netmode-core.exe` from its own folder, waits until `127.0.0.1:<port>` is listening, reports crashes, and kills the engine on Disconnect / Exit |
 | Update check | ✅ Working | `Check for updates` calls `https://api.github.com/repos/anormal-kim/NetMode/releases/latest`; when a newer release exists a native Yes/No dialog offers to open the release page — only URLs under `https://github.com/anormal-kim/NetMode/` are ever opened |
 | `NetMode-Setup.exe` installer | ✅ Working | `installer/NetMode.iss` (Inno Setup 6) packages `NetMode.exe` + `netmode-core.exe` + `NetMode.ico`; built by the `windows-wpf-installer` CI job |
-| Android app (`.apk`) | ✅ Working (v0.4.4, release-signed, Android 10+) | `android/` — Kotlin app + `VpnService` that advertises `127.0.0.1:<port>` as the system HTTP proxy (API 29+) + the Go core bound with `gomobile bind`; see [The Android App](#the-android-app-vpnservice--go-core) |
+| Android app (`.apk`) | ✅ Working (v0.5.0, release-signed, Android 10+) | `android/` — Kotlin app + `VpnService` that runs a real `0.0.0.0/0` (+ `::/0`) TUN interface in its default full-device tunnel mode, or falls back to advertising `127.0.0.1:<port>` as the system HTTP proxy (API 29+) + the Go core bound with `gomobile bind`; see [The Android App](#the-android-app-vpnservice--go-core) |
+| Full-device TUN tunnel (`core/tunnel`) | ✅ Working (v0.5.0, CI unit tests pass; real-device TUN runtime verification pending) | One shared Go engine over gVisor's Apache-2.0 netstack: DNS (UDP/TCP 53) via cached DoH, TCP re-dialed with the chosen mode, non-53 UDP relayed; memory-only counters. Wired to Android `VpnService` `0.0.0.0/0`, Linux `/dev/net/tun` (`--tunnel`, `SO_MARK`, `resolv.conf` backup/restore, crash recovery) and Windows Wintun (optional `wintun.dll` + Administrator, automatic fallback to System HTTP Proxy) |
+| Commercial-safe licenses | ✅ Working (v0.5.0) | [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) — every third-party component with license and attribution; **no GPL, AGPL, LGPL or non-commercial (NC) dependencies** |
 
 **What v0.3 does NOT do (honest scope)**
 
-- **It is not a VPN or a kernel driver.** The automatic system proxy covers **browsers and apps that respect the Windows system proxy (WinINET)** — Chrome, Edge, Discord, VS Code, Electron apps, and anything else that reads the Windows Internet Settings. Games, consoles, UWP network stacks and apps that ignore the system proxy will **not** go through NetMode without a kernel-mode driver (WFP/TUN), which is **not included in v0.3** and is on the roadmap.
+- **It is not a remote VPN service and not a kernel driver.** It does not change your public IP address or connect you to a VPN server. Since **v0.5.0** NetMode can run a **full-device TUN tunnel** in user space: on Windows through **Wintun** (the official signed `wintun.dll` must sit next to `NetMode.exe` and NetMode must run as Administrator), on Android through `VpnService` `0.0.0.0/0` (default ON), and on Linux through `/dev/net/tun` (`--tunnel`, needs root or `CAP_NET_ADMIN`). Without those prerequisites NetMode stays in the system HTTP proxy mode described below. **Real-device TUN runtime verification is still pending** (CI unit tests pass, and the fallback paths were exercised on real Ubuntu WSL). In the system HTTP proxy mode the automatic proxy covers **browsers and apps that respect the Windows system proxy (WinINET)** — Chrome, Edge, Discord, VS Code, Electron apps, and anything else that reads the Windows Internet Settings. Games, consoles, UWP network stacks and apps that ignore the system proxy will **not** go through NetMode in that mode.
 - It does **not** perform the encrypted ECH handshake. Go's standard library does not expose an ECH client, so `ech` mode reports whether a domain advertises ECH and connects with standard TLS.
 - It does **not** proxy plain HTTP requests (`GET http://...` returns 405). It is an HTTPS `CONNECT` tunnel proxy.
 - It does **not** save browsing history or traffic logs to disk.
@@ -68,9 +76,11 @@
 
 **What the Android app does NOT do (honest scope)**
 
-- **It does not forward raw packets.** The `VpnService` interface exists to publish NetMode's local HTTP proxy to Android (`VpnService.Builder.setHttpProxy`, Android 10 / API 29+). Only an unused reserved `/32` is routed into the TUN and that traffic is drained and discarded. Apps that **ignore the Android HTTP proxy setting** — many games, raw-socket tools, custom stacks and QUIC/HTTP-3-only traffic — connect directly and do **not** go through NetMode. System DNS is not captured either.
-- It needs **Android 10 (API 29) or newer** for the tunnel. The app still installs on Android 8.0+ (API 26) and says so when you press Connect on an older device.
-- Like the Windows build, `ech` mode only **reports** ECH advertisement and connects with standard TLS.
+- **Since v0.5.0 the default mode is a full-device TUN tunnel, not just a proxy.** `NetModeVpnService` builds a real `0.0.0.0/0` (+ `::/0`) `VpnService` TUN interface and hands its descriptor to the Go userspace engine (`core/tunnel`): every TCP/UDP flow from every app enters the TUN, DNS is answered through cached DoH (`10.0.0.2`), TCP is re-dialed through protected sockets (with SNI split / ECH checks in those modes) and non-53 UDP is relayed with idle cleanup.
+- **System HTTP proxy fallback remains.** Turn the **Full-device tunnel** switch OFF in **Advanced options** (or let the tunnel fail to start) and NetMode uses the v0.4 path: `VpnService.Builder.setHttpProxy` advertises `127.0.0.1:<port>` and routes only an unused reserved `/32` into the TUN. In that fallback, apps that **ignore the Android HTTP proxy setting** — many games, raw-socket tools, custom stacks and QUIC/HTTP-3-only traffic — connect directly, and system DNS is not captured.
+- **Real-device TUN runtime verification is still pending.** The engine is covered by Go unit tests (`core/tunnel/tunnel_test.go`) and the APK passes CI, but the full-device tunnel has not yet been runtime-verified on a physical Android device.
+- It needs **Android 10 (API 29) or newer** for either VPN data path. The app still installs on Android 8.0+ (API 26) and says so when you press Connect on an older device.
+- Like the Windows build, `ech` mode only **reports** ECH advertisement and connects with standard TLS. NetMode is **not a remote VPN**: it does not change your public IP address — the tunnel terminates locally on your device.
 
 ---
 
@@ -120,8 +130,8 @@ The `menu` button (or `menu` in the tray, or the drawer's close button / `Esc` /
 
 - **Appearance** — theme chips **Light / Dark / System** (`Light` keeps the classic sky-blue look, `Dark` uses the sky-night palette, `System` follows Windows).
 - **Updates** — `Auto-check updates on launch` toggle (default ON; a silent launch-time check that only prompts when a newer version exists, with **Update now** / **Later**), `Check for updates`, status line, `Open Releases`.
-- **About** — version `v0.4.4` (read dynamically from the assembly), privacy note (no logs), `Reset Welcome Screen`, `GitHub repository`.
-- **Advanced options** (collapsed by default, closed until clicked) — custom DoH server URL, SNI split size (stepper `−` / `+`, 2–64), split delay in ms (0–1000, default 1), local proxy port (`127.0.0.1 : <port>`), the **System Proxy toggle** (`Apply to all browsers & supported apps`, default ON) with an explanation of what it changes, loopback-only and scope notes, **Save changes**, and `Start minimized to tray`.
+- **About** — version `v0.5.0` (read dynamically from the assembly), privacy note (no logs), `Reset Welcome Screen`, `GitHub repository`.
+- **Advanced options** (collapsed by default, closed until clicked) — the **Full-device tunnel (Wintun)** toggle (default ON; routes all apps, games and QUIC through the NetMode TUN engine with DoH DNS `10.0.0.2` when running as Administrator with `wintun.dll` next to `NetMode.exe`, and falls back to System HTTP Proxy mode otherwise), custom DoH server URL, SNI split size (stepper `−` / `+`, 2–64), split delay in ms (0–1000, default 1), local proxy port (`127.0.0.1 : <port>`), the **System Proxy toggle** (`Apply to all browsers & supported apps`, default ON) with an explanation of what it changes, loopback-only and scope notes, **Save changes**, and `Start minimized to tray`.
 
 Settings are validated in the UI (DoH URL must be `https://` or `http://` with a host; split size 2–64; split delay 0–1000; port 1–65535). Saving while connected restarts the engine with the new settings and re-applies the system proxy if it is on. All settings persist in `%AppData%\NetMode\config.json` (v0.3/v0.4 files load unchanged).
 
@@ -142,19 +152,20 @@ Settings are validated in the UI (DoH URL must be `https://` or `http://` with a
 
 ## The Android App (VpnService + Go core)
 
-Native Android app in `android/` (Kotlin + AndroidX, `minSdk 26`, `targetSdk 35`, `versionName 0.4.4`), backed by the same dependency-free Go core through **`gomobile bind`** (`android/bind/` → `netmode.aar`, ABIs `arm64-v8a` and `armeabi-v7a`).
+Native Android app in `android/` (Kotlin + AndroidX, `minSdk 26`, `targetSdk 35`, `versionName 0.5.0`), backed by the same Go core through **`gomobile bind`** (`android/bind/` → `netmode.aar`, ABIs `arm64-v8a` and `armeabi-v7a`).
 
-- **Release signing** — the `v0.4.1` `NetMode.apk` was the first release-signed Android build, and the latest `v0.4.4` `NetMode.apk` (`versionCode 4`, `versionName 0.4.4`) is signed with the same release key, so v0.4.4 installs in place over v0.4.1, v0.4.2 or v0.4.3. It is signed with **APK Signature Scheme v2** using a 4096-bit RSA key; the self-signed certificate has DN `CN=NetMode, O=NetMode, C=US` and SHA-256 fingerprint `58:06:E8:B6:AA:B5:BF:BA:92:3D:22:1A:C5:24:1D:05:6E:4A:D3:23:D0:DD:43:36:82:3A:E6:AC:7C:1A:1C:77`. The release signing material is never stored in the repository — CI reads it from the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` secrets (see [Android build](#android-build-githubactionsandroid-buildyml)). Uninstall the debug-signed `v0.4.0` APK once before installing any release-signed APK.
+- **Release signing** — the `v0.4.1` `NetMode.apk` was the first release-signed Android build, and the latest `v0.5.0` `NetMode.apk` (`versionCode 5`, `versionName 0.5.0`) is signed with the same release key, so v0.5.0 installs in place over v0.4.1, v0.4.2, v0.4.3 or v0.4.4. It is signed with **APK Signature Scheme v2** using a 4096-bit RSA key; the self-signed certificate has DN `CN=NetMode, O=NetMode, C=US` and SHA-256 fingerprint `58:06:E8:B6:AA:B5:BF:BA:92:3D:22:1A:C5:24:1D:05:6E:4A:D3:23:D0:DD:43:36:82:3A:E6:AC:7C:1A:1C:77`. The release signing material is never stored in the repository — CI reads it from the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` secrets (see [Android build](#android-build-githubactionsandroid-buildyml)). Uninstall the debug-signed `v0.4.0` APK once before installing any release-signed APK.
+- **Full-device TUN tunnel (v0.5.0, default ON)** — `NetModeVpnService` builds a real **`0.0.0.0/0` (+ `::/0`) TUN interface** with DNS `10.0.0.2` and hands its file descriptor to the Go engine (`core/tunnel`, via the gomobile binding). Every TCP/UDP flow from every app enters the TUN; DNS is answered through the cached DoH resolver, TCP is re-dialed through protected sockets (with SNI split / ECH checks in those modes), and non-53 UDP is relayed with idle cleanup. NetMode excludes itself from the VPN, calls `VpnService.protect` on every outbound socket, and excludes LAN routes where Android 13+ allows it. A **Full-device tunnel** switch in **Advanced options** turns it off, and if the tunnel cannot start NetMode falls back automatically to the local HTTP proxy on `127.0.0.1:<port>` and says so in the status line (the status shows `Full-device tunnel · DNS 10.0.0.2` when the tunnel is active).
 
 - **Same look, mobile layout** — first-launch **`Welcome to Net. MODE`** screen with the bundled illustration and the navy **`Let's Go`** button (stored in private `SharedPreferences`, **Reset Welcome Screen** in the menu brings it back); sky-blue main screen with the **`NET. Mode`** mark, the signature line that morphs in 0.62 s from a rounded arch into a flowing mint dashed line, the circular **Connect** button with mint ring and pulse rings (plus haptic feedback on tap), the mode pill (`DoH` / `SNI Split` / `ECH`), the **`Connected · <mode>`** status with `Local proxy · 127.0.0.1:<port>`, the live `00:00:00` timer with a live latency label (`00:00:12 · 42 ms`, falling back to `-- ms`), and the frosted `home` / `menu` bottom bar above an edge-to-edge transparent system navigation bar that shows the sky-blue gradient with no white stripe. The **Light / Dark / System** theme switch swaps the sky-blue palette for the sky-night one (`#0D1B2A` → `#13263A`, mint `#2CE59B`, text `#E8F1FA`) and adjusts the system bar icons; Light stays the default.
 - **Quick Settings tile & home screen widget** — `NetModeTileService` shows `Connected · <mode>` / `NetMode` / `Off` with an active/inactive tile state, and `NetModeWidgetProvider` renders a 2×1 sky-blue pill widget with the logo, mode and connection state. Both toggle the VPN directly when consent is already granted (disconnect when connected, start when not) and open the app to request consent otherwise.
 - **Live latency probe** — while connected and foregrounded, the app measures one round trip through the active local proxy (`127.0.0.1:<port>`) to `https://cp.cloudflare.com/generate_204` every 20 s (4 s timeout, no logging or tracking) and shows it beside the timer; probing stops immediately when disconnected or backgrounded.
-- **Menu sheet** — everyday-user layout: **Theme** (Light / Dark / System), **Auto-check updates on launch** toggle (default ON; silent launch-time check that only prompts when a newer version exists, with **Update** / **Later**), **Check for updates** (GitHub latest release; shows an up-to-date dialog or an update dialog with **Open Download**, and only `https://github.com/anormal-kim/NetMode/...` URLs are ever opened), **Open Releases**, version + honest scope note, **Reset Welcome Screen**, GitHub repository link — and one collapsed **Advanced options** section holding the default mode, DoH server URL, SNI split pieces (stepper 2–64), split delay in ms (0–1000, default 1), local proxy port (1024–65535) and **Save changes**. Saving while connected restarts the engine with the new settings.
-- **How the VPN is wired** — `NetModeVpnService` calls `VpnService.Builder.setHttpProxy(ProxyInfo.buildDirectProxy("127.0.0.1", port))` (API 29+), adds an unused reserved `/32` route (`198.51.100.0/32`) whose traffic a drain thread reads and discards (no packet forwarding), excludes NetMode itself with `addDisallowedApplication`, and starts the Go proxy on `127.0.0.1:<port>` in the selected mode. The engine's own sockets go through a `Protector` callback into `VpnService.protect(fd)` so they always bypass the VPN.
+- **Menu sheet** — everyday-user layout: **Theme** (Light / Dark / System), **Auto-check updates on launch** toggle (default ON; silent launch-time check that only prompts when a newer version exists, with **Update** / **Later**), **Check for updates** (GitHub latest release; shows an up-to-date dialog or an update dialog with **Open Download**, and only `https://github.com/anormal-kim/NetMode/...` URLs are ever opened), **Open Releases**, version + honest scope note, **Reset Welcome Screen**, GitHub repository link — and one collapsed **Advanced options** section holding the **Full-device tunnel** switch (default ON), the default mode, DoH server URL, SNI split pieces (stepper 2–64), split delay in ms (0–1000, default 1), local proxy port (1024–65535) and **Save changes**. Saving while connected restarts the engine with the new settings.
+- **How the VPN is wired (v0.5.0)** — in the default full-device tunnel mode `NetModeVpnService` builds a `VpnService` TUN with `addAddress` / `addRoute("0.0.0.0", 0)` / `addRoute("::", 0)`, DNS `10.0.0.2`, MTU and LAN exclusions (Android 13+), then hands the descriptor to the Go engine. In the system HTTP proxy fallback it calls `VpnService.Builder.setHttpProxy(ProxyInfo.buildDirectProxy("127.0.0.1", port))` (API 29+) and adds an unused reserved `/32` route (`198.51.100.0/32`) whose traffic a drain thread reads and discards, and starts the Go proxy on `127.0.0.1:<port>` in the selected mode. The engine's own sockets go through a `Protector` callback into `VpnService.protect(fd)` so they always bypass the VPN.
 - **Foreground service** — `foregroundServiceType="specialUse"` (subtype `vpn`) with the `FOREGROUND_SERVICE_SPECIAL_USE` permission; the persistent ongoing notification (`FLAG_NO_CLEAR | FLAG_ONGOING_EVENT`, not auto-cancel) shows the mode, a live chronometer and a **Disconnect** action, and re-posts itself if dismissed while the VPN is still connected.
 - **Clean cleanup** — **Disconnect**, revoking the VPN, switching to another VPN, or swiping the app away from Recents stops the Go engine, closes the TUN descriptor and removes the notification.
 - **Privacy** — no logs, no telemetry; settings stay in private `SharedPreferences` and are excluded from backup and device transfer. The latency probe sends no identifiers and is never logged.
-- **Traffic that goes through NetMode** — apps that follow the Android system HTTP proxy: Chrome, WebView, `HttpURLConnection`, OkHttp and most SDKs. Apps that ignore the system proxy (many games, raw-socket tools, QUIC/HTTP-3-only traffic) bypass it (see the honest-scope notes under [v0.3 Status](#v03-status)).
+- **Traffic that goes through NetMode** — in the default full-device tunnel (v0.5.0) every app's TCP, UDP and DNS flows go through the TUN engine. With the **Full-device tunnel** switch turned off (system HTTP proxy fallback), only apps that follow the Android system HTTP proxy (Chrome, WebView, `HttpURLConnection`, OkHttp and most SDKs) are covered, and apps that ignore it (many games, raw-socket tools, QUIC/HTTP-3-only traffic) bypass NetMode (see the honest-scope notes under [v0.3 Status](#v03-status)).
 
 See [`android/README.md`](android/README.md) for the build steps.
 
@@ -210,8 +221,10 @@ netmode-core.exe --mode <doh|split|ech> --listen 127.0.0.1:<port> --doh-url <url
 
 NetMode stores only app data in the OS user configuration folder — never inside the program folder or the repository:
 
-- `%AppData%\NetMode\config.json` — `schema`, `mode`, `doh_url`, `split_size`, `split_delay_ms`, `proxy_port`, `theme_mode`, `auto_update_check`, `welcome_completed`, `system_proxy_enabled`, `start_minimized` (older files load unchanged; `system_proxy_enabled` and `auto_update_check` default to `true`, `theme_mode` to `light`, `split_delay_ms` to `1` when missing). Missing or corrupt files fall back to safe defaults.
+- `%AppData%\NetMode\config.json` — `schema`, `mode`, `doh_url`, `split_size`, `split_delay_ms`, `proxy_port`, `theme_mode`, `auto_update_check`, `welcome_completed`, `tunnel_enabled`, `system_proxy_enabled`, `start_minimized` (older files load unchanged; `tunnel_enabled`, `system_proxy_enabled` and `auto_update_check` default to `true`, `theme_mode` to `light`, `split_delay_ms` to `1` when missing). Missing or corrupt files fall back to safe defaults.
 - `%AppData%\NetMode\proxy-backup.json` — exists only while NetMode owns the Windows system proxy (the original `ProxyEnable` / `ProxyServer` / `ProxyOverride` snapshot).
+- On Linux, the TUN tunnel (`--tunnel`) writes a crash-recovery snapshot (`/run` as root, otherwise a per-user `0700` temp directory) holding the original default routes and `/etc/resolv.conf` backup, and removes it after restoring on disconnect, `SIGINT`/`SIGTERM`, or the next launch after a crash.
+- The `core/tunnel` engine keeps only in-memory counters (`dns_queries`, `tcp_flows`, `udp_flows`) — no packets, hosts or flows are logged or written to disk.
 
 - No browsing logs, visited hosts, or traffic contents are written to disk.
 - No telemetry. The only network requests the app itself makes are the GitHub Releases API calls for **Check for updates** and the silent launch-time check when `auto_update_check` is on (the Go core's own `--no-update-check` flag is passed so the engine does not call GitHub on its own).
@@ -227,22 +240,29 @@ NetMode/
 │   └── workflows/
 │       ├── build.yml                # CI: core-tests-linux (fmt/vet/test) + windows-wpf-installer (WPF publish + Inno Setup)
 │       └── android-build.yml        # CI: gomobile bind + Android Gradle build -> netmode-apk artifact (see NetMode-android-workflow.yml)
-├── core/                            # Go module: github.com/anormal-kim/NetMode/core (stdlib only)
+├── core/                            # Go module: github.com/anormal-kim/NetMode/core (stdlib + gVisor netstack for the TUN engine)
 │   ├── go.mod
-│   ├── config.go                    # Version (v0.4.4), Mode enum (doh/split/ech), defaults, validation (+ optional Protect hook)
+│   ├── config.go                    # Version (v0.5.0), Mode enum (doh/split/ech), defaults, validation (+ optional Protect hook)
 │   ├── dns_cache.go                 # in-memory DNS TTL cache (A/AAAA, 15-300 s clamp, 2048 entries, mine)
-│   ├── doh.go / split.go / ech.go   # the three modes
+│   ├── doh.go / doh_wire.go         # DoH resolver (JSON + wire-format DNS used by the TUN engine's DNS interception)
+│   ├── split.go / ech.go            # the other two modes
 │   ├── proxy.go                     # local HTTP CONNECT proxy
-│   ├── protect.go                   # socket protector adapter for Config.Protect (used by the Android app)
+│   ├── protect.go                   # socket protector adapter for Config.Protect (used by the Android app and the tunnels)
 │   ├── update.go                    # GitHub release check, semver comparison, URL allow-list
+│   ├── tunnel/                      # v0.5.0 full-device userspace TUN engine (gVisor Apache-2.0 netstack)
+│   │   ├── engine.go / config.go / dnspacket.go / device.go / errors.go  # netstack, DNS interception, TCP re-dial, UDP relay, counters
+│   │   ├── lintun_linux.go          # Linux /dev/net/tun, policy rules, SO_MARK, resolv.conf backup/restore, crash recovery
+│   │   ├── wintun_windows.go        # Windows Wintun adapter through golang.zx2c4.com/wintun (wintun.dll not bundled)
+│   │   └── tunnel_test.go           # unit tests for the tunnel engine and DNS packet handling
 │   └── cmd/netmode/                 # Go entry point -> netmode-core.exe
-│       ├── main.go                  # console CLI proxy (--mode/--listen/--doh-url/--split-size/--no-update-check/--check/--version/--help)
+│       ├── main.go                  # console CLI proxy (--mode/--listen/--doh-url/--split-size/--no-update-check/--tunnel/--check/--version/--help)
+│       ├── tunnel_linux.go / tunnel_windows.go / tunnel_other.go / tunnel_common.go  # --tunnel platform entry points with HTTP proxy fallback
 │       ├── console_windows.go / console_other.go  # attach to the parent console on Windows (no-op elsewhere)
 │       ├── update_notify.go         # console update notice + platform update prompt hook
 │       ├── update_popup_windows.go / update_popup_other.go  # native Windows update dialog (no-op elsewhere)
 │       └── rsrc_windows_amd64.syso  # embedded Windows icon + version resource
-├── windows-wpf/                     # v0.3 native WPF desktop app (C# / .NET 8)
-│   ├── NetMode.Wpf.csproj           # net8.0-windows, UseWPF, UseWindowsForms (NotifyIcon), ApplicationIcon, Version 0.4.4
+├── windows-wpf/                     # v0.5.0 native WPF desktop app (C# / .NET 8)
+│   ├── NetMode.Wpf.csproj           # net8.0-windows, UseWPF, UseWindowsForms (NotifyIcon), ApplicationIcon, Version 0.5.0
 │   ├── app.manifest                 # PerMonitorV2 DPI awareness, Windows 10/11 supportedOS
 │   ├── AssemblyInfo.cs
 │   ├── App.xaml / App.xaml.cs       # single instance, crash recovery, unhandled exception + SessionEnding cleanup
@@ -261,24 +281,25 @@ NetMode/
 ├── installer/
 │   ├── NetMode.iss                  # Inno Setup script -> installer\dist\NetMode-Setup.exe
 │   └── assets/NetMode.ico           # multi-resolution icon (16-256 px), also embedded in NetMode.exe
-├── android/                         # v0.4.4 native Android app (Kotlin + AndroidX, Android 10+)
-│   ├── app/                         # com.netmode.app: MainActivity, NetModeVpnService, tile, widget, views, resources, adaptive icons
+├── android/                         # v0.5.0 native Android app (Kotlin + AndroidX, Android 10+)
+│   ├── app/                         # com.netmode.app: MainActivity, NetModeVpnService (TUN + proxy fallback), tile, widget, views, resources, adaptive icons
 │   │   └── src/main/java/com/netmode/app/
-│   │       ├── MainActivity.kt          # welcome, home, menu sheet, update check, timer, latency probe, haptics
-│   │       ├── NetModeVpnService.kt     # VpnService (+ setHttpProxy) + Go engine + persistent foreground notification
+│   │       ├── MainActivity.kt          # welcome, home, menu sheet, tunnel switch, update check, timer, latency probe, haptics
+│   │       ├── NetModeVpnService.kt     # VpnService 0.0.0.0/0 TUN engine (default) + setHttpProxy fallback + foreground notification
 │   │       ├── NetModeTileService.kt    # Quick Settings tile
 │   │       ├── NetModeWidgetProvider.kt # 2x1 home screen widget
 │   │       ├── NetModeConfig.kt / NetModeState.kt
 │   │       ├── SignatureLineView.kt / ConnectButtonView.kt / SkyBackgroundView.kt
 │   │       └── UpdateChecker.kt
-│   ├── bind/                        # Go module binding ../core with gomobile (package mobile: Start/Stop/IsRunning/Protector)
+│   ├── bind/                        # Go module binding ../core with gomobile (package mobile: tunnel start/stop, proxy start/stop, Protector)
 │   ├── scripts/build-core-aar.sh    # gomobile bind -> app/libs/netmode.aar (not checked in)
 │   └── README.md                    # Android architecture, honest scope and build steps
-├── linux/                           # v0.4.4 Debian/Ubuntu packaging + native GTK 3 desktop GUI (build-deb.sh -> netmode_0.4.4_{amd64,arm64}.deb)
+├── linux/                           # v0.5.0 Debian/Ubuntu packaging + native GTK 3 desktop GUI (build-deb.sh -> netmode_0.5.0_{amd64,arm64}.deb)
 ├── docs/                            # Official website (https://netmode.dpdns.org) — static HTML/CSS/JS, no trackers
-│   ├── index.html                   # Single-page site: hero, download cards (Windows + Android + Linux), modes, FAQ
+│   ├── index.html                   # Single-page site: hero, download cards (Windows + Android + Linux), tunnel highlights, modes, FAQ
 │   ├── styles.css / app.js          # Styles and GitHub Releases lookup (no dependencies, no cookies)
 │   └── assets/                      # Icons, illustrations, OG card, self-hosted Inter font
+├── THIRD_PARTY_NOTICES.md           # v0.5.0 third-party license notices (commercial-safe audit, zero GPL/AGPL/LGPL/NC)
 ├── .gitignore
 ├── LICENSE                          # MIT
 └── README.md
@@ -313,7 +334,7 @@ A separate workflow (`android-build.yml`, `ubuntu-latest`) keeps the Windows pip
 - **With signing secrets configured** (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`): the keystore is decoded to a temporary runner file, `assembleRelease` signs with it, `apksigner verify --verbose --print-certs` verifies the signature, the temporary keystore is removed, and the artifact contains **`NetMode.apk`** (release-signed, directly installable) and `NetMode-debug.apk` (debug-signed).
 - **Without signing secrets** (forks, pull requests): the release stays unsigned and the artifact contains a debug-signed `NetMode.apk` plus `NetMode-release-unsigned.apk`.
 
-The public signing certificate of the release APKs (`v0.4.1` and later, including the latest `v0.4.4`) is `CN=NetMode, O=NetMode, C=US` (RSA 4096, APK Signature Scheme v2), SHA-256 fingerprint `58:06:E8:B6:AA:B5:BF:BA:92:3D:22:1A:C5:24:1D:05:6E:4A:D3:23:D0:DD:43:36:82:3A:E6:AC:7C:1A:1C:77`. No keystore or password is stored in the repository — only the CI secrets listed above.
+The public signing certificate of the release APKs (`v0.4.1` and later, including the latest `v0.5.0`) is `CN=NetMode, O=NetMode, C=US` (RSA 4096, APK Signature Scheme v2), SHA-256 fingerprint `58:06:E8:B6:AA:B5:BF:BA:92:3D:22:1A:C5:24:1D:05:6E:4A:D3:23:D0:DD:43:36:82:3A:E6:AC:7C:1A:1C:77`. No keystore or password is stored in the repository — only the CI secrets listed above.
 
 Because tokens without the `workflow` scope cannot push files under `.github/workflows/`, the same file is distributed as **`NetMode-android-workflow.yml`**; add it as `.github/workflows/android-build.yml` through the GitHub web UI (Add file → Create new file → paste → Commit) to enable Android CI.
 
@@ -321,8 +342,8 @@ Download: repository **[Actions](https://github.com/anormal-kim/NetMode/actions)
 
 ### Linux build (`.github/workflows/linux-build.yml`)
 
-- **Linux** (`ubuntu-latest`): runs `linux/build-deb.sh` to build `netmode_0.4.4_{amd64,arm64}.deb` (Go CLI engine, native GTK 3 desktop app `netmode-gui`, GNOME `netmode-proxy` helper, systemd user service, desktop entry and icons), verifies them with `dpkg-deb --info` / `--contents`, smoke-tests the packaged CLI, and uploads the packages and `.tar.gz` archives.
-- The release packages `netmode_0.4.4_amd64.deb` and `netmode_0.4.4_arm64.deb` were built locally from the `v0.4.4` commit with `linux/build-deb.sh` (Go 1.26.12) and verified with `dpkg-deb --info`, `dpkg-deb --contents` and `netmode --version` -> `NetMode v0.4.4`.
+- **Linux** (`ubuntu-latest`): runs `linux/build-deb.sh` to build the `.deb` packages (Go CLI engine, native GTK 3 desktop app `netmode-gui`, GNOME `netmode-proxy` helper, systemd user service, desktop entry and icons), verifies them with `dpkg-deb --info` / `--contents`, smoke-tests the packaged CLI, and uploads the packages and `.tar.gz` archives. The workflow file still references the older `0.4.3` file names and was not edited for v0.5.0 (the release token lacks the `workflows` scope), so the v0.5.0 packages were built locally.
+- The release packages `netmode_0.5.0_amd64.deb` and `netmode_0.5.0_arm64.deb` were built locally from the `v0.5.0` commit (`2200b207a2da9578d95df11fdeb9deade7c72f0f`) with `linux/build-deb.sh` (Go 1.26.12) and verified with `dpkg-deb --info`, `dpkg-deb --contents` and `netmode --version` -> `NetMode v0.5.0`.
 - macOS support was sunset after `v0.4.3`; the `macos/` folder and the macOS app were removed from `main` for `v0.4.4` onwards.
 
 ---
@@ -331,7 +352,7 @@ Download: repository **[Actions](https://github.com/anormal-kim/NetMode/actions)
 
 ### 1. Go core (works on any OS)
 
-Requires **Go 1.23+** (no external dependencies).
+Requires **Go 1.26+** (standard library plus the Apache-2.0 gVisor netstack for `core/tunnel`, and `golang.org/x/sys` for the TUN assets; see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)).
 
 ```bash
 cd core
@@ -362,7 +383,7 @@ For a quick debug build during development: `dotnet build windows-wpf\NetMode.Wp
 ### 3. Installer (Windows + Inno Setup 6)
 
 ```powershell
-iscc installer\NetMode.iss /DAppVersion=0.3.1
+iscc installer\NetMode.iss /DAppVersion=0.5.0
 # Output: installer\dist\NetMode-Setup.exe
 ```
 
@@ -388,7 +409,14 @@ See [`android/README.md`](android/README.md) for details, release signing and th
 
 ## How It Works
 
-**Connect (System Proxy ON, the default)**
+**Connect (v0.5.0 full-device tunnel, the default)**
+
+1. On **Android**, `NetModeVpnService` builds a `0.0.0.0/0` (+ `::/0`) TUN interface with DNS `10.0.0.2` and hands the descriptor to the Go engine; every TCP/UDP flow and DNS query from every app is handled.
+2. On **Linux** (`--tunnel`, enabled by default in the GUI's Advanced options), `netmode` opens `/dev/net/tun`, saves a crash-recovery snapshot (original routes + `/etc/resolv.conf`), applies policy rules and marks its own sockets with `SO_MARK` so they stay on the physical interface. Without root / `CAP_NET_ADMIN` it falls back to the HTTP proxy mode.
+3. On **Windows**, the WPF app starts `netmode-core.exe --tunnel` only when it is running as Administrator and `wintun.dll` sits next to the executable; otherwise it automatically falls back to the System HTTP Proxy mode, with the status line noting that the full-device tunnel is unavailable (and a toast if the tunnel fails after the prerequisites were met).
+4. In the tunnel, DNS (UDP/TCP port 53) is answered by the cached racing DoH resolver, TCP flows are re-dialed with the selected mode (DoH / SNI Split / ECH check), and other UDP is relayed through protected sockets. Only in-memory counters are kept.
+
+**Connect (System Proxy mode, the fallback and pre-v0.5 default)**
 
 1. `NetMode.exe` checks that `127.0.0.1:<port>` is free and starts `netmode-core.exe` with the selected mode; it waits up to 8 s for the port to be listening.
 2. It snapshots the current Windows proxy values into memory and `proxy-backup.json`, then writes `ProxyEnable=1`, `ProxyServer=127.0.0.1:<port>`, `ProxyOverride=<local>;localhost;127.*;10.*;172.16.*;192.168.*` and calls `InternetSetOptionW` (39, 37).
@@ -409,7 +437,8 @@ See [`android/README.md`](android/README.md) for details, release signing and th
 
 - NetMode is a **general-purpose, educational/privacy network utility**. It does not embed lists of circumvention sites or ISP-specific evasion payloads; it only implements standard DNS/TLS behaviour.
 - The proxy has no authentication, so it binds **`127.0.0.1` (loopback) only**. The port field only accepts `127.0.0.1:<port>`.
-- The system proxy covers WinINET-aware apps only (see [What v0.3 does NOT do](#what-v03-does-not-do-honest-scope)); a kernel driver for non-proxy-aware apps/games is roadmap work.
+- The system HTTP proxy covers WinINET-aware apps only (see [What v0.3 does NOT do](#what-v03-does-not-do-honest-scope)). Since v0.5.0 the optional full-device TUN tunnel (Windows Wintun, Android `VpnService` `0.0.0.0/0`, Linux `/dev/net/tun`) covers every flow in user space, but it needs its platform prerequisites and real-device TUN runtime verification is still pending.
+- **Licenses (v0.5.0)** — NetMode is MIT-licensed and its dependencies are commercial-safe: [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) lists every third-party component (gVisor and `google/btree` Apache-2.0, Go `x/*` BSD-3-Clause, `golang.zx2c4.com/wintun` MIT, .NET 8 runtime MIT) and records **zero GPL, AGPL, LGPL or non-commercial (NC) dependencies**. The official `wintun.dll` is not bundled — users download it themselves from <https://www.wintun.net/> and its separate license text is reproduced in the notices.
 - Registry writes are per-user (`HKCU`), so no administrator rights are needed to use NetMode (the installer itself offers a per-user install).
 - The update dialog only opens URLs under `https://github.com/anormal-kim/NetMode/`; any other URL is rejected.
 - If `NetMode.exe` is killed hard while connected, the Windows proxy stays pointed at `127.0.0.1:<port>` until the next launch of NetMode (which restores it automatically) or until you clear it in Windows Settings → Network & Internet → Proxy.
@@ -422,14 +451,18 @@ See [`android/README.md`](android/README.md) for details, release signing and th
 - [x] **v0.2** — Embedded web desktop UI, embedded multi-size icon, `NetMode-Setup.exe` installer pipeline
 - [x] **v0.3** — Native C# / .NET 8 WPF app (`windows-wpf/`) with onboarding, Connect screen, signature line morph + dash flow, settings drawer, system tray, safe automatic Windows system proxy with crash recovery, Go core process manager, `NetMode-Setup.exe` bundling `NetMode.exe` + `netmode-core.exe`, `windows-wpf-installer` CI job
 - [x] **v0.3.1** — Hide to system tray on window close (`X` / `Alt+F4`) with a one-time balloon tip; single-click or double-click on the tray icon restores the window; tray `Exit` and Windows session end remain the only exits that stop the engine and restore the system proxy
-- [ ] **v0.4+** — Kernel-mode driver (WFP/TUN) so games and non-proxy-aware apps can be covered, optional
 - [x] **v0.4.0 (Android)** — native Kotlin app (`android/`) for Android 10+: `NetModeVpnService` (`VpnService` + `setHttpProxy`, Android 14+ `specialUse` foreground service) + the same Go core bound with **`gomobile bind`**, matching mobile UI (Welcome screen, signature line, Connect circle, mode pill, timer, menu sheet with settings, update check and Reset Welcome Screen), build workflow `android-build.yml`
 - [x] **v0.4.1** — first **release-signed** Android APK (APK Signature Scheme v2, RSA 4096, certificate `CN=NetMode, O=NetMode, C=US`), plus a refreshed `NetMode-Setup.exe` from the same `main` commit
 - [x] **v0.4.2 (Android)** — released as the latest `v0.4.2` GitHub release (release-signed `NetMode.apk` + refreshed `NetMode-Setup.exe` from the same commit): seamless edge-to-edge sky-blue navigation bar, Connect haptics, Quick Settings tile, 2×1 home screen widget, live latency (ms) indicator through the local proxy, up-to-date/update dialogs, and a persistent chronometer + Disconnect notification with clear-all protection
 - [x] **v0.4.3** — released as the `v0.4.3` GitHub release (`NetMode.apk` versionCode 3, `NetMode-Setup.exe` 0.4.3, `NetMode-macOS.dmg` universal, `netmode_0.4.3_amd64.deb`, `netmode_0.4.3_arm64.deb`): core speed turbo (DNS TTL cache, parallel A + AAAA, Happy Eyeballs, tuned HTTP/2 pool, pooled 256 KiB buffers, 1 ms split delay), Light / Dark / System themes, launch-time auto-update check with off toggle, collapsed Advanced options, Windows version sync fix, Linux `.deb` packages, and the universal macOS disk image (`NetMode-macOS.dmg`, ad-hoc signed)
-- [x] **v0.4.4** — released as the latest `v0.4.4` GitHub release for three platforms (Windows, Android, Linux): Linux `.deb` packages with a native **GTK 3 desktop GUI** (`netmode-gui`), version `0.4.4` on every platform, release-signed Android APK (`versionCode 4`, `versionName 0.4.4`), and macOS support sunset after v0.4.3 (legacy `NetMode-macOS.dmg` preserved in the v0.4.3 release)
+- [x] **v0.4.4** — released as the `v0.4.4` GitHub release for three platforms (Windows, Android, Linux): Linux `.deb` packages with a native **GTK 3 desktop GUI** (`netmode-gui`), version `0.4.4` on every platform, release-signed Android APK (`versionCode 4`, `versionName 0.4.4`), and macOS support sunset after v0.4.3 (legacy `NetMode-macOS.dmg` preserved in the v0.4.3 release)
+- [x] **v0.5.0** — released as the latest `v0.5.0` GitHub release: full-device **TUN tunnel** engine (`core/tunnel`, gVisor Apache-2.0) shared by all three platforms — Android `VpnService` `0.0.0.0/0` TUN mode (default ON, automatic HTTP proxy fallback, `versionCode 5`, `versionName 0.5.0`, same release key), Linux `/dev/net/tun` `--tunnel` with `SO_MARK` loop avoidance, `/etc/resolv.conf` backup/restore and crash recovery plus the real-WSL `connect()`/`disconnect()` shadowing fix, Windows Wintun tunnel (optional official signed `wintun.dll` + Administrator, automatic fallback to System HTTP Proxy), and the commercial-safe `THIRD_PARTY_NOTICES.md` (zero GPL/AGPL/LGPL/NC). Real-device TUN runtime verification is still pending
+- [x] **v0.4+ tunneling (shipped in v0.5.0)** — full-device coverage for games and non-proxy-aware apps arrived as the userspace gVisor TUN tunnel instead of a kernel-mode WFP driver
+- [ ] **Later** — real-device TUN runtime verification and tuning (physical Android device, Windows with `wintun.dll`, Linux kernel TUN), optional WireGuard remote-tunnel mode (deferred; not part of v0.5.0)
 ---
 
 ## License
 
 [MIT](LICENSE) © 2026 anormal-kim
+
+Third-party components and their licenses are listed in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) (commercial-safe: no GPL, AGPL, LGPL or non-commercial dependencies).
