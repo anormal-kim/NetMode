@@ -16,6 +16,13 @@ const (
 	// DNSCacheMaxEntries bounds the cache size. When full, expired entries
 	// are swept first and then the oldest entry is evicted.
 	DNSCacheMaxEntries = 2048
+	// DNSCacheStaleMinGrace and DNSCacheStaleMaxGrace bound the
+	// stale-while-revalidate window: an expired answer stays in memory for
+	// up to twice its TTL (at least 30 seconds, at most 10 minutes) so a
+	// stale hit can be answered immediately while a single background
+	// refresh updates the entry.
+	DNSCacheStaleMinGrace = 30 * time.Second
+	DNSCacheStaleMaxGrace = 10 * time.Minute
 )
 
 type dnsCacheKey struct {
@@ -24,12 +31,14 @@ type dnsCacheKey struct {
 }
 
 type dnsCacheEntry struct {
-	records   []DNSRecord
-	expiresAt time.Time
-	insertSeq uint64
+	records    []DNSRecord
+	expiresAt  time.Time
+	staleUntil time.Time
+	insertSeq  uint64
 }
 
-// dnsCache is a small thread-safe TTL cache for DNS answers.
+// dnsCache is a small thread-safe TTL cache for DNS answers with a
+// stale-while-revalidate grace window.
 type dnsCache struct {
 	mu        sync.RWMutex
 	entries   map[dnsCacheKey]dnsCacheEntry
@@ -37,6 +46,7 @@ type dnsCache struct {
 	seq       uint64
 	now       func() time.Time
 	hits      uint64
+	staleHits uint64
 	misses    uint64
 	evictions uint64
 }
@@ -64,6 +74,20 @@ func clampDNSCacheTTL(ttl time.Duration) time.Duration {
 	return ttl
 }
 
+// staleGraceForTTL returns how long an expired answer may still be served
+// while a background refresh runs: twice the answer TTL, clamped between
+// DNSCacheStaleMinGrace and DNSCacheStaleMaxGrace.
+func staleGraceForTTL(ttl time.Duration) time.Duration {
+	grace := 2 * ttl
+	if grace < DNSCacheStaleMinGrace {
+		return DNSCacheStaleMinGrace
+	}
+	if grace > DNSCacheStaleMaxGrace {
+		return DNSCacheStaleMaxGrace
+	}
+	return grace
+}
+
 // recordsTTL returns the smallest record TTL in the answer, clamped to the
 // cache's minimum/maximum bounds.
 func recordsTTL(records []DNSRecord) time.Duration {
@@ -80,50 +104,71 @@ func recordsTTL(records []DNSRecord) time.Duration {
 	return clampDNSCacheTTL(minTTL)
 }
 
-// get returns a copy of the cached records for host/qtype when the entry is
-// still fresh.
-func (c *dnsCache) get(host string, qtype int) ([]DNSRecord, bool) {
+// getState returns the cached records together with whether the entry is
+// fresh (inside its TTL) or stale (expired but still inside the
+// stale-while-revalidate grace window). Entries past the grace window are
+// dropped and reported as a miss.
+func (c *dnsCache) getState(host string, qtype int) (records []DNSRecord, fresh, stale, ok bool) {
 	key := dnsCacheKey{host: host, qtype: qtype}
 	now := c.now()
 	c.mu.RLock()
-	entry, ok := c.entries[key]
+	entry, found := c.entries[key]
 	c.mu.RUnlock()
-	if !ok {
+	if !found {
 		c.mu.Lock()
 		c.misses++
 		c.mu.Unlock()
-		return nil, false
+		return nil, false, false, false
 	}
-	if !now.Before(entry.expiresAt) {
+	if now.Before(entry.expiresAt) {
 		c.mu.Lock()
-		if current, still := c.entries[key]; still && !now.Before(current.expiresAt) {
-			delete(c.entries, key)
-		}
-		c.misses++
+		c.hits++
 		c.mu.Unlock()
-		return nil, false
+		return cloneDNSRecords(entry.records), true, false, true
+	}
+	if now.Before(entry.staleUntil) {
+		c.mu.Lock()
+		c.staleHits++
+		c.mu.Unlock()
+		return cloneDNSRecords(entry.records), false, true, true
 	}
 	c.mu.Lock()
-	c.hits++
+	if current, still := c.entries[key]; still && !now.Before(current.staleUntil) {
+		delete(c.entries, key)
+	}
+	c.misses++
 	c.mu.Unlock()
-	return cloneDNSRecords(entry.records), true
+	return nil, false, false, false
 }
 
-// put stores records for host/qtype with the answer's clamped TTL.
+// get returns a copy of the cached records for host/qtype when the entry is
+// still fresh. Expired entries inside the stale grace window are not returned
+// here; use getState to observe them.
+func (c *dnsCache) get(host string, qtype int) ([]DNSRecord, bool) {
+	records, fresh, _, ok := c.getState(host, qtype)
+	if !ok || !fresh {
+		return nil, false
+	}
+	return records, true
+}
+
+// put stores records for host/qtype with the answer's clamped TTL and keeps
+// them for the stale-while-revalidate grace window after the TTL expires.
 func (c *dnsCache) put(host string, qtype int, records []DNSRecord) {
 	if len(records) == 0 {
 		return
 	}
 	now := c.now()
 	ttl := recordsTTL(records)
+	expiresAt := now.Add(ttl)
 	key := dnsCacheKey{host: host, qtype: qtype}
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if _, exists := c.entries[key]; !exists && len(c.entries) >= c.max {
-		// Sweep expired entries first.
+		// Sweep entries past their stale grace window first.
 		for k, v := range c.entries {
-			if !now.Before(v.expiresAt) {
+			if !now.Before(v.staleUntil) {
 				delete(c.entries, k)
 			}
 		}
@@ -143,9 +188,10 @@ func (c *dnsCache) put(host string, qtype int, records []DNSRecord) {
 	}
 	c.seq++
 	c.entries[key] = dnsCacheEntry{
-		records:   cloneDNSRecords(records),
-		expiresAt: now.Add(ttl),
-		insertSeq: c.seq,
+		records:    cloneDNSRecords(records),
+		expiresAt:  expiresAt,
+		staleUntil: expiresAt.Add(staleGraceForTTL(ttl)),
+		insertSeq:  c.seq,
 	}
 }
 

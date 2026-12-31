@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -21,6 +22,42 @@ const (
 	TypeSVCB  = 64
 	TypeHTTPS = 65
 )
+
+// Real-time DNS switching tuning.
+const (
+	// autoDNSProbeName is the lightweight name used to race the built-in DoH
+	// resolvers (Prewarm, RefreshAutoDNS and background stale refreshes).
+	autoDNSProbeName = "example.com"
+	// autoDNSFreshFor is how long the current fastest resolver is trusted
+	// before the next uncached lookup re-races the whole pool again.
+	autoDNSFreshFor = 2 * time.Minute
+	// autoDNSRaceTimeout bounds a single refresh race.
+	autoDNSRaceTimeout = 4 * time.Second
+	// autoDNSRequestTimeout is the per-request timeout for one DoH server.
+	autoDNSRequestTimeout = 8 * time.Second
+)
+
+// DoHServer is one candidate resolver for real-time DNS switching.
+type DoHServer struct {
+	Name string
+	URL  string
+}
+
+// BuiltinDoHServers is the default resolver pool raced when AutoDNS is on.
+// Every resolver is contacted directly from the user's device (no relay).
+var BuiltinDoHServers = []DoHServer{
+	{Name: "Cloudflare", URL: "https://cloudflare-dns.com/dns-query"},
+	{Name: "Google", URL: "https://dns.google/dns-query"},
+	{Name: "Quad9", URL: "https://dns.quad9.net/dns-query"},
+}
+
+// DNSStatus is the in-memory DNS resolver status shown by the apps.
+type DNSStatus struct {
+	Auto  bool   `json:"auto"`
+	Name  string `json:"name"`
+	URL   string `json:"url"`
+	RTTMs int64  `json:"rtt_ms"`
+}
 
 // DNSRecord is one answer record from a DNS-over-HTTPS JSON query.
 type DNSRecord struct {
@@ -66,7 +103,9 @@ type dohJSONResponse struct {
 }
 
 // DoHResolver queries DNS records over HTTPS using the RFC 8484 JSON API
-// (application/dns-json, as served by Cloudflare, Google and Quad9).
+// (application/dns-json, as served by Cloudflare, Google and Quad9) or the
+// wire format (application/dns-message). With real-time DNS switching enabled
+// it races the built-in DoH pool and uses the fastest responder.
 type DoHResolver struct {
 	Endpoint string
 	Client   *http.Client
@@ -75,6 +114,26 @@ type DoHResolver struct {
 	cache         *dnsCache
 	wireCacheOnce sync.Once
 	wireCache     *dnsWireCache
+
+	autoMu      sync.RWMutex
+	autoEnabled bool
+	autoServers []DoHServer
+	protect     func(fd int) bool
+	autoClients map[string]*http.Client
+
+	stateMu     sync.RWMutex
+	activeName  string
+	activeURL   string
+	activeRTT   time.Duration
+	activeKnown bool
+	ewma        time.Duration
+	lastRace    time.Time
+	manualRTT   time.Duration
+	manualKnown bool
+
+	refreshMu      sync.Mutex
+	refreshJSONSet map[dnsCacheKey]bool
+	refreshWireSet map[dnsWireCacheKey]bool
 }
 
 // LookupGraceWindow is how long LookupIP waits for the other address family
@@ -88,11 +147,114 @@ func NewDoHResolver(endpoint string) *DoHResolver {
 	return &DoHResolver{
 		Endpoint: endpoint,
 		Client: &http.Client{
-			Timeout:   8 * time.Second,
+			Timeout:   autoDNSRequestTimeout,
 			Transport: newDoHTransport(nil),
 		},
 		cache: newDNSCache(DNSCacheMaxEntries),
 	}
+}
+
+// NewAutoDoHResolver creates a resolver with real-time DNS switching enabled:
+// every uncached lookup races the built-in public DoH pool and uses the
+// fastest responder. fallbackURL is used only when the pool is empty.
+func NewAutoDoHResolver(fallbackURL string) *DoHResolver {
+	if strings.TrimSpace(fallbackURL) == "" {
+		fallbackURL = DefaultDoHURL
+	}
+	r := NewDoHResolver(fallbackURL)
+	r.EnableAutoDNS(nil)
+	return r
+}
+
+// EnableAutoDNS switches the resolver into real-time DNS switching mode: it
+// races the given resolvers (BuiltinDoHServers when servers is empty) with
+// cancel-on-win and records the fastest winner's name, URL and RTT in memory.
+func (r *DoHResolver) EnableAutoDNS(servers []DoHServer) {
+	if len(servers) == 0 {
+		servers = BuiltinDoHServers
+	}
+	pool := make([]DoHServer, 0, len(servers))
+	for _, s := range servers {
+		if strings.TrimSpace(s.URL) == "" {
+			continue
+		}
+		name := strings.TrimSpace(s.Name)
+		if name == "" {
+			name = dohServerNameForURL(s.URL)
+		}
+		pool = append(pool, DoHServer{Name: name, URL: s.URL})
+	}
+	r.autoMu.Lock()
+	r.autoEnabled = len(pool) > 0
+	r.autoServers = pool
+	r.autoClients = nil
+	r.autoMu.Unlock()
+}
+
+// DisableAutoDNS returns the resolver to the single configured endpoint.
+func (r *DoHResolver) DisableAutoDNS() {
+	r.autoMu.Lock()
+	r.autoEnabled = false
+	r.autoMu.Unlock()
+}
+
+// AutoDNSEnabled reports whether real-time DNS switching is active.
+func (r *DoHResolver) AutoDNSEnabled() bool {
+	if r == nil {
+		return false
+	}
+	r.autoMu.RLock()
+	defer r.autoMu.RUnlock()
+	return r.autoEnabled
+}
+
+func (r *DoHResolver) autoPool() []DoHServer {
+	r.autoMu.RLock()
+	defer r.autoMu.RUnlock()
+	out := make([]DoHServer, len(r.autoServers))
+	copy(out, r.autoServers)
+	return out
+}
+
+// clientForAuto returns a dedicated HTTP client (with its own keep-alive pool)
+// for one built-in resolver, honoring the socket protector when set.
+func (r *DoHResolver) clientForAuto(serverURL string) *http.Client {
+	r.autoMu.Lock()
+	defer r.autoMu.Unlock()
+	if r.autoClients == nil {
+		r.autoClients = make(map[string]*http.Client)
+	}
+	if c, ok := r.autoClients[serverURL]; ok {
+		return c
+	}
+	c := &http.Client{
+		Timeout:   autoDNSRequestTimeout,
+		Transport: newDoHTransport(r.protect),
+	}
+	r.autoClients[serverURL] = c
+	return c
+}
+
+func (r *DoHResolver) httpClient() *http.Client {
+	if r.Client != nil {
+		return r.Client
+	}
+	return http.DefaultClient
+}
+
+// dohServerNameForURL returns the friendly built-in resolver name for a URL,
+// or the URL host for custom endpoints.
+func dohServerNameForURL(raw string) string {
+	trimmed := strings.TrimRight(raw, "/")
+	for _, s := range BuiltinDoHServers {
+		if strings.EqualFold(strings.TrimRight(s.URL, "/"), trimmed) {
+			return s.Name
+		}
+	}
+	if u, err := url.Parse(raw); err == nil && u.Host != "" {
+		return u.Host
+	}
+	return raw
 }
 
 // newDoHTransport builds a tuned HTTP transport for DoH queries. When protect
@@ -165,9 +327,13 @@ func (r *DoHResolver) SetSocketProtector(protect func(fd int) bool) {
 		return
 	}
 	r.Client = &http.Client{
-		Timeout:   8 * time.Second,
+		Timeout:   autoDNSRequestTimeout,
 		Transport: newDoHTransport(protect),
 	}
+	r.autoMu.Lock()
+	r.protect = protect
+	r.autoClients = nil
+	r.autoMu.Unlock()
 }
 
 func (r *DoHResolver) dnsCache() *dnsCache {
@@ -188,21 +354,173 @@ func (r *DoHResolver) dnsWireCache() *dnsWireCache {
 	return r.wireCache
 }
 
-// Query asks the DoH endpoint for records of qtype belonging to name.
-// Successful answers are cached in memory for their (clamped) TTL.
-func (r *DoHResolver) Query(ctx context.Context, name string, qtype int) ([]DNSRecord, error) {
-	name = strings.TrimSpace(name)
-	if name == "" {
-		return nil, fmt.Errorf("empty DNS name")
-	}
-	cache := r.dnsCache()
-	if cached, ok := cache.get(name, qtype); ok {
-		return cached, nil
-	}
+// ---------------------------------------------------------------------------
+// Active resolver state (in memory only)
+// ---------------------------------------------------------------------------
 
-	u, err := url.Parse(r.Endpoint)
+// noteActive records the winning resolver and RTT after a race.
+func (r *DoHResolver) noteActive(server DoHServer, rtt time.Duration) {
+	if rtt < 0 {
+		rtt = 0
+	}
+	r.stateMu.Lock()
+	defer r.stateMu.Unlock()
+	if r.activeKnown && r.activeURL == server.URL {
+		// Exponential moving average: 70% history, 30% new sample.
+		r.ewma = (r.ewma*7 + rtt*3) / 10
+	} else {
+		r.ewma = rtt
+	}
+	r.activeName = server.Name
+	r.activeURL = server.URL
+	r.activeRTT = rtt
+	r.activeKnown = true
+	r.lastRace = time.Now()
+}
+
+// noteActiveRTT updates the active resolver's RTT after a single lookup.
+func (r *DoHResolver) noteActiveRTT(rtt time.Duration) {
+	if rtt <= 0 {
+		return
+	}
+	r.stateMu.Lock()
+	defer r.stateMu.Unlock()
+	r.activeRTT = rtt
+	if r.activeKnown {
+		r.ewma = (r.ewma*7 + rtt*3) / 10
+	} else {
+		r.ewma = rtt
+	}
+}
+
+// noteManualRTT records the last RTT of the pinned single DoH URL.
+func (r *DoHResolver) noteManualRTT(rtt time.Duration) {
+	if rtt <= 0 {
+		return
+	}
+	r.stateMu.Lock()
+	r.manualRTT = rtt
+	r.manualKnown = true
+	r.stateMu.Unlock()
+}
+
+// currentAuto returns the active resolver when it is still considered fresh.
+func (r *DoHResolver) currentAuto() (DoHServer, bool) {
+	r.stateMu.RLock()
+	defer r.stateMu.RUnlock()
+	if r.activeURL == "" || !r.activeKnown {
+		return DoHServer{}, false
+	}
+	if time.Since(r.lastRace) > autoDNSFreshFor {
+		return DoHServer{}, false
+	}
+	return DoHServer{Name: r.activeName, URL: r.activeURL}, true
+}
+
+// maybeMarkSlow forces the next lookup to re-race when the active resolver
+// suddenly became much slower than its own moving average.
+func (r *DoHResolver) maybeMarkSlow(rtt time.Duration) {
+	if rtt <= 0 {
+		return
+	}
+	r.stateMu.Lock()
+	defer r.stateMu.Unlock()
+	if r.activeKnown && r.ewma > 0 && rtt > 2*r.ewma+50*time.Millisecond {
+		r.lastRace = time.Time{}
+	}
+}
+
+// ActiveDNS returns the current resolver status from memory. Auto reports
+// whether real-time DNS switching is on, Name/URL identify the active (or
+// pinned) resolver and RTTMs is its last measured latency (-1 when unknown).
+func (r *DoHResolver) ActiveDNS() DNSStatus {
+	if r == nil {
+		return DNSStatus{RTTMs: -1}
+	}
+	auto := r.AutoDNSEnabled()
+	st := DNSStatus{Auto: auto, RTTMs: -1}
+	if !auto {
+		st.URL = r.Endpoint
+		st.Name = dohServerNameForURL(r.Endpoint)
+		r.stateMu.RLock()
+		if r.manualKnown {
+			st.RTTMs = r.manualRTT.Milliseconds()
+		}
+		r.stateMu.RUnlock()
+		return st
+	}
+	r.stateMu.RLock()
+	if r.activeKnown {
+		st.Name = r.activeName
+		st.URL = r.activeURL
+		st.RTTMs = r.activeRTT.Milliseconds()
+	}
+	r.stateMu.RUnlock()
+	if st.Name == "" {
+		st.Name = "Auto"
+	}
+	return st
+}
+
+// ActiveDNSLabel returns the short name of the active resolver
+// ("Cloudflare", "Google", "Quad9" or the host of a pinned DoH URL).
+func (r *DoHResolver) ActiveDNSLabel() string { return r.ActiveDNS().Name }
+
+// ActiveDNSURL returns the full URL of the active resolver (empty until the
+// first race finishes while AutoDNS is on).
+func (r *DoHResolver) ActiveDNSURL() string { return r.ActiveDNS().URL }
+
+// ActiveDNSRTTMs returns the last measured round-trip time in milliseconds,
+// or -1 when unknown.
+func (r *DoHResolver) ActiveDNSRTTMs() int64 { return r.ActiveDNS().RTTMs }
+
+// RefreshAutoDNS forces one race across the built-in DoH pool and updates
+// the active winner, URL and RTT. It is a no-op when AutoDNS is off.
+func (r *DoHResolver) RefreshAutoDNS(ctx context.Context) {
+	if r == nil || !r.AutoDNSEnabled() {
+		return
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	raceCtx, cancel := context.WithTimeout(ctx, autoDNSRaceTimeout)
+	defer cancel()
+	_, _ = r.raceJSON(raceCtx, autoDNSProbeName, TypeA)
+}
+
+// Prewarm warms the DoH connections right when NetMode connects: with AutoDNS
+// on it races the built-in pool once to seed the fastest winner and its RTT;
+// with AutoDNS off it sends one small query to the pinned URL so the TLS/HTTP2
+// connection is already established. Callers run it asynchronously so connect
+// is never delayed.
+func (r *DoHResolver) Prewarm(ctx context.Context) {
+	if r == nil {
+		return
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	warmCtx, cancel := context.WithTimeout(ctx, autoDNSRaceTimeout)
+	defer cancel()
+	if r.AutoDNSEnabled() {
+		_, _ = r.raceJSON(warmCtx, autoDNSProbeName, TypeA)
+		return
+	}
+	_, rtt, err := r.queryJSONOnce(warmCtx, r.httpClient(), r.Endpoint, autoDNSProbeName, TypeA)
+	if err == nil {
+		r.noteManualRTT(rtt)
+	}
+}
+
+// ---------------------------------------------------------------------------
+// JSON DoH queries
+// ---------------------------------------------------------------------------
+
+// queryJSONOnce performs one JSON DoH query and measures its round trip.
+func (r *DoHResolver) queryJSONOnce(ctx context.Context, client *http.Client, endpoint, name string, qtype int) ([]DNSRecord, time.Duration, error) {
+	u, err := url.Parse(endpoint)
 	if err != nil {
-		return nil, fmt.Errorf("invalid DoH URL: %w", err)
+		return nil, 0, fmt.Errorf("invalid DoH URL: %w", err)
 	}
 	q := u.Query()
 	q.Set("name", name)
@@ -211,39 +529,194 @@ func (r *DoHResolver) Query(ctx context.Context, name string, qtype int) ([]DNSR
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	req.Header.Set("Accept", "application/dns-json")
 
-	client := r.Client
 	if client == nil {
 		client = http.DefaultClient
 	}
+	started := time.Now()
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("DoH query for %s (type %d): %w", name, qtype, err)
+		return nil, time.Since(started), fmt.Errorf("DoH query for %s (type %d): %w", name, qtype, err)
 	}
 	defer resp.Body.Close()
 
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	rtt := time.Since(started)
 	if err != nil {
-		return nil, fmt.Errorf("read DoH response: %w", err)
+		return nil, rtt, fmt.Errorf("read DoH response: %w", err)
 	}
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("DoH server returned HTTP %d", resp.StatusCode)
+		return nil, rtt, fmt.Errorf("DoH server returned HTTP %d", resp.StatusCode)
 	}
 
 	var out dohJSONResponse
 	if err := json.Unmarshal(body, &out); err != nil {
-		return nil, fmt.Errorf("decode DoH JSON response: %w", err)
+		return nil, rtt, fmt.Errorf("decode DoH JSON response: %w", err)
 	}
 	if out.Status != 0 {
-		return nil, &DNSError{Name: name, Type: qtype, RCode: out.Status}
+		return nil, rtt, &DNSError{Name: name, Type: qtype, RCode: out.Status}
 	}
-	if len(out.Answer) > 0 {
-		cache.put(name, qtype, out.Answer)
+	return out.Answer, rtt, nil
+}
+
+type dohRaceResult struct {
+	server  DoHServer
+	records []DNSRecord
+	rtt     time.Duration
+	err     error
+}
+
+// raceJSON fires every resolver in the pool in parallel, returns the first
+// valid (NOERROR) answer and cancels the losers. A negative DNS answer is
+// returned only when no resolver produced a NOERROR answer.
+func (r *DoHResolver) raceJSON(ctx context.Context, name string, qtype int) ([]DNSRecord, error) {
+	servers := r.autoPool()
+	if len(servers) == 0 {
+		records, rtt, err := r.queryJSONOnce(ctx, r.httpClient(), r.Endpoint, name, qtype)
+		if err == nil {
+			r.noteManualRTT(rtt)
+		}
+		return records, err
 	}
-	return out.Answer, nil
+
+	raceCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	results := make(chan dohRaceResult, len(servers))
+	for _, srv := range servers {
+		srv := srv
+		go func() {
+			records, rtt, err := r.queryJSONOnce(raceCtx, r.clientForAuto(srv.URL), srv.URL, name, qtype)
+			results <- dohRaceResult{server: srv, records: records, rtt: rtt, err: err}
+		}()
+	}
+
+	var firstDNSErr *DNSError
+	var dnsErrServer DoHServer
+	var dnsErrRTT time.Duration
+	var lastErr error
+	for pending := len(servers); pending > 0; pending-- {
+		select {
+		case res := <-results:
+			if res.err == nil {
+				r.noteActive(res.server, res.rtt)
+				return res.records, nil
+			}
+			var dnsErr *DNSError
+			if errors.As(res.err, &dnsErr) {
+				if firstDNSErr == nil {
+					firstDNSErr = dnsErr
+					dnsErrServer = res.server
+					dnsErrRTT = res.rtt
+				}
+				continue
+			}
+			lastErr = res.err
+		case <-ctx.Done():
+			if lastErr == nil {
+				lastErr = ctx.Err()
+			}
+			return nil, lastErr
+		}
+	}
+	if firstDNSErr != nil {
+		r.noteActive(dnsErrServer, dnsErrRTT)
+		return nil, firstDNSErr
+	}
+	if lastErr == nil {
+		lastErr = errors.New("no DoH resolver answered")
+	}
+	return nil, fmt.Errorf("all DoH resolvers failed: %w", lastErr)
+}
+
+// queryNetworkJSON performs a JSON DoH query without reading or writing the
+// cache, using real-time DNS switching when enabled.
+func (r *DoHResolver) queryNetworkJSON(ctx context.Context, name string, qtype int) ([]DNSRecord, error) {
+	if !r.AutoDNSEnabled() {
+		records, rtt, err := r.queryJSONOnce(ctx, r.httpClient(), r.Endpoint, name, qtype)
+		if err == nil {
+			r.noteManualRTT(rtt)
+		}
+		return records, err
+	}
+	if active, ok := r.currentAuto(); ok {
+		records, rtt, err := r.queryJSONOnce(ctx, r.clientForAuto(active.URL), active.URL, name, qtype)
+		if err == nil {
+			r.noteActiveRTT(rtt)
+			r.maybeMarkSlow(rtt)
+			return records, nil
+		}
+		var dnsErr *DNSError
+		if errors.As(err, &dnsErr) {
+			r.noteActiveRTT(rtt)
+			return nil, err
+		}
+		// The active resolver failed: fall through and re-race right now.
+	}
+	return r.raceJSON(ctx, name, qtype)
+}
+
+// refreshJSON triggers a single deduplicated background refresh for a stale
+// cached answer (stale-while-revalidate).
+func (r *DoHResolver) refreshJSON(name string, qtype int) {
+	key := dnsCacheKey{host: name, qtype: qtype}
+	r.refreshMu.Lock()
+	if r.refreshJSONSet == nil {
+		r.refreshJSONSet = make(map[dnsCacheKey]bool)
+	}
+	if r.refreshJSONSet[key] {
+		r.refreshMu.Unlock()
+		return
+	}
+	r.refreshJSONSet[key] = true
+	r.refreshMu.Unlock()
+
+	go func() {
+		defer func() {
+			r.refreshMu.Lock()
+			delete(r.refreshJSONSet, key)
+			r.refreshMu.Unlock()
+		}()
+		ctx, cancel := context.WithTimeout(context.Background(), autoDNSRequestTimeout)
+		defer cancel()
+		records, err := r.queryNetworkJSON(ctx, name, qtype)
+		if err == nil && len(records) > 0 {
+			r.dnsCache().put(name, qtype, records)
+		}
+	}()
+}
+
+// Query asks the DoH endpoint for records of qtype belonging to name.
+// Fresh answers come straight from the in-memory TTL cache. An expired answer
+// still inside the stale-while-revalidate grace window is returned
+// immediately while one deduplicated background refresh updates it. A cold
+// miss goes to the network (racing the built-in pool when AutoDNS is on).
+func (r *DoHResolver) Query(ctx context.Context, name string, qtype int) ([]DNSRecord, error) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil, fmt.Errorf("empty DNS name")
+	}
+	cache := r.dnsCache()
+	cached, fresh, stale, found := cache.getState(name, qtype)
+	if found && fresh {
+		return cached, nil
+	}
+	if found && stale {
+		r.refreshJSON(name, qtype)
+		return cached, nil
+	}
+
+	records, err := r.queryNetworkJSON(ctx, name, qtype)
+	if err != nil {
+		return nil, err
+	}
+	if len(records) > 0 {
+		cache.put(name, qtype, records)
+	}
+	return records, nil
 }
 
 type lookupResult struct {

@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.IpPrefix
@@ -199,6 +200,7 @@ class NetModeVpnService : VpnService() {
         } catch (e: Exception) {
             Log.w(TAG, "Could not exclude NetMode from its own VPN", e)
         }
+        applyBypassedApps(builder, config)
 
         val fd = try {
             builder.establish()
@@ -225,6 +227,8 @@ class NetModeVpnService : VpnService() {
             put("split_delay_ms", config.splitDelayMs)
             put("mtu", VPN_TUN_MTU)
             put("dns_address", VPN_TUN_DNS)
+            put("auto_dns", config.autoDnsSwitch)
+            put("random_split", config.randomSplitPattern)
         }.toString()
 
         return try {
@@ -265,6 +269,7 @@ class NetModeVpnService : VpnService() {
         } catch (e: Exception) {
             Log.w(TAG, "Could not exclude NetMode from its own VPN", e)
         }
+        applyBypassedApps(builder, config)
 
         val fd = try {
             builder.establish()
@@ -282,6 +287,8 @@ class NetModeVpnService : VpnService() {
                 config.dohUrl,
                 config.splitSize.toLong(),
                 config.splitDelayMs.toLong(),
+                config.autoDnsSwitch,
+                config.randomSplitPattern,
                 protector
             )
             engineRunning = true
@@ -291,6 +298,27 @@ class NetModeVpnService : VpnService() {
             engineRunning = false
             closeTunnel()
             false
+        }
+    }
+
+    /**
+     * Applies the user's "Bypass apps" list (per-app split tunneling): every
+     * listed package is disallowed from the VPN, so its traffic goes straight
+     * out the underlying network instead of through NetMode. NetMode itself is
+     * always excluded separately, and packages that were uninstalled after
+     * being picked are skipped so a stale entry can never break the connect.
+     */
+    private fun applyBypassedApps(builder: Builder, config: NetModeConfig) {
+        val self = packageName
+        for (pkg in config.bypassedPackages) {
+            if (pkg.isBlank() || pkg == self) continue
+            try {
+                builder.addDisallowedApplication(pkg)
+            } catch (_: PackageManager.NameNotFoundException) {
+                // The app is no longer installed; nothing to exclude.
+            } catch (t: Throwable) {
+                Log.w(TAG, "Could not bypass $pkg from the VPN", t)
+            }
         }
     }
 

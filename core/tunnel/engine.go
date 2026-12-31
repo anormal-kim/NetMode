@@ -118,6 +118,9 @@ func New(cfg Config) (*Engine, error) {
 	}
 	control := core.ProtectControl(e.cfg.Protect)
 	resolver := core.NewDoHResolver(cfg.DoHURL)
+	if cfg.AutoDNS {
+		resolver.EnableAutoDNS(nil)
+	}
 	resolver.SetSocketProtector(e.cfg.Protect)
 	tcpDialer := &net.Dialer{
 		Timeout:   10 * time.Second,
@@ -167,6 +170,9 @@ func (e *Engine) Start(dev Device) error {
 		defer e.wg.Done()
 		e.writeLoop(ctx, link)
 	}()
+	// Warm the DoH pool right when the tunnel connects, in the background so
+	// Start (and with it Android's Connect) is never delayed.
+	go e.resolver.Prewarm(context.Background())
 	return nil
 }
 
@@ -231,6 +237,24 @@ func (e *Engine) Stats() Stats {
 		ProtectRejects: e.protectRejects.Load(),
 		LastError:      e.lastErrorString(),
 	}
+}
+
+// DNSStatus returns the DNS resolver status (active resolver name, URL and
+// RTT) from memory.
+func (e *Engine) DNSStatus() core.DNSStatus {
+	if e == nil || e.resolver == nil {
+		return core.DNSStatus{RTTMs: -1}
+	}
+	return e.resolver.ActiveDNS()
+}
+
+// RefreshAutoDNS forces one race across the built-in DoH pool and updates
+// the active winner. It is a no-op when real-time DNS switching is off.
+func (e *Engine) RefreshAutoDNS() {
+	if e == nil || e.resolver == nil {
+		return
+	}
+	e.resolver.RefreshAutoDNS(context.Background())
 }
 
 // noteError keeps the most recent short error for in-memory diagnostics.
@@ -586,14 +610,12 @@ func (e *Engine) forwardClientMode(client net.Conn, upstream net.Conn) error {
 		if isTLS {
 			switch e.cfg.Mode {
 			case core.ModeSplit:
-				chunks := core.SplitHello(first, e.cfg.SplitSize)
-				for i, chunk := range chunks {
-					if i > 0 && e.cfg.SplitDelay > 0 {
-						time.Sleep(e.cfg.SplitDelay)
-					}
-					if _, werr := upstream.Write(chunk); werr != nil {
-						return werr
-					}
+				if werr := core.WriteSplitHello(upstream, first, core.SplitOptions{
+					Segments:  e.cfg.SplitSize,
+					Delay:     e.cfg.SplitDelay,
+					Randomize: e.cfg.RandomSplit,
+				}); werr != nil {
+					return werr
 				}
 			case core.ModeECH:
 				if host, herr := core.ParseClientHelloSNI(first); herr == nil && host != "" {

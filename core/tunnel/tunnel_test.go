@@ -341,6 +341,8 @@ func startTestEngine(t *testing.T, cfg Config, dohURL string, prepare func(*Engi
 		dohURL = doh.server.URL
 	}
 	cfg.DoHURL = dohURL
+	// Tests use an explicit fake DoH server, so disable real-time DNS switching.
+	cfg.AutoDNS = false
 	engine, err := New(cfg)
 	if err != nil {
 		t.Fatalf("New: %v", err)

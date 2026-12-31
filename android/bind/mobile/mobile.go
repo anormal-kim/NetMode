@@ -35,6 +35,9 @@ var (
 	cancel  context.CancelFunc
 	done    chan struct{}
 	running bool
+	// activeProxy is the running local HTTP CONNECT proxy, kept so the app
+	// can read the live DNS resolver status and trigger a re-race.
+	activeProxy *core.Proxy
 
 	tunnelMu      sync.Mutex
 	tunnelEngine  *tunnel.Engine
@@ -51,6 +54,10 @@ type tunnelConfigJSON struct {
 	MTU              int    `json:"mtu"`
 	DNSAddress       string `json:"dns_address"`
 	UDPIdleTimeoutMs int    `json:"udp_idle_timeout_ms"`
+	// Pointer fields: when a caller (for example an older APK) omits them,
+	// the tunnel defaults (AutoDNS and RandomSplit on) are kept.
+	AutoDNS     *bool `json:"auto_dns,omitempty"`
+	RandomSplit *bool `json:"random_split,omitempty"`
 }
 
 // Version returns the NetMode core version string.
@@ -81,10 +88,12 @@ func DefaultPort() int {
 }
 
 // Start launches the local HTTP CONNECT proxy on listen (for example
-// "127.0.0.1:8080") with the given mode ("doh", "split" or "ech"). It returns
-// once the listener is bound, so a busy port or an invalid setting is reported
+// "127.0.0.1:8080") with the given mode ("doh", "split" or "ech"). autoDNS
+// enables real-time DNS switching (racing the built-in DoH resolvers) and
+// randomSplit enables the randomized TLS split pattern. It returns once the
+// listener is bound, so a busy port or an invalid setting is reported
 // immediately as an error. Stop shuts the proxy down again.
-func Start(mode, listen, dohURL string, splitSize, splitDelayMs int, protector Protector) error {
+func Start(mode, listen, dohURL string, splitSize, splitDelayMs int, autoDNS, randomSplit bool, protector Protector) error {
 	mu.Lock()
 	defer mu.Unlock()
 	if running {
@@ -96,11 +105,13 @@ func Start(mode, listen, dohURL string, splitSize, splitDelayMs int, protector P
 		return err
 	}
 	cfg := core.Config{
-		Mode:       parsedMode,
-		Listen:     listen,
-		DoHURL:     dohURL,
-		SplitSize:  splitSize,
-		SplitDelay: time.Duration(splitDelayMs) * time.Millisecond,
+		Mode:        parsedMode,
+		Listen:      listen,
+		DoHURL:      dohURL,
+		SplitSize:   splitSize,
+		SplitDelay:  time.Duration(splitDelayMs) * time.Millisecond,
+		AutoDNS:     autoDNS,
+		RandomSplit: randomSplit,
 	}
 	cfg.Normalize()
 	if err := cfg.Validate(); err != nil {
@@ -122,6 +133,7 @@ func Start(mode, listen, dohURL string, splitSize, splitDelayMs int, protector P
 	ctx, stop := context.WithCancel(context.Background())
 	finished := make(chan struct{})
 	cancel, done, running = stop, finished, true
+	activeProxy = p
 	go func() {
 		defer close(finished)
 		_ = p.Serve(ctx, ln)
@@ -139,6 +151,7 @@ func Stop() {
 	}
 	stop, finished := cancel, done
 	cancel, done, running = nil, nil, false
+	activeProxy = nil
 	mu.Unlock()
 
 	stop()
@@ -206,6 +219,12 @@ func StartTunnel(fd int, cfgJson string, protector Protector) error {
 	}
 	if raw.UDPIdleTimeoutMs > 0 {
 		cfg.UDPIdleTimeout = time.Duration(raw.UDPIdleTimeoutMs) * time.Millisecond
+	}
+	if raw.AutoDNS != nil {
+		cfg.AutoDNS = *raw.AutoDNS
+	}
+	if raw.RandomSplit != nil {
+		cfg.RandomSplit = *raw.RandomSplit
 	}
 	cfg.Normalize()
 	if protector != nil {
@@ -286,4 +305,83 @@ func TunnelStats() string {
 		return "{}"
 	}
 	return string(out)
+}
+
+// ---------------------------------------------------------------------------
+// Live DNS resolver status (in memory only)
+// ---------------------------------------------------------------------------
+
+func currentResolverStatus() (core.DNSStatus, bool) {
+	tunnelMu.Lock()
+	engine := tunnelEngine
+	tunnelRunning := tunnelRunning
+	tunnelMu.Unlock()
+	if tunnelRunning && engine != nil {
+		return engine.DNSStatus(), true
+	}
+	mu.Lock()
+	p := activeProxy
+	mu.Unlock()
+	if p != nil {
+		return p.DNSStatus(), true
+	}
+	return core.DNSStatus{RTTMs: -1}, false
+}
+
+// ActiveDNSJSON returns the live DNS resolver status as JSON:
+// {"auto":true,"name":"Cloudflare","url":"https://cloudflare-dns.com/dns-query","rtt_ms":8}
+// With real-time DNS switching on, name/url/rtt_ms follow the fastest resolver
+// of the most recent race. Returns "{}" when no engine is running. Nothing is
+// logged or persisted.
+func ActiveDNSJSON() string {
+	status, ok := currentResolverStatus()
+	if !ok {
+		return "{}"
+	}
+	out, err := json.Marshal(status)
+	if err != nil {
+		return "{}"
+	}
+	return string(out)
+}
+
+// ActiveDNSLabel returns the active resolver's short name ("Cloudflare",
+// "Google", "Quad9" or the host of a pinned DoH URL).
+func ActiveDNSLabel() string {
+	status, _ := currentResolverStatus()
+	return status.Name
+}
+
+// ActiveDNSURL returns the full URL of the active resolver (empty until the
+// first race finishes while real-time DNS switching is on).
+func ActiveDNSURL() string {
+	status, _ := currentResolverStatus()
+	return status.URL
+}
+
+// ActiveDNSRTTMs returns the last measured round-trip time in milliseconds,
+// or -1 when unknown.
+func ActiveDNSRTTMs() int64 {
+	status, _ := currentResolverStatus()
+	return status.RTTMs
+}
+
+// RefreshAutoDNS forces one race across the built-in DoH resolvers and updates
+// the active winner, URL and RTT. Call it from a background thread; it is a
+// no-op when real-time DNS switching is off or no engine is running.
+func RefreshAutoDNS() {
+	tunnelMu.Lock()
+	engine := tunnelEngine
+	tunnelRunning := tunnelRunning
+	tunnelMu.Unlock()
+	if tunnelRunning && engine != nil {
+		engine.RefreshAutoDNS()
+		return
+	}
+	mu.Lock()
+	p := activeProxy
+	mu.Unlock()
+	if p != nil {
+		p.RefreshAutoDNS(context.Background())
+	}
 }

@@ -19,7 +19,7 @@ import (
 	"github.com/anormal-kim/NetMode/core"
 )
 
-const usageText = `NetMode v0.5.1 - mode-selectable network utility (local HTTP CONNECT proxy / full-device TUN tunnel)
+const usageText = `NetMode v0.5.2 - mode-selectable network utility (local HTTP CONNECT proxy / full-device TUN tunnel)
 
 On Windows, NetMode.exe (the desktop app) launches this proxy engine automatically.
 Run netmode from a console to use the proxy directly with the options below.
@@ -36,6 +36,8 @@ Options:
   --mode string            Operating mode: doh | split | ech (default "doh")
   --listen string          Local proxy address (default "127.0.0.1:8080")
   --doh-url string         DoH endpoint URL (default "https://cloudflare-dns.com/dns-query")
+  --auto-dns               Race the built-in DoH resolvers (Cloudflare, Google, Quad9) and use the fastest (default true)
+  --random-split           Vary the TLS split pattern and timing on every connection in split mode (default true)
   --split-size int         Number of TCP segments for the ClientHello, 2-64 (default 2)
   --split-delay-ms int     Delay between split segments in milliseconds (default 1)
   --tunnel                 Route all device traffic through a full-device TUN tunnel (fallback: HTTP proxy)
@@ -86,6 +88,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	dohURLFlag := fs.String("doh-url", core.DefaultDoHURL, "")
 	splitSizeFlag := fs.Int("split-size", core.DefaultSplitSize, "")
 	splitDelayFlag := fs.Int("split-delay-ms", int(core.DefaultSplitDelay/time.Millisecond), "")
+	autoDNSFlag := fs.Bool("auto-dns", true, "")
+	randomSplitFlag := fs.Bool("random-split", true, "")
 	checkFlag := fs.String("check", "", "")
 	noUpdateCheckFlag := fs.Bool("no-update-check", false, "")
 	tunnelFlag := fs.Bool("tunnel", false, "")
@@ -127,6 +131,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	cfg.DoHURL = *dohURLFlag
 	cfg.SplitSize = *splitSizeFlag
 	cfg.SplitDelay = time.Duration(*splitDelayFlag) * time.Millisecond
+	cfg.AutoDNS = *autoDNSFlag
+	cfg.RandomSplit = *randomSplitFlag
 	cfg.Normalize()
 
 	if err := cfg.Validate(); err != nil {
@@ -197,9 +203,13 @@ func printBanner(w io.Writer, cfg core.Config) {
 	fmt.Fprintln(w, strings.Repeat("=", 62))
 	fmt.Fprintf(w, "  Mode         : %s\n", cfg.Mode.Label())
 	fmt.Fprintf(w, "  Local proxy  : http://%s\n", cfg.Listen)
-	fmt.Fprintf(w, "  DoH server   : %s\n", cfg.DoHURL)
+	fmt.Fprintf(w, "  DoH server   : %s\n", dohDisplay(cfg))
 	if cfg.Mode == core.ModeSplit {
-		fmt.Fprintf(w, "  Split config : %d segments (%dms delay between segments)\n", cfg.SplitSize, cfg.SplitDelay/time.Millisecond)
+		mode := "fixed"
+		if cfg.RandomSplit {
+			mode = "randomized"
+		}
+		fmt.Fprintf(w, "  Split config : %d segments (%dms delay between segments, %s pattern)\n", cfg.SplitSize, cfg.SplitDelay/time.Millisecond, mode)
 	}
 	fmt.Fprintln(w, line)
 	switch cfg.Mode {

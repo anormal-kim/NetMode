@@ -13,5 +13,15 @@ func tunnelConfigFrom(cfg core.Config) tunnel.Config {
 	tcfg.DoHURL = cfg.DoHURL
 	tcfg.SplitSize = cfg.SplitSize
 	tcfg.SplitDelay = cfg.SplitDelay
+	tcfg.AutoDNS = cfg.AutoDNS
+	tcfg.RandomSplit = cfg.RandomSplit
 	return tcfg
+}
+
+// dohDisplay describes the DNS resolver setup for the startup banners.
+func dohDisplay(cfg core.Config) string {
+	if cfg.AutoDNS {
+		return "Auto (fastest of Cloudflare, Google, Quad9)"
+	}
+	return cfg.DoHURL
 }

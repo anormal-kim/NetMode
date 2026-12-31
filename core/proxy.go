@@ -36,12 +36,15 @@ func NewProxy(cfg Config, logger *log.Logger) (*Proxy, error) {
 		logger = log.New(io.Discard, "", 0)
 	}
 	resolver := NewDoHResolver(cfg.DoHURL)
+	if cfg.AutoDNS {
+		resolver.EnableAutoDNS(nil)
+	}
 	resolver.SetSocketProtector(cfg.Protect)
 	return &Proxy{
 		cfg:       cfg,
 		resolver:  resolver,
 		logger:    logger,
-		splitOpts: SplitOptions{Segments: cfg.SplitSize, Delay: cfg.SplitDelay},
+		splitOpts: SplitOptions{Segments: cfg.SplitSize, Delay: cfg.SplitDelay, Randomize: cfg.RandomSplit},
 		echCache:  make(map[string]ECHInfo),
 	}, nil
 }
@@ -49,6 +52,24 @@ func NewProxy(cfg Config, logger *log.Logger) (*Proxy, error) {
 // Config returns a copy of the proxy configuration.
 func (p *Proxy) Config() Config {
 	return p.cfg
+}
+
+// DNSStatus returns the DNS resolver status (active resolver name, URL and
+// RTT) from memory.
+func (p *Proxy) DNSStatus() DNSStatus {
+	if p == nil || p.resolver == nil {
+		return DNSStatus{RTTMs: -1}
+	}
+	return p.resolver.ActiveDNS()
+}
+
+// RefreshAutoDNS forces one race across the built-in DoH pool and updates
+// the active winner. It is a no-op when real-time DNS switching is off.
+func (p *Proxy) RefreshAutoDNS(ctx context.Context) {
+	if p == nil || p.resolver == nil {
+		return
+	}
+	p.resolver.RefreshAutoDNS(ctx)
 }
 
 // ListenAndServe listens on cfg.Listen and serves until ctx is canceled or
@@ -67,6 +88,8 @@ func (p *Proxy) Serve(ctx context.Context, ln net.Listener) error {
 		Handler:           p,
 		ReadHeaderTimeout: 15 * time.Second,
 	}
+	// Warm the DoH connections right away without delaying the accept loop.
+	go p.resolver.Prewarm(ctx)
 	errCh := make(chan error, 1)
 	go func() {
 		err := srv.Serve(ln)

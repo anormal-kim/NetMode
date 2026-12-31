@@ -44,6 +44,7 @@ import java.net.Proxy
 import java.net.URL
 import java.util.Locale
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.sin
 
 /**
@@ -88,6 +89,27 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
     private lateinit var switchAutoUpdate: SwitchCompat
     private lateinit var switchTunnelMode: SwitchCompat
     private lateinit var tvTunnelStats: TextView
+    private lateinit var btnBypassApps: View
+    private lateinit var tvBypassSummary: TextView
+    private lateinit var switchAutoDns: SwitchCompat
+    private lateinit var tvDnsLiveStatus: TextView
+    private lateinit var tvDohUrlLabel: TextView
+    private lateinit var tvDohUrlHelp: TextView
+    private lateinit var switchRandomSplit: SwitchCompat
+
+    private var pendingAutoDns = true
+    private var pendingRandomSplit = true
+    private var dnsAutoRunning = false
+    private val dnsInFlight = AtomicBoolean(false)
+    private var liveDnsValid = false
+    private var liveDnsAuto = false
+    private var liveDnsName = ""
+    private var liveDnsUrl = ""
+    private var liveDnsRttMs = -1L
+    private var liveDnsConnected = false
+    private val dnsExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "netmode-dns-status").apply { isDaemon = true }
+    }
 
     private var menuOpen = false
     private var autoUpdatePromptShown = false
@@ -143,6 +165,14 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
                 }
             }
             main.postDelayed(this, LATENCY_INTERVAL_MS)
+        }
+    }
+
+    /** Periodically reads the live DNS resolver status (and re-races while on). */
+    private val dnsTick = object : Runnable {
+        override fun run() {
+            pollDnsStatus()
+            if (dnsAutoRunning) main.postDelayed(this, DNS_POLL_INTERVAL_MS)
         }
     }
 
@@ -221,6 +251,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
     override fun onStart() {
         super.onStart()
         NetModeState.addListener(this)
+        startDnsPolling()
     }
 
     override fun onStop() {
@@ -229,14 +260,18 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         stopTimer()
         stopLatency()
         stopStats()
+        stopDnsPolling()
     }
 
     override fun onDestroy() {
         stopTimer()
         stopLatency()
         stopStats()
+        stopDnsPolling()
         main.removeCallbacks(timerTick)
+        main.removeCallbacks(dnsTick)
         latencyExecutor.shutdownNow()
+        dnsExecutor.shutdownNow()
         super.onDestroy()
     }
 
@@ -279,6 +314,13 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         switchAutoUpdate = findViewById(R.id.switchAutoUpdate)
         switchTunnelMode = findViewById(R.id.switchTunnelMode)
         tvTunnelStats = findViewById(R.id.tvTunnelStats)
+        btnBypassApps = findViewById(R.id.btnBypassApps)
+        tvBypassSummary = findViewById(R.id.tvBypassSummary)
+        switchAutoDns = findViewById(R.id.switchAutoDns)
+        tvDnsLiveStatus = findViewById(R.id.tvDnsLiveStatus)
+        tvDohUrlLabel = findViewById(R.id.tvDohUrlLabel)
+        tvDohUrlHelp = findViewById(R.id.tvDohUrlHelp)
+        switchRandomSplit = findViewById(R.id.switchRandomSplit)
     }
 
     @Suppress("DEPRECATION")
@@ -359,6 +401,15 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         }
         switchTunnelMode.setOnCheckedChangeListener { _, checked ->
             pendingTunnelMode = checked
+        }
+        btnBypassApps.setOnClickListener { openBypassApps() }
+        switchAutoDns.setOnCheckedChangeListener { _, checked ->
+            pendingAutoDns = checked
+            applyDnsModeUi()
+            if (checked && menuOpen) pollDnsStatus()
+        }
+        switchRandomSplit.setOnCheckedChangeListener { _, checked ->
+            pendingRandomSplit = checked
         }
         findViewById<View>(R.id.tvOpenReleases).setOnClickListener { openUrl(UpdateChecker.RELEASES_URL) }
         findViewById<View>(R.id.tvGithub).setOnClickListener { openUrl(UpdateChecker.REPO_URL) }
@@ -710,8 +761,14 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         switchAutoUpdate.isChecked = config.autoUpdateCheck
         pendingTunnelMode = config.tunnelMode
         switchTunnelMode.isChecked = pendingTunnelMode
+        pendingAutoDns = config.autoDnsSwitch
+        pendingRandomSplit = config.randomSplitPattern
+        switchAutoDns.isChecked = pendingAutoDns
+        switchRandomSplit.isChecked = pendingRandomSplit
         advancedExpanded = false
         applyAdvancedVisibility(animate = false)
+        refreshBypassSummary()
+        applyDnsModeUi()
         refreshMenuSelection()
 
         val sheetHeight = (rootView.height * 0.90f).toInt()
@@ -795,11 +852,18 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
     }
 
     private fun saveSettings() {
-        val dohUrl = etDohUrl.text.toString().trim()
-        if (!NetModeConfig.isValidDoHUrl(dohUrl)) {
-            etDohUrl.error = getString(R.string.error_doh_url)
-            etDohUrl.requestFocus()
-            return
+        // With Real-time DNS switching on, the field only mirrors the live
+        // fastest resolver (read-only); the saved manual URL is left as is.
+        val dohUrl = if (pendingAutoDns) {
+            config.dohUrl
+        } else {
+            val manual = etDohUrl.text.toString().trim()
+            if (!NetModeConfig.isValidDoHUrl(manual)) {
+                etDohUrl.error = getString(R.string.error_doh_url)
+                etDohUrl.requestFocus()
+                return
+            }
+            manual
         }
         val port = etPort.text.toString().trim().toIntOrNull()
         if (port == null || port < NetModeConfig.MIN_PORT || port > NetModeConfig.MAX_PORT) {
@@ -820,17 +884,23 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
 
         val phase = NetModeState.snapshot.phase
         val wasRunning = phase == NetModeState.Phase.CONNECTED || phase == NetModeState.Phase.CONNECTING
+        val autoChanged = config.autoDnsSwitch != pendingAutoDns
         val changed = config.dohUrl != dohUrl ||
             config.splitSize != pendingSplitSize ||
             config.splitDelayMs != splitDelay ||
             config.proxyPort != port ||
-            config.tunnelMode != pendingTunnelMode
+            config.tunnelMode != pendingTunnelMode ||
+            autoChanged ||
+            config.randomSplitPattern != pendingRandomSplit
 
         config.dohUrl = dohUrl
         config.splitSize = pendingSplitSize
         config.splitDelayMs = splitDelay
         config.proxyPort = port
         config.tunnelMode = pendingTunnelMode
+        config.autoDnsSwitch = pendingAutoDns
+        config.randomSplitPattern = pendingRandomSplit
+        if (autoChanged) liveDnsValid = false
 
         closeMenu()
         showToast(getString(R.string.toast_settings_saved))
@@ -838,6 +908,152 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         NetModeWidgetProvider.refreshWidget(this)
         if (wasRunning && changed) {
             startVpnService()
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Bypass apps (per-app split tunneling)
+    // ---------------------------------------------------------------------
+
+    /** Shows "None" or "N apps" on the Advanced options row. */
+    private fun refreshBypassSummary() {
+        val count = config.bypassedPackages.count { it != packageName }
+        tvBypassSummary.text = when (count) {
+            0 -> getString(R.string.bypass_summary_none)
+            1 -> getString(R.string.bypass_summary_one)
+            else -> getString(R.string.bypass_summary_count_fmt, count)
+        }
+    }
+
+    private fun openBypassApps() {
+        hideKeyboard()
+        BypassAppsDialog(this, config) { changed ->
+            refreshBypassSummary()
+            // The bypass list is applied when the VPN interface is built, so a
+            // live tunnel keeps the old list until the user reconnects.
+            if (changed && NetModeState.snapshot.phase == NetModeState.Phase.CONNECTED) {
+                showBypassReconnectPrompt()
+            }
+        }.show()
+    }
+
+    private fun showBypassReconnectPrompt() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.bypass_reconnect_title)
+            .setMessage(R.string.bypass_reconnect_message)
+            .setPositiveButton(R.string.bypass_action_reconnect) { _, _ -> startVpnService() }
+            .setNegativeButton(R.string.action_later, null)
+            .show()
+    }
+
+    // ---------------------------------------------------------------------
+    // Live DNS switching status (Advanced options)
+    // ---------------------------------------------------------------------
+
+    private fun startDnsPolling() {
+        if (dnsAutoRunning) return
+        dnsAutoRunning = true
+        main.removeCallbacks(dnsTick)
+        main.post(dnsTick)
+    }
+
+    private fun stopDnsPolling() {
+        dnsAutoRunning = false
+        main.removeCallbacks(dnsTick)
+    }
+
+    /**
+     * Asks the Go core for the live resolver status once per tick. While
+     * connected with Real-time DNS switching on it first triggers a re-race so
+     * the active URL follows the fastest resolver in real time. Everything runs
+     * on a background thread; the UI is never blocked.
+     */
+    private fun pollDnsStatus() {
+        if (!dnsInFlight.compareAndSet(false, true)) return
+        val connected = NetModeState.snapshot.phase == NetModeState.Phase.CONNECTED
+        val wantRefresh = connected && config.autoDnsSwitch
+        dnsExecutor.execute {
+            try {
+                if (wantRefresh) {
+                    try {
+                        Mobile.refreshAutoDNS()
+                    } catch (_: Throwable) {
+                    }
+                }
+                val raw = try {
+                    Mobile.activeDNSJSON()
+                } catch (_: Throwable) {
+                    "{}"
+                }
+                main.post {
+                    dnsInFlight.set(false)
+                    applyDnsStatus(raw, connected)
+                }
+            } catch (_: Throwable) {
+                main.post { dnsInFlight.set(false) }
+            }
+        }
+    }
+
+    private fun applyDnsStatus(raw: String, connected: Boolean) {
+        liveDnsConnected = connected
+        val obj = try {
+            if (raw.isBlank() || raw == "{}") null else JSONObject(raw)
+        } catch (_: Throwable) {
+            null
+        }
+        liveDnsAuto = obj?.optBoolean("auto", false) == true
+        liveDnsName = obj?.optString("name", "").orEmpty()
+        liveDnsUrl = obj?.optString("url", "").orEmpty()
+        liveDnsRttMs = obj?.optLong("rtt_ms", -1L) ?: -1L
+        liveDnsValid = liveDnsAuto && liveDnsUrl.isNotEmpty()
+        if (menuOpen) applyDnsModeUi()
+    }
+
+    /**
+     * With Real-time DNS switching on, the DoH URL field becomes a read-only
+     * live readout of the winning resolver (URL + name + RTT). With it off,
+     * the field is editable and shows the pinned URL (Cloudflare by default).
+     */
+    private fun applyDnsModeUi() {
+        if (!::switchAutoDns.isInitialized) return
+        val auto = pendingAutoDns
+        if (switchAutoDns.isChecked != auto) switchAutoDns.isChecked = auto
+        if (auto) {
+            tvDohUrlLabel.setText(R.string.label_doh_url_live)
+            tvDohUrlHelp.setText(R.string.help_doh_url_live)
+            etDohUrl.error = null
+            etDohUrl.isFocusable = false
+            etDohUrl.isFocusableInTouchMode = false
+            etDohUrl.isClickable = false
+            etDohUrl.isCursorVisible = false
+            etDohUrl.alpha = 0.72f
+            tvDnsLiveStatus.visibility = View.VISIBLE
+            if (liveDnsValid) {
+                if (etDohUrl.text?.toString() != liveDnsUrl) etDohUrl.setText(liveDnsUrl)
+                tvDnsLiveStatus.text = if (liveDnsRttMs >= 0) {
+                    getString(R.string.dns_auto_status_live_fmt, liveDnsName, liveDnsRttMs)
+                } else {
+                    getString(R.string.dns_auto_status_live_nofmt, liveDnsName)
+                }
+            } else {
+                val url = config.dohUrl
+                if (etDohUrl.text?.toString() != url) etDohUrl.setText(url)
+                tvDnsLiveStatus.text = getString(
+                    if (liveDnsConnected) R.string.dns_auto_status_waiting else R.string.dns_auto_status_idle
+                )
+            }
+        } else {
+            tvDohUrlLabel.setText(R.string.label_doh_url)
+            tvDohUrlHelp.setText(R.string.help_doh_url)
+            etDohUrl.isFocusable = true
+            etDohUrl.isFocusableInTouchMode = true
+            etDohUrl.isClickable = true
+            etDohUrl.isCursorVisible = true
+            etDohUrl.alpha = 1f
+            tvDnsLiveStatus.visibility = View.GONE
+            val url = config.dohUrl
+            if (etDohUrl.text?.toString() != url) etDohUrl.setText(url)
         }
     }
 
@@ -926,6 +1142,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         const val EXTRA_CONNECT = "com.netmode.app.extra.CONNECT"
         private const val LATENCY_PROBE_URL = "https://cp.cloudflare.com/generate_204"
         private const val LATENCY_INTERVAL_MS = 20_000L
+        private const val DNS_POLL_INTERVAL_MS = 1_500L
         private const val STATS_INTERVAL_MS = 1_000L
         private const val AUTO_UPDATE_DELAY_MS = 1_500L
         private const val LATENCY_TIMEOUT_MS = 4_000

@@ -36,7 +36,7 @@ func tryRunTunnel(cfg core.Config, out *syncWriter) (bool, int) {
 	fmt.Fprintf(out, " NetMode %s - full-device Wintun tunnel (%s)\n", core.Version, wt.Interface())
 	fmt.Fprintln(out, "----------------------------------------------------------------")
 	fmt.Fprintf(out, "  Mode        : %s\n", cfg.Mode.Label())
-	fmt.Fprintf(out, "  DoH server  : %s\n", cfg.DoHURL)
+	fmt.Fprintf(out, "  DoH server  : %s\n", dohDisplay(cfg))
 	fmt.Fprintf(out, "  Tunnel DNS  : %s (answered through DoH)\n", tcfg.DNSAddress)
 	fmt.Fprintln(out, "  Press Ctrl+C to stop (adapter routes are removed).")
 	fmt.Fprintln(out, "----------------------------------------------------------------")

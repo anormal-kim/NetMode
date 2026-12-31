@@ -175,6 +175,7 @@ func BenchmarkBulkRelay(b *testing.B) {
 	cfg := DefaultConfig()
 	cfg.Mode = ModeDoH
 	cfg.DoHURL = "http://127.0.0.1:1/dns-query"
+	cfg.AutoDNS = false
 	proxy, err := NewProxy(cfg, nil)
 	if err != nil {
 		b.Fatalf("NewProxy: %v", err)

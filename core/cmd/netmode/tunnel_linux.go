@@ -33,7 +33,7 @@ func tryRunTunnel(cfg core.Config, out *syncWriter) (bool, int) {
 	fmt.Fprintf(out, " NetMode %s - full-device TUN tunnel (%s)\n", core.Version, lt.Interface())
 	fmt.Fprintln(out, "----------------------------------------------------------------")
 	fmt.Fprintf(out, "  Mode        : %s\n", cfg.Mode.Label())
-	fmt.Fprintf(out, "  DoH server  : %s\n", cfg.DoHURL)
+	fmt.Fprintf(out, "  DoH server  : %s\n", dohDisplay(cfg))
 	fmt.Fprintf(out, "  Tunnel DNS  : %s (answered through DoH)\n", tcfg.DNSAddress)
 	fmt.Fprintln(out, "  IPv4 / IPv6 : 10.0.0.1/24, fd00::1/64")
 	fmt.Fprintln(out, "  Press Ctrl+C to stop (routes and resolv.conf are restored).")

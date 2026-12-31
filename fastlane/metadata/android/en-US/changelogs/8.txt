@@ -1,0 +1,7 @@
+NetMode v0.5.2
+
+- Bypass apps (per-app split tunneling): pick apps in Advanced options that skip NetMode and connect directly. Search, optional system apps, Clear all and Done; changes apply on reconnect.
+- Real-time DNS switching (default ON): races Cloudflare, Google and Quad9 directly from your device and always uses the fastest resolver. Advanced options shows the winning DoH URL and latency updating live; turn it off to pin your own DoH URL (Cloudflare by default).
+- Randomized TLS split pattern (default ON): varies the SNI split cut points, chunk count and timing on every connection while reassembling the ClientHello byte for byte.
+- Stale-while-revalidate DNS cache: expired answers are returned instantly while one background refresh updates them.
+- DoH pre-warm on connect: the fastest resolver and its RTT are seeded as soon as you connect, without delaying Connect.

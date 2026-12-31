@@ -40,13 +40,25 @@ func TestDNSCacheHitMissAndTTLExpiry(t *testing.T) {
 		t.Fatal("AAAA lookup must not hit the A entry")
 	}
 
-	// After the TTL passes the entry is gone.
+	// After the TTL passes the entry is no longer fresh but stays as a stale
+	// (stale-while-revalidate) entry inside the grace window.
 	now = now.Add(61 * time.Second)
 	if _, ok := cache.get(key.host, key.qtype); ok {
 		t.Fatal("expired entry still reported as a hit")
 	}
+	if _, fresh, stale, ok := cache.getState(key.host, key.qtype); !ok || fresh || !stale {
+		t.Fatalf("after expiry getState = (fresh %v, stale %v, ok %v), want a stale hit", fresh, stale, ok)
+	}
+	if cache.len() != 1 {
+		t.Fatalf("cache length inside the stale grace window = %d, want 1", cache.len())
+	}
+	// Past the stale grace window (2x TTL, clamped) the entry is dropped.
+	now = now.Add(2 * time.Minute)
+	if _, fresh, stale, ok := cache.getState(key.host, key.qtype); ok || fresh || stale {
+		t.Fatalf("entry past the stale grace window = (fresh %v, stale %v, ok %v), want miss", fresh, stale, ok)
+	}
 	if cache.len() != 0 {
-		t.Fatalf("cache length after expiry = %d, want 0", cache.len())
+		t.Fatalf("cache length after stale grace = %d, want 0", cache.len())
 	}
 }
 
@@ -332,6 +344,7 @@ func TestProxyBulkRelayIntegrity(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.Mode = ModeDoH
 	cfg.DoHURL = "http://127.0.0.1:1/dns-query"
+	cfg.AutoDNS = false
 	proxy, err := NewProxy(cfg, nil)
 	if err != nil {
 		t.Fatalf("NewProxy: %v", err)

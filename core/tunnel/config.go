@@ -36,6 +36,13 @@ type Config struct {
 	// SplitSize and SplitDelay control TLS ClientHello splitting in split mode.
 	SplitSize  int
 	SplitDelay time.Duration
+	// RandomSplit varies the split layout and timing slightly on every
+	// connection in split mode. DefaultConfig enables it.
+	RandomSplit bool
+	// AutoDNS enables real-time DNS switching: intercepted DNS queries race
+	// the built-in public DoH resolvers directly and use the fastest one.
+	// DefaultConfig enables it; false uses DoHURL only.
+	AutoDNS bool
 	// Protect, when set, receives the file descriptor of every outbound
 	// socket before it connects. Returning false aborts that socket, unless
 	// BestEffortProtect is true.
@@ -64,6 +71,8 @@ func DefaultConfig() Config {
 		DoHURL:         core.DefaultDoHURL,
 		SplitSize:      core.DefaultSplitSize,
 		SplitDelay:     core.DefaultSplitDelay,
+		RandomSplit:    true,
+		AutoDNS:        true,
 		MTU:            DefaultMTU,
 		DNSAddress:     DefaultDNSAddress,
 		UDPIdleTimeout: DefaultUDPIdleTimeout,

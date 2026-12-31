@@ -51,9 +51,40 @@ class NetModeConfig(context: Context) {
         get() = prefs.getBoolean(KEY_TUNNEL_MODE, true)
         set(value) = prefs.edit().putBoolean(KEY_TUNNEL_MODE, value).apply()
 
+    /**
+     * Real-time DNS switching: when ON, every lookup races the built-in DoH
+     * resolvers (Cloudflare, Google, Quad9) and uses the fastest one.
+     * They can be watched switching live in Advanced options. When OFF, the
+     * pinned [dohUrl] is used (Cloudflare by default, editable).
+     */
+    var autoDnsSwitch: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_DNS_SWITCH, true)
+        set(value) = prefs.edit().putBoolean(KEY_AUTO_DNS_SWITCH, value).apply()
+
+    /**
+     * Randomized TLS ClientHello split pattern in split mode: cut points,
+     * chunk count and a small timing jitter vary per connection.
+     */
+    var randomSplitPattern: Boolean
+        get() = prefs.getBoolean(KEY_RANDOM_SPLIT_PATTERN, true)
+        set(value) = prefs.edit().putBoolean(KEY_RANDOM_SPLIT_PATTERN, value).apply()
+
     var welcomeCompleted: Boolean
         get() = prefs.getBoolean(KEY_WELCOME_COMPLETED, false)
         set(value) = prefs.edit().putBoolean(KEY_WELCOME_COMPLETED, value).apply()
+
+    /**
+     * Package names of apps that bypass the VPN (per-app split tunneling).
+     * Stored on this device only. Always returns a fresh, mutable-safe copy
+     * because SharedPreferences.getStringSet exposes its internal set.
+     */
+    var bypassedPackages: Set<String>
+        get() = prefs.getStringSet(KEY_BYPASSED_PACKAGES, null)
+            ?.filterTo(LinkedHashSet()) { !it.isNullOrBlank() }
+            ?: emptySet()
+        set(value) = prefs.edit()
+            .putStringSet(KEY_BYPASSED_PACKAGES, value.filter { it.isNotBlank() }.toSet())
+            .apply()
 
     companion object {
         const val MODE_DOH = "doh"
@@ -88,6 +119,9 @@ class NetModeConfig(context: Context) {
         private const val KEY_WELCOME_COMPLETED = "welcome_completed"
         private const val KEY_AUTO_UPDATE_CHECK = "auto_update_check"
         private const val KEY_TUNNEL_MODE = "tunnel_mode"
+        private const val KEY_BYPASSED_PACKAGES = "bypassed_packages"
+        private const val KEY_AUTO_DNS_SWITCH = "auto_dns_switch"
+        private const val KEY_RANDOM_SPLIT_PATTERN = "random_split_pattern"
 
         fun normalizeMode(raw: String?): String = when (raw?.lowercase()) {
             MODE_SPLIT -> MODE_SPLIT

@@ -97,6 +97,7 @@ func TestProxyUsesSocketProtector(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.Mode = ModeDoH
 	cfg.DoHURL = fakeDoH.URL + "/dns-query"
+	cfg.AutoDNS = false
 	cfg.SplitDelay = 0
 	cfg.Protect = func(fd int) bool {
 		if fd <= 0 {

@@ -12,7 +12,7 @@ import (
 )
 
 // Version is the NetMode release version reported by the CLI and proxy.
-const Version = "v0.5.1"
+const Version = "v0.5.2"
 
 // Mode identifies which networking behavior the local proxy uses.
 type Mode string
@@ -85,6 +85,17 @@ type Config struct {
 	SplitSize  int           `json:"split_size"`
 	SplitDelay time.Duration `json:"-"`
 
+	// AutoDNS enables real-time DNS switching: every lookup races the
+	// built-in public DoH resolvers (Cloudflare, Google, Quad9) directly
+	// from this device and uses the fastest one, re-racing periodically and
+	// on failure. When false the single DoHURL is used exactly as before.
+	// DefaultConfig enables it; a zero Config keeps the manual single URL.
+	AutoDNS bool `json:"auto_dns"`
+	// RandomSplit varies the TLS ClientHello split pattern (cut points,
+	// chunk count and a small timing jitter) on every connection in split
+	// mode. DefaultConfig enables it; false keeps the deterministic split.
+	RandomSplit bool `json:"random_split"`
+
 	// Protect, when set, is called with the file descriptor of every outbound
 	// socket the proxy opens (DoH queries and upstream connections) right
 	// before it connects. Returning false aborts that dial. The Android app
@@ -96,11 +107,13 @@ type Config struct {
 // DefaultConfig returns a Config populated with NetMode's default values.
 func DefaultConfig() Config {
 	return Config{
-		Mode:       ModeDoH,
-		Listen:     DefaultListen,
-		DoHURL:     DefaultDoHURL,
-		SplitSize:  DefaultSplitSize,
-		SplitDelay: DefaultSplitDelay,
+		Mode:        ModeDoH,
+		Listen:      DefaultListen,
+		DoHURL:      DefaultDoHURL,
+		SplitSize:   DefaultSplitSize,
+		SplitDelay:  DefaultSplitDelay,
+		AutoDNS:     true,
+		RandomSplit: true,
 	}
 }
 

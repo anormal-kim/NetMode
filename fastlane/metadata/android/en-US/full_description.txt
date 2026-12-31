@@ -1,0 +1,18 @@
+NetMode is an open-source network privacy tool for Android 10 and newer. It runs entirely on your device: no account, no remote VPN server, no ads, no tracking and no logs. It does not change your IP address.
+
+What it does
+
+- Private DNS (DoH): resolves website addresses over DNS-over-HTTPS and connects directly to the resolved IP addresses, so the system DNS resolver is not used.
+- Real-time DNS switching (default ON): races the built-in public DoH resolvers Cloudflare, Google and Quad9 directly from your device and always uses the fastest one right now. Advanced options shows the winning DoH URL and its latency updating live. Turn it off to pin your own DoH server (Cloudflare by default, any DoH URL allowed).
+- SNI Split: splits the TLS ClientHello into pieces so the requested host name is not sent in one packet. With the randomized split pattern (default ON) the cut points, chunk count and timing vary slightly on every connection, so each connection has a different fingerprint while the bytes arrive unchanged.
+- ECH check: looks up HTTPS/SVCB records to report whether a domain advertises Encrypted Client Hello, then connects with standard TLS.
+- Full-device tunnel (default ON): a local userspace TUN interface built with VpnService routes TCP, UDP and DNS from every app through NetMode's protected sockets. It can fall back to a local HTTP proxy automatically if the tunnel cannot start.
+- Bypass apps (per-app split tunneling): choose apps in Advanced options that should skip NetMode and connect directly, for example banking or game apps that do not work through a VPN. Only launchable apps are listed, and no broad package-visibility permission is requested.
+- Fast and private by design: answers stay in an in-memory DNS cache with stale-while-revalidate (expired answers are served instantly while a single background refresh updates them), and the DoH connections are pre-warmed as soon as you connect. Nothing is written to disk or sent anywhere.
+
+Good to know
+
+- NetMode is not a remote VPN and does not hide your IP address. The tunnel terminates locally on your device.
+- No logs, no telemetry, no analytics, no third-party ad or tracking SDKs.
+- Settings stay on this device.
+- Free and open source under the MIT License. The full Go core is in the same repository and the Android app builds it from source with gomobile.

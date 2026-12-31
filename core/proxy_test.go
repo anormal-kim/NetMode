@@ -100,6 +100,7 @@ func TestProxyModesEndToEnd(t *testing.T) {
 			cfg := DefaultConfig()
 			cfg.Mode = mode
 			cfg.DoHURL = fakeDoH.URL + "/dns-query"
+			cfg.AutoDNS = false
 			cfg.SplitSize = 2
 			cfg.SplitDelay = 0
 
@@ -147,6 +148,7 @@ func TestProxyRejectsPlainHTTP(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.Mode = ModeDoH
 	cfg.DoHURL = "https://dns.invalid/dns-query"
+	cfg.AutoDNS = false
 
 	proxyAddr := startTestProxy(t, cfg, nil)
 	proxyURL, _ := url.Parse(proxyAddr)
@@ -176,6 +178,7 @@ func TestProxyUnknownDomainReturnsBadGateway(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.Mode = ModeDoH
 	cfg.DoHURL = fakeDoH.URL + "/dns-query"
+	cfg.AutoDNS = false
 
 	proxyAddr := startTestProxy(t, cfg, logs)
 	proxyURL, _ := url.Parse(proxyAddr)

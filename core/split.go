@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"net"
 	"sync"
 	"time"
@@ -20,6 +21,10 @@ type SplitOptions struct {
 	Segments int
 	// Delay is waited between consecutive segment writes.
 	Delay time.Duration
+	// Randomize varies the cut points, the chunk count and the inter-chunk
+	// timing slightly on every connection so each TLS ClientHello gets a
+	// different split pattern. When false the split is fully deterministic.
+	Randomize bool
 }
 
 func (o SplitOptions) normalized() SplitOptions {
@@ -85,6 +90,172 @@ func SplitHello(hello []byte, segments int) [][]byte {
 	}
 	chunks = append(chunks, hello[prev:])
 	return chunks
+}
+
+// SplitHelloWithOptions returns the chunks for hello together with the wait
+// before each chunk after the first. With opts.Randomize it delegates to
+// SplitHelloRandomized; otherwise the split is the deterministic
+// SplitHello(hello, opts.Segments) with opts.Delay between every chunk.
+func SplitHelloWithOptions(hello []byte, opts SplitOptions) ([][]byte, []time.Duration) {
+	opts = opts.normalized()
+	if opts.Randomize {
+		return SplitHelloRandomized(hello, opts)
+	}
+	chunks := SplitHello(hello, opts.Segments)
+	if len(chunks) <= 1 {
+		return chunks, nil
+	}
+	delays := make([]time.Duration, len(chunks)-1)
+	for i := range delays {
+		delays[i] = opts.Delay
+	}
+	return chunks, delays
+}
+
+// SplitHelloRandomized divides a TLS ClientHello with a per-connection random
+// pattern: the first cut lands at a random position inside the SNI host name
+// (or the middle third of the record when no SNI is present), the chunk count
+// varies slightly around the configured split size (2-4 chunks for the default
+// two-segment split) and each gap gets a small 0-2 ms random jitter on top of
+// opts.Delay. Every chunk is a slice of the original record, so reassembling
+// them reproduces hello byte for byte.
+func SplitHelloRandomized(hello []byte, opts SplitOptions) ([][]byte, []time.Duration) {
+	opts = opts.normalized()
+	n := len(hello)
+	if n == 0 {
+		return nil, nil
+	}
+	base := opts.Segments
+	count := base
+	if base == 2 {
+		count = 2 + rand.IntN(3) // 2, 3 or 4 chunks
+	} else {
+		count = base + rand.IntN(3) - 1 // base-1 .. base+1
+	}
+	if count < 2 {
+		count = 2
+	}
+	if count > MaxSplitSize {
+		count = MaxSplitSize
+	}
+	if count > n {
+		count = n
+	}
+	if count <= 1 {
+		return [][]byte{hello}, nil
+	}
+	cuts := randomSplitCuts(hello, count)
+	if len(cuts) == 0 {
+		return [][]byte{hello}, nil
+	}
+	chunks := make([][]byte, 0, len(cuts)+1)
+	prev := 0
+	for _, cut := range cuts {
+		chunks = append(chunks, hello[prev:cut])
+		prev = cut
+	}
+	chunks = append(chunks, hello[prev:])
+	delays := make([]time.Duration, len(chunks)-1)
+	for i := range delays {
+		delays[i] = opts.Delay + time.Duration(rand.IntN(3))*time.Millisecond
+	}
+	return chunks, delays
+}
+
+// randomSplitCuts picks count-1 ascending cut offsets strictly inside
+// (0, len(hello)) so every resulting chunk is non-empty.
+func randomSplitCuts(hello []byte, count int) []int {
+	n := len(hello)
+	if count <= 1 || n < 2 {
+		return nil
+	}
+	if count > n {
+		count = n
+	}
+	cuts := make([]int, 0, count-1)
+
+	first := 0
+	if host, start, end, err := parseClientHelloSNI(hello); err == nil && host != "" && start >= 1 && end <= n && end-start >= 2 {
+		lo, hi := start+1, end-1
+		if hi >= lo {
+			first = lo + rand.IntN(hi-lo+1)
+		}
+	}
+	if first <= 0 || first >= n {
+		lo := n / 3
+		if lo < 1 {
+			lo = 1
+		}
+		hi := 2 * n / 3
+		if hi < lo {
+			hi = lo
+		}
+		if hi >= n {
+			hi = n - 1
+		}
+		first = lo + rand.IntN(hi-lo+1)
+	}
+	if first <= 0 || first >= n {
+		return nil
+	}
+	cuts = append(cuts, first)
+
+	// Remaining boundaries: spread over the rest of the record with a small
+	// random jitter per step while leaving at least one byte for each
+	// remaining chunk. Larger split sizes are still honored approximately.
+	left := count - 1
+	pos := first
+	for left > 1 {
+		remaining := n - pos
+		avg := remaining / left
+		if avg < 2 {
+			break
+		}
+		jitter := avg / 4
+		if jitter > 12 {
+			jitter = 12
+		}
+		step := avg - jitter + rand.IntN(2*jitter+1)
+		if step < 1 {
+			step = 1
+		}
+		cut := pos + step
+		maxCut := n - (left - 1)
+		if cut > maxCut {
+			cut = maxCut
+		}
+		if cut <= pos {
+			break
+		}
+		if cut < n {
+			cuts = append(cuts, cut)
+		}
+		pos = cut
+		left--
+	}
+	return cuts
+}
+
+// WriteSplitHello writes hello to w as split chunks and waits the per-chunk
+// delay between them. With opts.Randomize the layout and timing vary on every
+// call; otherwise the deterministic SplitHello layout is used.
+func WriteSplitHello(w io.Writer, hello []byte, opts SplitOptions) error {
+	chunks, delays := SplitHelloWithOptions(hello, opts)
+	for i, chunk := range chunks {
+		if i > 0 {
+			if d := delays[i-1]; d > 0 {
+				time.Sleep(d)
+			}
+		}
+		n, err := w.Write(chunk)
+		if err != nil {
+			return err
+		}
+		if n != len(chunk) {
+			return io.ErrShortWrite
+		}
+	}
+	return nil
 }
 
 func sniSplitPoint(hello []byte) int {
@@ -254,11 +425,13 @@ func (c *SplitConn) Write(p []byte) (int, error) {
 	if len(p) == 0 {
 		return 0, nil
 	}
-	chunks := SplitHello(p, c.opts.Segments)
+	chunks, delays := SplitHelloWithOptions(p, c.opts)
 	total := 0
 	for i, chunk := range chunks {
-		if i > 0 && c.opts.Delay > 0 {
-			time.Sleep(c.opts.Delay)
+		if i > 0 {
+			if d := delays[i-1]; d > 0 {
+				time.Sleep(d)
+			}
 		}
 		n, err := c.Conn.Write(chunk)
 		total += n
@@ -304,14 +477,8 @@ func relaySplitTunnel(client net.Conn, upstream net.Conn, opts SplitOptions) err
 	first, isTLS, err := readFirstTLSRecord(client)
 	if len(first) > 0 {
 		if isTLS {
-			chunks := SplitHello(first, opts.Segments)
-			for i, chunk := range chunks {
-				if i > 0 && opts.Delay > 0 {
-					time.Sleep(opts.Delay)
-				}
-				if _, werr := upstream.Write(chunk); werr != nil {
-					return werr
-				}
+			if werr := WriteSplitHello(upstream, first, opts); werr != nil {
+				return werr
 			}
 		} else if _, werr := upstream.Write(first); werr != nil {
 			return werr
