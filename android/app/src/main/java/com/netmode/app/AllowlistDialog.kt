@@ -32,8 +32,13 @@ import com.netmode.core.mobile.Mobile
 class AllowlistDialog(
     private val activity: MainActivity,
     private val config: NetModeConfig,
-    private val onChanged: () -> Unit
+    private val onChanged: () -> Unit,
+    private val mode: Mode = Mode.ALLOW
 ) {
+
+    enum class Mode { ALLOW, BLOCK }
+
+    private val isBlockMode: Boolean get() = mode == Mode.BLOCK
 
     private val dialog = Dialog(activity)
     private val main = Handler(Looper.getMainLooper())
@@ -52,6 +57,18 @@ class AllowlistDialog(
         tvCount = root.findViewById(R.id.tvAllowCount)
         scroll = root.findViewById(R.id.allowScroll)
         listContainer = root.findViewById(R.id.allowListContainer)
+
+        // Title / subtitle / button copy differs between Allowed sites and
+        // My Blocklist; both share this dialog layout.
+        root.findViewById<TextView>(R.id.tvAllowTitle).text = activity.getString(
+            if (isBlockMode) R.string.blocklist_dialog_title else R.string.allowlist_dialog_title
+        )
+        root.findViewById<TextView>(R.id.tvAllowSubtitle).text = activity.getString(
+            if (isBlockMode) R.string.blocklist_dialog_subtitle else R.string.allowlist_dialog_subtitle
+        )
+        root.findViewById<TextView>(R.id.btnAllowAdd).text = activity.getString(
+            if (isBlockMode) R.string.blocklist_add else R.string.allowlist_add
+        )
 
         root.findViewById<View>(R.id.btnAllowAdd).setOnClickListener { addFromInput() }
         root.findViewById<View>(R.id.btnAllowDone).setOnClickListener { dialog.dismiss() }
@@ -81,13 +98,13 @@ class AllowlistDialog(
         val raw = etDomain.text?.toString().orEmpty()
         val normalized = NetModeConfig.normalizeAllowDomain(raw)
         if (normalized == null) {
-            showError(activity.getString(R.string.allowlist_error_invalid))
+            showError(activity.getString(if (isBlockMode) R.string.blocklist_error_invalid else R.string.allowlist_error_invalid))
             return
         }
-        val changed = config.addAdBlockAllow(normalized)
+        val changed = if (isBlockMode) config.addCustomBlock(normalized) else config.addAdBlockAllow(normalized)
         etDomain.setText("")
         if (!changed) {
-            showError(activity.getString(R.string.allowlist_already))
+            showError(activity.getString(if (isBlockMode) R.string.blocklist_already else R.string.allowlist_already))
             rebuild()
             return
         }
@@ -98,7 +115,8 @@ class AllowlistDialog(
     }
 
     private fun removeDomain(domain: String) {
-        if (config.removeAdBlockAllow(domain)) {
+        val removed = if (isBlockMode) config.removeCustomBlock(domain) else config.removeAdBlockAllow(domain)
+        if (removed) {
             hideError()
             applyLive()
             rebuild()
@@ -109,7 +127,11 @@ class AllowlistDialog(
     /** Pushes the saved list into the running engine immediately. */
     private fun applyLive() {
         try {
-            Mobile.setAdBlockAllowlist(config.adBlockAllowlist.joinToString(","))
+            if (isBlockMode) {
+                Mobile.setCustomBlocklist(config.customBlocklist.joinToString(","))
+            } else {
+                Mobile.setAdBlockAllowlist(config.adBlockAllowlist.joinToString(","))
+            }
         } catch (_: Throwable) {
             // The list is still saved and will be applied on the next connect.
         }
@@ -125,13 +147,16 @@ class AllowlistDialog(
     }
 
     private fun rebuild() {
-        val domains = config.adBlockAllowlist.toList()
-        tvCount.text = activity.getString(R.string.allowlist_count_fmt, domains.size)
+        val domains = (if (isBlockMode) config.customBlocklist else config.adBlockAllowlist).toList()
+        tvCount.text = activity.getString(
+            if (isBlockMode) R.string.blocklist_count_fmt else R.string.allowlist_count_fmt,
+            domains.size
+        )
         listContainer.removeAllViews()
 
         if (domains.isEmpty()) {
             val empty = TextView(activity)
-            empty.text = activity.getString(R.string.allowlist_empty)
+            empty.text = activity.getString(if (isBlockMode) R.string.blocklist_empty else R.string.allowlist_empty)
             empty.setTextColor(ContextCompat.getColor(activity, R.color.muted))
             empty.textSize = 14f
             empty.gravity = Gravity.CENTER

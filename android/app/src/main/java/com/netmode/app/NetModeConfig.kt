@@ -77,6 +77,57 @@ class NetModeConfig(context: Context) {
         get() = prefs.getBoolean(KEY_AD_BLOCK_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_AD_BLOCK_ENABLED, value).apply()
 
+    /** Built-in blocklist category: Ads (ShadowWhisperer Ads, Unlicense). On by default. */
+    var adBlockAds: Boolean
+        get() = prefs.getBoolean(KEY_AD_BLOCK_ADS, true)
+        set(value) = prefs.edit().putBoolean(KEY_AD_BLOCK_ADS, value).apply()
+
+    /** Built-in blocklist category: Tracking (ShadowWhisperer Tracking, Unlicense). On by default. */
+    var adBlockTracking: Boolean
+        get() = prefs.getBoolean(KEY_AD_BLOCK_TRACKING, true)
+        set(value) = prefs.edit().putBoolean(KEY_AD_BLOCK_TRACKING, value).apply()
+
+    /** Built-in blocklist category: Malware/Scam (ShadowWhisperer Malware + Scam, Unlicense). On by default. */
+    var adBlockMalware: Boolean
+        get() = prefs.getBoolean(KEY_AD_BLOCK_MALWARE, true)
+        set(value) = prefs.edit().putBoolean(KEY_AD_BLOCK_MALWARE, value).apply()
+
+    /**
+     * My Blocklist (custom user denylist): normalized domains to block on top
+     * of the built-in categories. Subdomains are blocked too. Stored on this
+     * device only.
+     */
+    var customBlocklist: Set<String>
+        get() = (prefs.getStringSet(KEY_CUSTOM_BLOCKLIST, null) ?: emptySet())
+            .mapNotNull { normalizeAllowDomain(it) }
+            .toSortedSet()
+        set(value) = prefs.edit()
+            .putStringSet(
+                KEY_CUSTOM_BLOCKLIST,
+                value.mapNotNull { normalizeAllowDomain(it) }.toSortedSet()
+            )
+            .apply()
+
+    /** Adds one domain to My Blocklist. Returns true when the list changed. */
+    fun addCustomBlock(domain: String): Boolean {
+        val normalized = normalizeAllowDomain(domain) ?: return false
+        val current = customBlocklist.toMutableSet()
+        if (current.any { coversAllowDomain(it, normalized) }) return false
+        current.removeAll { coversAllowDomain(normalized, it) }
+        current.add(normalized)
+        customBlocklist = current
+        return true
+    }
+
+    /** Removes one domain from My Blocklist. Returns true when an entry was removed. */
+    fun removeCustomBlock(domain: String): Boolean {
+        val normalized = normalizeAllowDomain(domain) ?: return false
+        val current = customBlocklist.toMutableSet()
+        if (!current.remove(normalized)) return false
+        customBlocklist = current
+        return true
+    }
+
     /**
      * App language: "system" follows the device language, otherwise an
      * explicit two-letter tag ("en", "ko", "ja"). Chosen during the first
@@ -190,7 +241,11 @@ class NetModeConfig(context: Context) {
         private const val KEY_AUTO_DNS_SWITCH = "auto_dns_switch"
         private const val KEY_RANDOM_SPLIT_PATTERN = "random_split_pattern"
         private const val KEY_AD_BLOCK_ENABLED = "ad_block_enabled"
+        private const val KEY_AD_BLOCK_ADS = "ad_block_ads"
+        private const val KEY_AD_BLOCK_TRACKING = "ad_block_tracking"
+        private const val KEY_AD_BLOCK_MALWARE = "ad_block_malware"
         private const val KEY_AD_BLOCK_ALLOWLIST = "ad_block_allowlist"
+        private const val KEY_CUSTOM_BLOCKLIST = "ad_block_custom_blocklist"
 
         fun normalizeMode(raw: String?): String = when (raw?.lowercase()) {
             MODE_SPLIT -> MODE_SPLIT

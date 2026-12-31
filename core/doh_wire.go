@@ -421,7 +421,7 @@ func (r *DoHResolver) refreshWire(query []byte, key dnsWireCacheKey) {
 		ctx, cancel := context.WithTimeout(context.Background(), autoDNSRequestTimeout)
 		defer cancel()
 		body, err := r.queryNetworkWire(ctx, q)
-		if err == nil && len(body) >= 12 {
+		if err == nil && len(body) >= 12 && !r.inspectCNAMEBlocking(key.host, ExtractCNAMEsFromWire(body)).blocked {
 			r.storeWireCache(r.dnsWireCache(), key, body)
 		}
 	}()
@@ -453,9 +453,19 @@ func (r *DoHResolver) QueryWire(ctx context.Context, query []byte) ([]byte, erro
 			cached[0] = query[0]
 			cached[1] = query[1]
 			if fresh {
+				if r.inspectCNAMEBlocking(key.host, ExtractCNAMEsFromWire(cached)).blocked {
+					if resp := BlockedDNSResponse(query); resp != nil {
+						return resp, nil
+					}
+				}
 				return cached, nil
 			}
 			if stale {
+				if r.inspectCNAMEBlocking(key.host, ExtractCNAMEsFromWire(cached)).blocked {
+					if resp := BlockedDNSResponse(query); resp != nil {
+						return resp, nil
+					}
+				}
 				r.refreshWire(query, key)
 				return cached, nil
 			}
@@ -465,6 +475,11 @@ func (r *DoHResolver) QueryWire(ctx context.Context, query []byte) ([]byte, erro
 	body, err := r.queryNetworkWire(ctx, query)
 	if err != nil {
 		return nil, err
+	}
+	if keyOK && r.inspectCNAMEBlocking(key.host, ExtractCNAMEsFromWire(body)).blocked {
+		if resp := BlockedDNSResponse(query); resp != nil {
+			return resp, nil
+		}
 	}
 	out := make([]byte, len(body))
 	copy(out, body)

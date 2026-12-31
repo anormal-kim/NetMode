@@ -82,6 +82,11 @@ class NetModeVpnService : VpnService() {
 
     override fun onCreate() {
         super.onCreate()
+        try {
+            Mobile.setDataDir(filesDir.absolutePath)
+        } catch (t: Throwable) {
+            Log.w(TAG, "Could not set the core data directory", t)
+        }
         createNotificationChannel()
     }
 
@@ -123,13 +128,32 @@ class NetModeVpnService : VpnService() {
         stopTimedOut = false
         unregisterNetworkCallback()
 
-        // Push the saved ad-block allowlist to the Go core first so both the
-        // full-device tunnel (config JSON below) and the proxy fallback pick
-        // it up on this start.
+        // Push the saved ad-block allowlist, My Blocklist and category
+        // switches to the Go core first so both the full-device tunnel (config
+        // JSON below) and the proxy fallback pick them up on this start.
         try {
             Mobile.setAdBlockAllowlist(config.adBlockAllowlist.joinToString(","))
+            Mobile.setCustomBlocklist(config.customBlocklist.joinToString(","))
+            Mobile.setAdBlockCategoriesJSON(
+                JSONObject()
+                    .put("ads", config.adBlockAds)
+                    .put("tracking", config.adBlockTracking)
+                    .put("malware", config.adBlockMalware)
+                    .toString()
+            )
         } catch (t: Throwable) {
-            Log.w(TAG, "Could not apply the ad-block allowlist", t)
+            Log.w(TAG, "Could not apply the ad-block settings", t)
+        }
+        // Quiet background list check (at most once per 24h, offline-safe:
+        // any failure keeps the bundled or cached list active).
+        try {
+            Thread {
+                try {
+                    Mobile.maybeRefreshBlocklist()
+                } catch (_: Throwable) {
+                }
+            }.start()
+        } catch (_: Throwable) {
         }
 
         // startForeground() must be called promptly after startForegroundService().
@@ -265,6 +289,12 @@ class NetModeVpnService : VpnService() {
         put("random_split", config.randomSplitPattern)
         put("ad_block", config.adBlockEnabled)
         put("ad_block_allowlist", JSONArray(config.adBlockAllowlist.toList()))
+        put("ad_block_categories", JSONObject().apply {
+            put("ads", config.adBlockAds)
+            put("tracking", config.adBlockTracking)
+            put("malware", config.adBlockMalware)
+        })
+        put("ad_block_blocklist", JSONArray(config.customBlocklist.toList()))
     }.toString()
 
     /**

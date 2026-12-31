@@ -703,7 +703,7 @@
                                             <RowDefinition Height="Auto" />
                                         </Grid.RowDefinitions>
                                         <TextBlock Grid.Row="0" Grid.Column="0" Text="Version" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource SlateBrush}" Margin="0,0,14,8" />
-                                        <TextBlock x:Name="AboutVersionText" Grid.Row="0" Grid.Column="1" Text="v0.5.5" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource NavyInkBrush}" Margin="0,0,0,8" />
+                                        <TextBlock x:Name="AboutVersionText" Grid.Row="0" Grid.Column="1" Text="v0.5.6" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource NavyInkBrush}" Margin="0,0,0,8" />
                                         <TextBlock Grid.Row="1" Grid.Column="0" Text="Privacy" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource SlateBrush}" Margin="0,0,14,0" />
                                         <TextBlock Grid.Row="1" Grid.Column="1" Text="No browsing logs are saved to disk. Only your app settings are stored, in your user config folder." FontSize="12.5" Foreground="{DynamicResource NavyInkBrush}" TextWrapping="Wrap" />
                                     </Grid>
@@ -832,6 +832,49 @@
                                         </StackPanel>
                                     </Border>
 
+                                    <!-- Blocklist categories (v0.5.6) -->
+                                    <CheckBox x:Name="BlockAdsToggle"
+                                              Style="{StaticResource ToggleSwitchStyle}"
+                                              Content="Ads category"
+                                              IsChecked="True"
+                                              Margin="0,12,0,0"
+                                              Click="BlockCategoryToggle_Click" />
+                                    <CheckBox x:Name="BlockTrackingToggle"
+                                              Style="{StaticResource ToggleSwitchStyle}"
+                                              Content="Tracking category"
+                                              IsChecked="True"
+                                              Click="BlockCategoryToggle_Click" />
+                                    <CheckBox x:Name="BlockMalwareToggle"
+                                              Style="{StaticResource ToggleSwitchStyle}"
+                                              Content="Malware &amp; Scam category"
+                                              IsChecked="True"
+                                              Click="BlockCategoryToggle_Click" />
+                                    <TextBlock Text="Pick which built-in categories are blocked. Each list is the ShadowWhisperer blocklist (Unlicense / public domain) and changes apply immediately."
+                                               FontSize="11.5"
+                                               Foreground="{DynamicResource MutedBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,4,0,0" />
+
+                                    <!-- Recent blocks log (v0.5.6) -->
+                                    <Button x:Name="BlockedLogButton"
+                                            Content="Recent blocks"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            Height="40"
+                                            MinHeight="40"
+                                            Margin="0,10,0,0"
+                                            FontSize="13.5"
+                                            VerticalContentAlignment="Center"
+                                            HorizontalContentAlignment="Center"
+                                            FocusVisualStyle="{x:Null}"
+                                            Click="BlockedLogButton_Click" />
+                                    <TextBlock x:Name="BlockedLogSummaryText"
+                                               Text="See what was blocked · tap Allow to unblock"
+                                               FontSize="12"
+                                               FontWeight="Bold"
+                                               Foreground="{DynamicResource MintNoteTextBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,5,0,0" />
+
                                     <!-- Ad-block allowlist (Allowed sites) -->
                                     <Button x:Name="AllowlistButton"
                                             Content="Allowed sites (ad-block exceptions)"
@@ -852,6 +895,56 @@
                                                TextWrapping="Wrap"
                                                Margin="0,5,0,0" />
                                     <TextBlock Text="Sites here are never blocked by ad blocking, so a game or page that breaks can be fixed site by site. Subdomains are covered too."
+                                               FontSize="11.5"
+                                               Foreground="{DynamicResource MutedBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,4,0,0" />
+
+                                    <!-- My Blocklist (custom user denylist, v0.5.6) -->
+                                    <Button x:Name="BlocklistButton"
+                                            Content="My Blocklist"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            Height="40"
+                                            MinHeight="40"
+                                            Margin="0,10,0,0"
+                                            FontSize="13.5"
+                                            VerticalContentAlignment="Center"
+                                            HorizontalContentAlignment="Center"
+                                            FocusVisualStyle="{x:Null}"
+                                            Click="BlocklistButton_Click" />
+                                    <TextBlock x:Name="BlocklistSummaryText"
+                                               Text="None"
+                                               FontSize="12"
+                                               FontWeight="Bold"
+                                               Foreground="{DynamicResource MintNoteTextBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,5,0,0" />
+                                    <TextBlock Text="Domains you add here are always blocked on top of the categories. Subdomains are covered too. Applied right away — no reconnect needed."
+                                               FontSize="11.5"
+                                               Foreground="{DynamicResource MutedBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,4,0,0" />
+
+                                    <!-- Blocklist updates (v0.5.6) -->
+                                    <Button x:Name="RefreshBlocklistButton"
+                                            Content="Check blocklist updates"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            Height="40"
+                                            MinHeight="40"
+                                            Margin="0,10,0,0"
+                                            FontSize="13.5"
+                                            VerticalContentAlignment="Center"
+                                            HorizontalContentAlignment="Center"
+                                            FocusVisualStyle="{x:Null}"
+                                            Click="RefreshBlocklistButton_Click" />
+                                    <TextBlock x:Name="BlocklistUpdateSummaryText"
+                                               Text="Bundled list · tap to check for updates"
+                                               FontSize="12"
+                                               FontWeight="Bold"
+                                               Foreground="{DynamicResource MintNoteTextBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,5,0,0" />
+                                    <TextBlock Text="Downloads the latest ShadowWhisperer lists (Unlicense) and saves them on this device. Offline or on any error the bundled list keeps working."
                                                FontSize="11.5"
                                                Foreground="{DynamicResource MutedBrush}"
                                                TextWrapping="Wrap"

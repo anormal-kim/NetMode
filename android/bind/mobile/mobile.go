@@ -57,6 +57,12 @@ var (
 	// pushes it back with SetAdBlockAllowlist on launch).
 	allowMu sync.Mutex
 	allowCS string
+
+	// adCfgMu guards the remembered category switches and My Blocklist CSV
+	// (persisted by the Kotlin side and pushed back on launch).
+	adCfgMu sync.Mutex
+	adCats  *core.AdBlockCategories
+	blockCS string
 )
 
 // tunnelConfigJSON is the JSON configuration passed from Kotlin to
@@ -76,6 +82,10 @@ type tunnelConfigJSON struct {
 	AdBlock     *bool `json:"ad_block,omitempty"`
 	// Allowlist carries the user's ad-block exception domains.
 	Allowlist []string `json:"ad_block_allowlist,omitempty"`
+	// Categories selects the built-in Ads/Tracking/Malware(Scam) lists.
+	Categories *core.AdBlockCategories `json:"ad_block_categories,omitempty"`
+	// Blocklist carries the user's custom denylist ("My Blocklist").
+	Blocklist []string `json:"ad_block_blocklist,omitempty"`
 }
 
 // Version returns the NetMode core version string.
@@ -142,6 +152,13 @@ func Start(mode, listen, dohURL string, splitSize, splitDelayMs int, autoDNS, ra
 	}
 	if allow := currentAllowlist(); len(allow) > 0 {
 		cfg.AdBlockAllowlist = allow
+	}
+	if cats := currentCategories(); cats != nil {
+		c := *cats
+		cfg.AdBlockCategories = &c
+	}
+	if block := currentCustomBlocklist(); len(block) > 0 {
+		cfg.AdBlockBlocklist = block
 	}
 
 	p, err := core.NewProxy(cfg, nil)
@@ -257,6 +274,18 @@ func StartTunnel(fd int, cfgJson string, protector Protector) error {
 		cfg.Allowlist = raw.Allowlist
 	} else if allow := currentAllowlist(); len(allow) > 0 {
 		cfg.Allowlist = allow
+	}
+	if raw.Categories != nil {
+		c := *raw.Categories
+		cfg.AdBlockCategories = &c
+	} else if cats := currentCategories(); cats != nil {
+		c := *cats
+		cfg.AdBlockCategories = &c
+	}
+	if len(raw.Blocklist) > 0 {
+		cfg.Blocklist = raw.Blocklist
+	} else if block := currentCustomBlocklist(); len(block) > 0 {
+		cfg.Blocklist = block
 	}
 	cfg.Normalize()
 	if protector != nil {
@@ -540,8 +569,15 @@ func currentAllowlist() []string {
 // allowlist as a JSON array string, for example ["example.com","game.net"].
 func SetAdBlockAllowlist(csv string) string {
 	domains := core.ParseAllowlistCSV(csv)
+	return applyAllowlist(domains)
+}
+
+// applyAllowlist remembers the normalized domains and pushes them into the
+// live engine or proxy.
+func applyAllowlist(domains []string) string {
+	normalized := core.NormalizeDomainList(domains)
 	allowMu.Lock()
-	allowCS = strings.Join(domains, ",")
+	allowCS = strings.Join(normalized, ",")
 	allowMu.Unlock()
 
 	tunnelMu.Lock()
@@ -549,19 +585,45 @@ func SetAdBlockAllowlist(csv string) string {
 	tunnelRunning := tunnelRunning
 	tunnelMu.Unlock()
 	if tunnelRunning && engine != nil {
-		engine.SetAllowlist(domains)
+		engine.SetAllowlist(normalized)
 	}
 	mu.Lock()
 	p := activeProxy
 	mu.Unlock()
 	if p != nil {
-		p.SetAllowlist(domains)
+		p.SetAllowlist(normalized)
 	}
-	out, err := json.Marshal(domains)
+	out, err := json.Marshal(normalized)
 	if err != nil || out == nil {
 		return "[]"
 	}
 	return string(out)
+}
+
+// AddAdBlockAllow adds one exception domain (one-tap allow from the recent
+// blocked log) and applies it live. It returns the full allowlist as a JSON
+// array string.
+func AddAdBlockAllow(domain string) string {
+	allowMu.Lock()
+	current := core.ParseAllowlistCSV(allowCS)
+	allowMu.Unlock()
+	current = core.NormalizeDomainList(append(current, domain))
+	return applyAllowlist(current)
+}
+
+// RemoveAdBlockAllow removes one exception domain and applies it live. It
+// returns the full allowlist as a JSON array string.
+func RemoveAdBlockAllow(domain string) string {
+	allowMu.Lock()
+	current := core.ParseAllowlistCSV(allowCS)
+	allowMu.Unlock()
+	next := make([]string, 0, len(current))
+	for _, d := range current {
+		if d != domain {
+			next = append(next, d)
+		}
+	}
+	return applyAllowlist(next)
 }
 
 // GetAdBlockAllowlist returns the active ad-block exceptions as a JSON array
@@ -676,6 +738,279 @@ func ProbeAdBlock(host string) string {
 		result.Match = core.BlocklistMatch(host)
 	}
 	out, err := json.Marshal(result)
+	if err != nil {
+		return "{}"
+	}
+	return string(out)
+}
+
+// ---------------------------------------------------------------------------
+// v0.5.6: category switches, My Blocklist, recent blocked log, list refresh
+// ---------------------------------------------------------------------------
+
+// SetDataDir tells the Go core where the app's private files directory is so
+// it can keep its small blocklist-update cache there. Call it once at app
+// startup (Android passes filesDir.absolutePath).
+func SetDataDir(dir string) {
+	core.SetStateDir(dir)
+}
+
+func currentCategories() *core.AdBlockCategories {
+	adCfgMu.Lock()
+	defer adCfgMu.Unlock()
+	if adCats == nil {
+		return nil
+	}
+	c := *adCats
+	return &c
+}
+
+func currentCustomBlocklist() []string {
+	adCfgMu.Lock()
+	csv := blockCS
+	adCfgMu.Unlock()
+	return core.ParseAllowlistCSV(csv)
+}
+
+// SetAdBlockCategoriesJSON sets the built-in blocklist categories (Ads,
+// Tracking, Malware/Scam) from a JSON object such as
+// {"ads":true,"tracking":true,"malware":true}, remembers it for the next
+// connect and applies it to the running tunnel or proxy immediately (cached
+// DNS answers are flushed). Missing fields default to true. Returns the
+// normalized JSON object.
+func SetAdBlockCategoriesJSON(raw string) string {
+	cats := core.DefaultAdBlockCategories()
+	if strings.TrimSpace(raw) != "" {
+		var in struct {
+			Ads      *bool `json:"ads"`
+			Tracking *bool `json:"tracking"`
+			Malware  *bool `json:"malware"`
+		}
+		if err := json.Unmarshal([]byte(raw), &in); err == nil {
+			if in.Ads != nil {
+				cats.Ads = *in.Ads
+			}
+			if in.Tracking != nil {
+				cats.Tracking = *in.Tracking
+			}
+			if in.Malware != nil {
+				cats.Malware = *in.Malware
+			}
+		}
+	}
+	adCfgMu.Lock()
+	stored := cats
+	adCats = &stored
+	adCfgMu.Unlock()
+
+	tunnelMu.Lock()
+	engine := tunnelEngine
+	tunnelRunning := tunnelRunning
+	tunnelMu.Unlock()
+	if tunnelRunning && engine != nil {
+		engine.SetCategories(cats)
+	}
+	mu.Lock()
+	p := activeProxy
+	mu.Unlock()
+	if p != nil {
+		p.SetCategories(cats)
+	}
+	out, err := json.Marshal(cats)
+	if err != nil {
+		return "{}"
+	}
+	return string(out)
+}
+
+// GetAdBlockCategoriesJSON returns the active category switches as JSON.
+func GetAdBlockCategoriesJSON() string {
+	cats := core.DefaultAdBlockCategories()
+	tunnelMu.Lock()
+	engine := tunnelEngine
+	tunnelRunning := tunnelRunning
+	tunnelMu.Unlock()
+	mu.Lock()
+	p := activeProxy
+	mu.Unlock()
+	switch {
+	case tunnelRunning && engine != nil:
+		cats = engine.Categories()
+	case p != nil:
+		cats = p.Categories()
+	default:
+		if c := currentCategories(); c != nil {
+			cats = *c
+		}
+	}
+	out, err := json.Marshal(cats)
+	if err != nil {
+		return "{}"
+	}
+	return string(out)
+}
+
+func applyCustomBlocklist(domains []string) string {
+	normalized := core.NormalizeDomainList(domains)
+	adCfgMu.Lock()
+	blockCS = strings.Join(normalized, ",")
+	adCfgMu.Unlock()
+
+	tunnelMu.Lock()
+	engine := tunnelEngine
+	tunnelRunning := tunnelRunning
+	tunnelMu.Unlock()
+	if tunnelRunning && engine != nil {
+		engine.SetCustomBlocklist(normalized)
+	}
+	mu.Lock()
+	p := activeProxy
+	mu.Unlock()
+	if p != nil {
+		p.SetCustomBlocklist(normalized)
+	}
+	out, err := json.Marshal(normalized)
+	if err != nil || out == nil {
+		return "[]"
+	}
+	return string(out)
+}
+
+// SetCustomBlocklist replaces My Blocklist (custom user denylist) with the
+// given comma-separated domains and applies it live without reconnecting. It
+// returns the normalized list as a JSON array string.
+func SetCustomBlocklist(csv string) string {
+	return applyCustomBlocklist(core.ParseAllowlistCSV(csv))
+}
+
+// AddCustomBlock adds one domain to My Blocklist and applies it live.
+func AddCustomBlock(domain string) string {
+	return applyCustomBlocklist(append(currentCustomBlocklist(), domain))
+}
+
+// RemoveCustomBlock removes one domain from My Blocklist and applies it live.
+func RemoveCustomBlock(domain string) string {
+	next := []string{}
+	for _, d := range currentCustomBlocklist() {
+		if d != domain {
+			next = append(next, d)
+		}
+	}
+	return applyCustomBlocklist(next)
+}
+
+// GetCustomBlocklist returns My Blocklist as a JSON array string.
+func GetCustomBlocklist() string {
+	tunnelMu.Lock()
+	engine := tunnelEngine
+	tunnelRunning := tunnelRunning
+	tunnelMu.Unlock()
+	mu.Lock()
+	p := activeProxy
+	mu.Unlock()
+	switch {
+	case tunnelRunning && engine != nil:
+		return marshalAllowlist(engine.CustomBlocklist())
+	case p != nil:
+		return marshalAllowlist(p.CustomBlocklist())
+	default:
+		return marshalAllowlist(currentCustomBlocklist())
+	}
+}
+
+// blockedLogPayload is the JSON returned by GetBlockedLogJSON.
+type blockedLogPayload struct {
+	Running  bool                `json:"running"`
+	Entries  []core.BlockedEntry `json:"entries"`
+	Capacity int                 `json:"capacity"`
+}
+
+// GetBlockedLogJSON returns the in-memory recent blocked-query ring buffer
+// (up to the last 100 entries, newest first) as JSON:
+// {"running":true,"entries":[{"time_ms":...,"domain":"ads.example.com",
+// "category":"ads","source":"list","cname_target":"..."}],"capacity":100}.
+// Nothing is stored on disk.
+func GetBlockedLogJSON() string {
+	tunnelMu.Lock()
+	engine := tunnelEngine
+	tunnelRunning := tunnelRunning
+	tunnelMu.Unlock()
+	mu.Lock()
+	p := activeProxy
+	mu.Unlock()
+	payload := blockedLogPayload{Entries: []core.BlockedEntry{}, Capacity: core.BlockedLogCapacity}
+	switch {
+	case tunnelRunning && engine != nil:
+		payload.Running = true
+		if entries := engine.BlockedLog(); entries != nil {
+			payload.Entries = entries
+		}
+	case p != nil:
+		payload.Running = true
+		if entries := p.BlockedLog(); entries != nil {
+			payload.Entries = entries
+		}
+	}
+	out, err := json.Marshal(payload)
+	if err != nil {
+		return "{}"
+	}
+	return string(out)
+}
+
+// ClearBlockedLog empties the in-memory recent blocked log.
+func ClearBlockedLog() {
+	tunnelMu.Lock()
+	engine := tunnelEngine
+	tunnelRunning := tunnelRunning
+	tunnelMu.Unlock()
+	if tunnelRunning && engine != nil {
+		engine.ClearBlockedLog()
+	}
+	mu.Lock()
+	p := activeProxy
+	mu.Unlock()
+	if p != nil {
+		p.ClearBlockedLog()
+	}
+}
+
+// RefreshBlocklist downloads the latest ShadowWhisperer lists, validates
+// them and saves the merged snapshot on this device for all following
+// launches. It performs network access, so call it from a background thread.
+// Offline or on any failure the bundled list stays active. Returns the
+// RefreshResult as JSON.
+func RefreshBlocklist() string {
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+	result := core.RefreshBlocklists(ctx, nil)
+	out, err := json.Marshal(result)
+	if err != nil {
+		return "{}"
+	}
+	return string(out)
+}
+
+// MaybeRefreshBlocklist refreshes the lists only when the last successful
+// update is older than 24 hours (quiet background check on connect). Call it
+// from a background thread; failures are silent and the bundled/cached list
+// stays active.
+func MaybeRefreshBlocklist() string {
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+	result := core.MaybeRefreshBlocklists(ctx, nil, core.DefaultBlocklistRefreshInterval)
+	out, err := json.Marshal(result)
+	if err != nil {
+		return "{}"
+	}
+	return string(out)
+}
+
+// GetBlocklistStatusJSON returns the active blocklist snapshot summary as
+// JSON: {"source":"bundled","ads":...","tracking":...,"malware":...,
+// "total":...,"updated_at":"..."}.
+func GetBlocklistStatusJSON() string {
+	out, err := json.Marshal(core.BlocklistStatus())
 	if err != nil {
 		return "{}"
 	}

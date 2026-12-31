@@ -15,7 +15,9 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
@@ -114,6 +116,19 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
     private lateinit var tvStatsSummary: TextView
     private lateinit var btnAdBlockAllowlist: View
     private lateinit var tvAllowlistSummary: TextView
+    private lateinit var switchBlockAds: SwitchCompat
+    private lateinit var switchBlockTracking: SwitchCompat
+    private lateinit var switchBlockMalware: SwitchCompat
+    private lateinit var btnBlockedLog: View
+    private lateinit var tvBlockedLogSummary: TextView
+    private lateinit var btnMyBlocklist: View
+    private lateinit var tvBlocklistSummary: TextView
+    private lateinit var btnRefreshBlocklist: View
+    private lateinit var tvBlocklistUpdateSummary: TextView
+    private lateinit var btnBatteryOptimization: View
+    private lateinit var tvBatterySummary: TextView
+    private var bindingBlockCategories = false
+    private var blocklistRefreshRunning = false
 
     private var pendingAutoDns = true
     private var pendingRandomSplit = true
@@ -220,6 +235,10 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         config = NetModeConfig(this)
         AppCompatDelegate.setDefaultNightMode(nightModeFor(config.themeMode))
         super.onCreate(savedInstanceState)
+        try {
+            Mobile.setDataDir(filesDir.absolutePath)
+        } catch (_: Throwable) {
+        }
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_main)
 
@@ -247,6 +266,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
 
     override fun onResume() {
         super.onResume()
+        refreshBatterySummary()
         if (pendingConnectRequest) {
             pendingConnectRequest = false
             if (!config.welcomeCompleted) {
@@ -361,6 +381,17 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         tvStatsSummary = findViewById(R.id.tvStatsSummary)
         btnAdBlockAllowlist = findViewById(R.id.btnAdBlockAllowlist)
         tvAllowlistSummary = findViewById(R.id.tvAllowlistSummary)
+        switchBlockAds = findViewById(R.id.switchBlockAds)
+        switchBlockTracking = findViewById(R.id.switchBlockTracking)
+        switchBlockMalware = findViewById(R.id.switchBlockMalware)
+        btnBlockedLog = findViewById(R.id.btnBlockedLog)
+        tvBlockedLogSummary = findViewById(R.id.tvBlockedLogSummary)
+        btnMyBlocklist = findViewById(R.id.btnMyBlocklist)
+        tvBlocklistSummary = findViewById(R.id.tvBlocklistSummary)
+        btnRefreshBlocklist = findViewById(R.id.btnRefreshBlocklist)
+        tvBlocklistUpdateSummary = findViewById(R.id.tvBlocklistUpdateSummary)
+        btnBatteryOptimization = findViewById(R.id.btnBatteryOptimization)
+        tvBatterySummary = findViewById(R.id.tvBatterySummary)
     }
 
     @Suppress("DEPRECATION")
@@ -467,6 +498,29 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         btnAdBlockAllowlist.setOnClickListener {
             haptic(it)
             openAllowlistDialog()
+        }
+        switchBlockAds.setOnCheckedChangeListener { _, checked -> onBlockCategoryToggled(checkBox = 0, checked) }
+        switchBlockTracking.setOnCheckedChangeListener { _, checked -> onBlockCategoryToggled(checkBox = 1, checked) }
+        switchBlockMalware.setOnCheckedChangeListener { _, checked -> onBlockCategoryToggled(checkBox = 2, checked) }
+        btnBlockedLog.setOnClickListener {
+            haptic(it)
+            hideKeyboard()
+            BlockedLogDialog(this, config) {
+                refreshAllowlistSummary()
+                updateAdBlockStatus()
+            }.show()
+        }
+        btnMyBlocklist.setOnClickListener {
+            haptic(it)
+            openMyBlocklistDialog()
+        }
+        btnRefreshBlocklist.setOnClickListener {
+            haptic(it)
+            refreshBlocklistNow()
+        }
+        btnBatteryOptimization.setOnClickListener {
+            haptic(it)
+            requestBatteryExemption()
         }
         switchAutoDns.setOnCheckedChangeListener { _, checked ->
             pendingAutoDns = checked
@@ -832,6 +886,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
     private fun updateTunnelStats() {
         updateAdBlockStatus()
         updateStatsSummary()
+        updateBlockedLogSummary()
         if (!::tvTunnelStats.isInitialized) return
         val snapshot = NetModeState.snapshot
         tvTunnelStats.text = when {
@@ -915,12 +970,154 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
 
     private fun openAllowlistDialog() {
         hideKeyboard()
-        AllowlistDialog(this, config) {
+        AllowlistDialog(this, config, onChanged = {
             // Changes are applied live to the running engine by the dialog, so
             // only the summary and the Ad blocking status line need a refresh.
             refreshAllowlistSummary()
             updateAdBlockStatus()
-        }.show()
+        }).show()
+    }
+
+    // ---------------------------------------------------------------------
+    // v0.5.6: block categories, My Blocklist, recent blocks, list refresh,
+    // battery optimization shortcut
+    // ---------------------------------------------------------------------
+
+    /** Called when one of the Ads / Tracking / Malware switches changes. */
+    private fun onBlockCategoryToggled(checkBox: Int, checked: Boolean) {
+        if (bindingBlockCategories) return
+        when (checkBox) {
+            0 -> config.adBlockAds = checked
+            1 -> config.adBlockTracking = checked
+            2 -> config.adBlockMalware = checked
+        }
+        applyBlockCategoriesLive()
+    }
+
+    /** Pushes the category switches to the running engine (live, no reconnect). */
+    private fun applyBlockCategoriesLive() {
+        try {
+            Mobile.setAdBlockCategoriesJSON(
+                JSONObject()
+                    .put("ads", config.adBlockAds)
+                    .put("tracking", config.adBlockTracking)
+                    .put("malware", config.adBlockMalware)
+                    .toString()
+            )
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun refreshBlocklistSummary() {
+        val count = config.customBlocklist.size
+        tvBlocklistSummary.text = when (count) {
+            0 -> getString(R.string.allowlist_summary_none)
+            1 -> getString(R.string.allowlist_summary_one)
+            else -> getString(R.string.allowlist_summary_count_fmt, count)
+        }
+    }
+
+    private fun openMyBlocklistDialog() {
+        hideKeyboard()
+        AllowlistDialog(this, config, onChanged = {
+            refreshBlocklistSummary()
+        }, mode = AllowlistDialog.Mode.BLOCK).show()
+    }
+
+    /** Shows the active blocklist snapshot (bundled vs updated and counts). */
+    private fun refreshBlocklistUpdateSummary() {
+        if (!::tvBlocklistUpdateSummary.isInitialized) return
+        try {
+            val status = JSONObject(Mobile.getBlocklistStatusJSON())
+            val total = status.optInt("total", 0)
+            val source = status.optString("source", "bundled")
+            val updatedAt = status.optString("updated_at", "")
+            tvBlocklistUpdateSummary.text = if (source == "updated" && updatedAt.isNotEmpty()) {
+                val day = if (updatedAt.length >= 10) updatedAt.substring(0, 10) else updatedAt
+                getString(R.string.blocklist_update_summary_updated_fmt, day, total)
+            } else {
+                getString(R.string.blocklist_update_summary_bundled_fmt, total)
+            }
+        } catch (_: Throwable) {
+            tvBlocklistUpdateSummary.text = getString(R.string.blocklist_update_summary_idle)
+        }
+    }
+
+    /** Manual "Check for list updates" — downloads, validates and saves the lists. */
+    private fun refreshBlocklistNow() {
+        if (blocklistRefreshRunning) return
+        blocklistRefreshRunning = true
+        tvBlocklistUpdateSummary.text = getString(R.string.blocklist_update_checking)
+        Thread {
+            var ok = false
+            var error = ""
+            try {
+                val result = JSONObject(Mobile.refreshBlocklist())
+                ok = result.optBoolean("ok", false)
+                error = result.optString("error", "")
+            } catch (_: Throwable) {
+            }
+            runOnUiThread {
+                blocklistRefreshRunning = false
+                if (ok) {
+                    showToast(getString(R.string.blocklist_update_done))
+                } else if (error.isNotEmpty()) {
+                    // Offline or invalid answer: the bundled/cached list stays.
+                    android.util.Log.w("NetMode", "Blocklist refresh failed: $error")
+                }
+                refreshBlocklistUpdateSummary()
+            }
+        }.start()
+    }
+
+    /** Summary text on the Recent blocks row. */
+    private fun updateBlockedLogSummary() {
+        if (!::tvBlockedLogSummary.isInitialized) return
+        try {
+            val root = JSONObject(Mobile.getBlockedLogJSON())
+            val entries = root.optJSONArray("entries")?.length() ?: 0
+            tvBlockedLogSummary.text = if (root.optBoolean("running", false)) {
+                getString(R.string.blocked_log_row_count_fmt, entries)
+            } else {
+                getString(R.string.blocked_log_row_summary)
+            }
+        } catch (_: Throwable) {
+            tvBlockedLogSummary.text = getString(R.string.blocked_log_row_summary)
+        }
+    }
+
+    private fun isBatteryUnrestricted(): Boolean = try {
+        val pm = getSystemService(PowerManager::class.java)
+        pm != null && pm.isIgnoringBatteryOptimizations(packageName)
+    } catch (_: Throwable) {
+        false
+    }
+
+    private fun refreshBatterySummary() {
+        if (!::tvBatterySummary.isInitialized) return
+        tvBatterySummary.text = getString(
+            if (isBatteryUnrestricted()) R.string.battery_status_ok else R.string.battery_status_tap
+        )
+    }
+
+    /** Opens the system battery-optimization exemption screen for NetMode. */
+    private fun requestBatteryExemption() {
+        if (isBatteryUnrestricted()) {
+            showToast(getString(R.string.battery_already_ok))
+            refreshBatterySummary()
+            return
+        }
+        try {
+            val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
+            intent.data = Uri.parse("package:$packageName")
+            startActivity(intent)
+        } catch (_: Throwable) {
+            try {
+                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            } catch (_: Throwable) {
+                showToast(getString(R.string.battery_open_failed))
+            }
+        }
     }
 
     /**
@@ -997,13 +1194,22 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         switchAutoDns.isChecked = pendingAutoDns
         switchRandomSplit.isChecked = pendingRandomSplit
         switchAdBlock.isChecked = pendingAdBlock
+        bindingBlockCategories = true
+        switchBlockAds.isChecked = config.adBlockAds
+        switchBlockTracking.isChecked = config.adBlockTracking
+        switchBlockMalware.isChecked = config.adBlockMalware
+        bindingBlockCategories = false
         advancedExpanded = false
         applyAdvancedVisibility(animate = false)
         refreshBypassSummary()
         refreshAllowlistSummary()
+        refreshBlocklistSummary()
+        refreshBlocklistUpdateSummary()
+        refreshBatterySummary()
         applyDnsModeUi()
         refreshMenuSelection()
         updateAdBlockStatus()
+        updateBlockedLogSummary()
         updateStatsSummary()
         startStats()
 

@@ -17,11 +17,22 @@ func tunnelConfigFrom(cfg core.Config) tunnel.Config {
 	tcfg.RandomSplit = cfg.RandomSplit
 	adBlock := cfg.AdBlock
 	tcfg.AdBlock = &adBlock
+	if cfg.AdBlockCategories != nil {
+		cats := *cfg.AdBlockCategories
+		tcfg.AdBlockCategories = &cats
+	}
 	if len(cfg.AdBlockAllowlist) > 0 {
 		tcfg.Allowlist = append([]string(nil), cfg.AdBlockAllowlist...)
 	}
+	if len(cfg.AdBlockBlocklist) > 0 {
+		tcfg.Blocklist = append([]string(nil), cfg.AdBlockBlocklist...)
+	}
 	return tcfg
 }
+
+// recoverSystemState cleans up leftover system proxy/route residue from a
+// crashed previous run.
+func recoverSystemState() tunnel.RecoveryResult { return tunnel.RecoverSystemState() }
 
 // dohDisplay describes the DNS resolver setup for the startup banners.
 func dohDisplay(cfg core.Config) string {

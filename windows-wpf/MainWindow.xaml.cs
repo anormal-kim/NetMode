@@ -232,6 +232,10 @@ public partial class MainWindow : Window
         SetState(ConnectionState.Disconnected);
         ApplyDnsModeUi(_config.AutoDNS);
         UpdateLiveDnsAndAdBlockUi();
+        RefreshAllowlistUi();
+        RefreshBlocklistUi();
+        RefreshBlockedLogUi();
+        _ = RefreshBlocklistUpdateUiAsync();
 
         if (_config.WelcomeCompleted)
         {
@@ -313,6 +317,17 @@ public partial class MainWindow : Window
         try
         {
             SystemProxyService.Restore();
+        }
+        catch
+        {
+            // Ignore.
+        }
+
+        try
+        {
+            // The engine process was just stopped; clear any Wintun route
+            // residue and the tunnel session marker it left behind.
+            CoreProcessService.RecoverSystemState();
         }
         catch
         {
@@ -1033,6 +1048,171 @@ public partial class MainWindow : Window
         };
     }
 
+    // ---------------------------------------------------------------------
+    // v0.5.6: blocklist categories, My Blocklist, recent blocks, list updates
+    // ---------------------------------------------------------------------
+
+    private void BlockCategoryToggle_Click(object sender, RoutedEventArgs e)
+    {
+        if (_loadingFields || BlockAdsToggle == null)
+        {
+            return;
+        }
+        _ = ApplyBlockCategoriesAsync();
+    }
+
+    private async Task ApplyBlockCategoriesAsync()
+    {
+        _config.AdBlockCategories ??= new AdBlockCategoriesConfig();
+        bool ads = BlockAdsToggle.IsChecked == true;
+        bool tracking = BlockTrackingToggle.IsChecked == true;
+        bool malware = BlockMalwareToggle.IsChecked == true;
+        if (_config.AdBlockCategories.Ads == ads
+            && _config.AdBlockCategories.Tracking == tracking
+            && _config.AdBlockCategories.Malware == malware)
+        {
+            return;
+        }
+        _config.AdBlockCategories.Ads = ads;
+        _config.AdBlockCategories.Tracking = tracking;
+        _config.AdBlockCategories.Malware = malware;
+        ConfigService.Save(_config);
+        // Category switches apply immediately to the running engine (cached DNS
+        // answers are flushed by the core), so no reconnect is needed.
+        if (_state == ConnectionState.Connected)
+        {
+            await _core.SetCategoriesAsync(ads, tracking, malware);
+        }
+    }
+
+    private void BlockedLogButton_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new BlockedLogWindow(_config.AdBlockAllowlist, () => _core.GetBlockedLogAsync(), async domain =>
+        {
+            if (AdBlockAllowlist.TryAdd(_config.AdBlockAllowlist, domain))
+            {
+                ConfigService.Save(_config);
+                RefreshAllowlistUi();
+                if (_state == ConnectionState.Connected)
+                {
+                    await _core.SetAllowlistAsync(_config.AdBlockAllowlist);
+                }
+            }
+        })
+        {
+            Owner = this,
+        };
+        window.ShowDialog();
+        RefreshAllowlistUi();
+        RefreshBlockedLogUi();
+    }
+
+    private void BlocklistButton_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new AllowlistWindow(_config.AdBlockBlocklist, async domains =>
+        {
+            _config.AdBlockBlocklist = domains;
+            ConfigService.Save(_config);
+            RefreshBlocklistUi();
+            if (_state == ConnectionState.Connected)
+            {
+                await _core.SetBlocklistAsync(domains);
+            }
+        }, isBlocklist: true)
+        {
+            Owner = this,
+        };
+        window.ShowDialog();
+        RefreshBlocklistUi();
+    }
+
+    /// <summary>Refreshes the "None / N sites" summary under the My Blocklist button.</summary>
+    private void RefreshBlocklistUi()
+    {
+        if (!IsInitialized || BlocklistSummaryText == null)
+        {
+            return;
+        }
+
+        int count = _config.AdBlockBlocklist?.Count ?? 0;
+        BlocklistSummaryText.Text = count switch
+        {
+            0 => Localization.T("None"),
+            1 => Localization.T("1 site"),
+            _ => Localization.F("{0} sites", count),
+        };
+    }
+
+    private async void RefreshBlockedLogUi()
+    {
+        if (!IsInitialized || BlockedLogSummaryText == null)
+        {
+            return;
+        }
+        if (_state != ConnectionState.Connected)
+        {
+            BlockedLogSummaryText.Text = Localization.T("See what was blocked · tap Allow to unblock");
+            return;
+        }
+        CoreBlockedLog log = await _core.GetBlockedLogAsync();
+        BlockedLogSummaryText.Text = log.Ok
+            ? Localization.F("{0} blocked this session · kept in memory only", log.Entries.Length)
+            : Localization.T("See what was blocked · tap Allow to unblock");
+    }
+
+    private async Task RefreshBlocklistUpdateUiAsync()
+    {
+        if (!IsInitialized || BlocklistUpdateSummaryText == null)
+        {
+            return;
+        }
+        if (_state == ConnectionState.Connected)
+        {
+            CoreBlocklistSummary? status = await _core.GetBlocklistStatusAsync();
+            if (status != null)
+            {
+                BlocklistUpdateSummaryText.Text = status.Source == "updated" && status.UpdatedAt.Length >= 10
+                    ? Localization.F("Updated {0} · {1} domains", status.UpdatedAt[..10], status.Total)
+                    : Localization.F("Bundled list · {0} domains", status.Total);
+                return;
+            }
+        }
+        BlocklistUpdateSummaryText.Text = Localization.T("Bundled list · tap to check for updates");
+    }
+
+    private async void RefreshBlocklistButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (RefreshBlocklistButton == null || !RefreshBlocklistButton.IsEnabled)
+        {
+            return;
+        }
+        if (_state != ConnectionState.Connected)
+        {
+            BlocklistUpdateSummaryText.Text = Localization.T("Connect first to check for list updates");
+            return;
+        }
+        RefreshBlocklistButton.IsEnabled = false;
+        BlocklistUpdateSummaryText.Text = Localization.T("Checking for list updates…");
+        try
+        {
+            CoreRefreshResult result = await _core.RefreshBlocklistAsync();
+            if (result.Ok)
+            {
+                BlocklistUpdateSummaryText.Text = Localization.F("Updated · {0} domains", result.Total);
+                ShowToast(Localization.T("Blocklist updated"));
+            }
+            else
+            {
+                // Offline or invalid answer: the bundled/cached list stays active.
+                BlocklistUpdateSummaryText.Text = Localization.T("Couldn't check · using the current list");
+            }
+        }
+        finally
+        {
+            RefreshBlocklistButton.IsEnabled = true;
+        }
+    }
+
     /// <summary>Refreshes the compact live stats line next to Protection check.</summary>
     private void UpdateStatsSummaryUi()
     {
@@ -1204,6 +1384,15 @@ public partial class MainWindow : Window
             // Ignore.
         }
 
+        try
+        {
+            CoreProcessService.RecoverSystemState();
+        }
+        catch
+        {
+            // Ignore.
+        }
+
         _activeTunnel = false;
         SetState(ConnectionState.Disconnected);
         ShowToast(message);
@@ -1223,6 +1412,15 @@ public partial class MainWindow : Window
         try
         {
             SystemProxyService.Restore();
+        }
+        catch
+        {
+            // Ignore.
+        }
+
+        try
+        {
+            CoreProcessService.RecoverSystemState();
         }
         catch
         {
@@ -1831,6 +2029,9 @@ public partial class MainWindow : Window
         AutoDnsToggle.IsChecked = _config.AutoDNS;
         RandomSplitToggle.IsChecked = _config.RandomSplit;
         AdBlockToggle.IsChecked = _config.AdBlock;
+        BlockAdsToggle.IsChecked = _config.AdBlockCategories?.Ads != false;
+        BlockTrackingToggle.IsChecked = _config.AdBlockCategories?.Tracking != false;
+        BlockMalwareToggle.IsChecked = _config.AdBlockCategories?.Malware != false;
         StartMinimizedToggle.IsChecked = _config.StartMinimized;
         AutoUpdateToggle.IsChecked = _config.AutoUpdateCheck;
         _loadingFields = false;
@@ -1838,6 +2039,9 @@ public partial class MainWindow : Window
         UpdateLanguageUi();
         UpdateLiveDnsAndAdBlockUi();
         RefreshAllowlistUi();
+        RefreshBlocklistUi();
+        RefreshBlockedLogUi();
+        _ = RefreshBlocklistUpdateUiAsync();
         UpdateStatsSummaryUi();
         AdvancedPanel.Visibility = Visibility.Collapsed;
         SetAdvancedChevron(false);

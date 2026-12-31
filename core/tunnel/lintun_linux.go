@@ -113,6 +113,30 @@ func (t *LinuxTunnel) AddAllow(domain string) bool { return t.engine.AddAllow(do
 // RemoveAllow removes one ad-block exception domain.
 func (t *LinuxTunnel) RemoveAllow(domain string) bool { return t.engine.RemoveAllow(domain) }
 
+// Categories returns the live built-in blocklist category switches.
+func (t *LinuxTunnel) Categories() core.AdBlockCategories { return t.engine.Categories() }
+
+// SetCategories applies the built-in blocklist category switches live.
+func (t *LinuxTunnel) SetCategories(c core.AdBlockCategories) { t.engine.SetCategories(c) }
+
+// SetCustomBlocklist replaces My Blocklist on the live tunnel.
+func (t *LinuxTunnel) SetCustomBlocklist(domains []string) { t.engine.SetCustomBlocklist(domains) }
+
+// CustomBlocklist returns the current My Blocklist domains.
+func (t *LinuxTunnel) CustomBlocklist() []string { return t.engine.CustomBlocklist() }
+
+// AddBlock adds one domain to My Blocklist.
+func (t *LinuxTunnel) AddBlock(domain string) bool { return t.engine.AddBlock(domain) }
+
+// RemoveBlock removes one domain from My Blocklist.
+func (t *LinuxTunnel) RemoveBlock(domain string) bool { return t.engine.RemoveBlock(domain) }
+
+// BlockedLog returns the recent blocked queries (newest first).
+func (t *LinuxTunnel) BlockedLog() []core.BlockedEntry { return t.engine.BlockedLog() }
+
+// ClearBlockedLog empties the in-memory blocked-query log.
+func (t *LinuxTunnel) ClearBlockedLog() { t.engine.ClearBlockedLog() }
+
 // HasNetAdmin reports whether this process holds CAP_NET_ADMIN.
 func HasNetAdmin() bool {
 	data, err := os.ReadFile("/proc/self/status")
@@ -215,22 +239,29 @@ func StartLinuxTunnel(cfg Config, opts LinuxOptions) (*LinuxTunnel, error) {
 	state.ResolvMode = uint32(resolv.mode)
 	state.ResolvData = resolv.data
 
-	// Persist the recovery snapshot before changing the system.
+	// Persist the recovery snapshot and marker before changing the system.
 	if err := writeLinuxState(state); err != nil {
 		_ = file.Close()
 		return nil, fmt.Errorf("save tunnel state: %w", err)
+	}
+	if err := WriteSessionMarker("tunnel"); err != nil {
+		_ = removeLinuxState()
+		_ = file.Close()
+		return nil, fmt.Errorf("save recovery marker: %w", err)
 	}
 
 	cfg.Protect = linuxProtect
 	engine, err := New(cfg)
 	if err != nil {
 		_ = removeLinuxState()
+		_ = ClearSessionMarker()
 		_ = file.Close()
 		return nil, err
 	}
 	dev := NewFDDevice(file)
 	if err := engine.Start(dev); err != nil {
 		_ = removeLinuxState()
+		_ = ClearSessionMarker()
 		_ = dev.Close()
 		return nil, err
 	}
@@ -239,6 +270,7 @@ func StartLinuxTunnel(cfg Config, opts LinuxOptions) (*LinuxTunnel, error) {
 		_ = engine.Stop()
 		_ = restoreLinuxState(state)
 		_ = removeLinuxState()
+		_ = ClearSessionMarker()
 		return nil, err
 	}
 
@@ -258,6 +290,7 @@ func (t *LinuxTunnel) Stop() error {
 			t.stopErr = restoreErr
 		}
 		_ = removeLinuxState()
+		_ = ClearSessionMarker()
 		if t.lock != nil {
 			_ = unix.Flock(int(t.lock.Fd()), unix.LOCK_UN)
 			_ = t.lock.Close()
@@ -373,6 +406,7 @@ func RecoverLinuxTunnel() error {
 	}
 	restoreErr := restoreLinuxState(state)
 	_ = removeLinuxState()
+	_ = ClearSessionMarker()
 	return restoreErr
 }
 

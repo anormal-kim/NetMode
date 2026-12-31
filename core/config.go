@@ -12,7 +12,7 @@ import (
 )
 
 // Version is the NetMode release version reported by the CLI and proxy.
-const Version = "v0.5.5"
+const Version = "v0.5.6"
 
 // Mode identifies which networking behavior the local proxy uses.
 type Mode string
@@ -99,9 +99,16 @@ type Config struct {
 	// blocking (ShadowWhisperer blocklist, Unlicense / public domain).
 	// DefaultConfig enables it; a zero Config keeps it off unless set.
 	AdBlock bool `json:"ad_block"`
+	// AdBlockCategories selects which built-in blocklist categories are on
+	// (Ads, Tracking, Malware/Scam). Nil means all three are on.
+	AdBlockCategories *AdBlockCategories `json:"ad_block_categories,omitempty"`
 	// AdBlockAllowlist lists user exception domains that ad blocking must
 	// never block. Allowing example.com also allows sub.example.com.
 	AdBlockAllowlist []string `json:"ad_block_allowlist,omitempty"`
+	// AdBlockBlocklist is the user's custom denylist ("My Blocklist"):
+	// domains to block on top of the built-in categories. Blocking example.com
+	// also blocks sub.example.com.
+	AdBlockBlocklist []string `json:"ad_block_blocklist,omitempty"`
 
 	// Protect, when set, is called with the file descriptor of every outbound
 	// socket the proxy opens (DoH queries and upstream connections) right
@@ -113,15 +120,18 @@ type Config struct {
 
 // DefaultConfig returns a Config populated with NetMode's default values.
 func DefaultConfig() Config {
+	splitDelay := DefaultSplitDelay
+	cats := DefaultAdBlockCategories()
 	return Config{
-		Mode:        ModeDoH,
-		Listen:      DefaultListen,
-		DoHURL:      DefaultDoHURL,
-		SplitSize:   DefaultSplitSize,
-		SplitDelay:  DefaultSplitDelay,
-		AutoDNS:     true,
-		RandomSplit: true,
-		AdBlock:     true,
+		Mode:              ModeDoH,
+		Listen:            DefaultListen,
+		DoHURL:            DefaultDoHURL,
+		SplitSize:         DefaultSplitSize,
+		SplitDelay:        splitDelay,
+		AutoDNS:           true,
+		RandomSplit:       true,
+		AdBlock:           true,
+		AdBlockCategories: &cats,
 	}
 }
 

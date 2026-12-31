@@ -43,8 +43,14 @@ func NewProxy(cfg Config, logger *log.Logger) (*Proxy, error) {
 	}
 	resolver.SetSocketProtector(cfg.Protect)
 	blocker := NewAdBlocker(cfg.AdBlock)
+	if cfg.AdBlockCategories != nil {
+		blocker.SetCategoryConfig(*cfg.AdBlockCategories)
+	}
 	if len(cfg.AdBlockAllowlist) > 0 {
 		blocker.SetAllowlist(cfg.AdBlockAllowlist)
+	}
+	if len(cfg.AdBlockBlocklist) > 0 {
+		blocker.SetCustomBlocklist(cfg.AdBlockBlocklist)
 	}
 	stats := NewLiveStats()
 	blocker.SetStats(stats)
@@ -81,6 +87,9 @@ func (p *Proxy) StatsSnapshot() StatsSnapshot { return p.Stats() }
 func (p *Proxy) SetAllowlist(domains []string) {
 	if p != nil && p.blocker != nil {
 		p.blocker.SetAllowlist(domains)
+		if p.resolver != nil {
+			p.resolver.ClearCaches()
+		}
 	}
 }
 
@@ -107,7 +116,91 @@ func (p *Proxy) RemoveAllow(domain string) bool {
 	if p == nil || p.blocker == nil {
 		return false
 	}
-	return p.blocker.RemoveAllow(domain)
+	changed := p.blocker.RemoveAllow(domain)
+	if changed && p.resolver != nil {
+		p.resolver.ClearCaches()
+	}
+	return changed
+}
+
+// Categories returns the live built-in blocklist category switches.
+func (p *Proxy) Categories() AdBlockCategories {
+	if p == nil || p.blocker == nil {
+		return AdBlockCategories{}
+	}
+	return p.blocker.Categories()
+}
+
+// SetCategories applies the built-in blocklist category switches live and
+// clears cached DNS answers so the change takes effect immediately.
+func (p *Proxy) SetCategories(c AdBlockCategories) {
+	if p == nil || p.blocker == nil {
+		return
+	}
+	p.blocker.SetCategoryConfig(c)
+	if p.resolver != nil {
+		p.resolver.ClearCaches()
+	}
+}
+
+// SetCustomBlocklist replaces My Blocklist on the live proxy immediately.
+func (p *Proxy) SetCustomBlocklist(domains []string) {
+	if p == nil || p.blocker == nil {
+		return
+	}
+	p.blocker.SetCustomBlocklist(domains)
+	if p.resolver != nil {
+		p.resolver.ClearCaches()
+	}
+}
+
+// CustomBlocklist returns the current My Blocklist domains (normalized).
+func (p *Proxy) CustomBlocklist() []string {
+	if p == nil || p.blocker == nil {
+		return []string{}
+	}
+	return p.blocker.CustomBlocklist()
+}
+
+// AddBlock adds one domain to My Blocklist; returns true when it changed.
+func (p *Proxy) AddBlock(domain string) bool {
+	if p == nil || p.blocker == nil {
+		return false
+	}
+	changed := p.blocker.AddBlock(domain)
+	if changed && p.resolver != nil {
+		p.resolver.ClearCaches()
+	}
+	return changed
+}
+
+// RemoveBlock removes one domain from My Blocklist; returns true when it
+// changed.
+func (p *Proxy) RemoveBlock(domain string) bool {
+	if p == nil || p.blocker == nil {
+		return false
+	}
+	changed := p.blocker.RemoveBlock(domain)
+	if changed && p.resolver != nil {
+		p.resolver.ClearCaches()
+	}
+	return changed
+}
+
+// BlockedLog returns up to the last 100 blocked queries (newest first) from
+// memory only.
+func (p *Proxy) BlockedLog() []BlockedEntry {
+	if p == nil || p.blocker == nil {
+		return []BlockedEntry{}
+	}
+	return p.blocker.BlockedLog()
+}
+
+// ClearBlockedLog empties the in-memory blocked-query log.
+func (p *Proxy) ClearBlockedLog() {
+	if p != nil && p.blocker != nil {
+		p.blocker.ClearBlockedLog()
+	}
 }
 
 // BlockedCount returns how many ad/tracker hosts this proxy instance has

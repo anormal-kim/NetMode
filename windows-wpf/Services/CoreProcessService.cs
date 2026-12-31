@@ -37,7 +37,43 @@ public sealed record CoreStatus(
     bool AdBlock = false,
     bool AdBlockProbe = false,
     string[]? AdBlockAllowlist = null,
-    CoreStats? Stats = null);
+    CoreStats? Stats = null,
+    bool AdBlockAds = true,
+    bool AdBlockTracking = true,
+    bool AdBlockMalware = true,
+    string[]? AdBlockBlocklist = null);
+
+/// <summary>One entry of the in-memory recent blocked log.</summary>
+public sealed record CoreBlockedEntry(
+    long TimeMs,
+    string Domain,
+    string Category,
+    string Source,
+    string CnameTarget);
+
+/// <summary>Response of GET /blocked-log on the loopback control endpoint.</summary>
+public sealed record CoreBlockedLog(bool Ok, CoreBlockedEntry[] Entries, int Capacity);
+
+/// <summary>Response of GET /blocklist-status.</summary>
+public sealed record CoreBlocklistSummary(
+    string Source,
+    long Ads,
+    long Tracking,
+    long Malware,
+    long Total,
+    string UpdatedAt);
+
+/// <summary>Response of POST /refresh-blocklist.</summary>
+public sealed record CoreRefreshResult(
+    bool Ok,
+    bool Updated,
+    string Source,
+    long Ads,
+    long Tracking,
+    long Malware,
+    long Total,
+    string UpdatedAt,
+    string Error);
 
 internal sealed class CoreStatsPayload
 {
@@ -62,7 +98,70 @@ internal sealed class CoreStatusPayload
     [JsonPropertyName("ad_block")] public bool AdBlock { get; set; }
     [JsonPropertyName("ad_block_probe")] public bool AdBlockProbe { get; set; }
     [JsonPropertyName("ad_block_allowlist")] public string[]? AdBlockAllowlist { get; set; }
+    [JsonPropertyName("ad_block_categories")] public CoreCategoriesPayload? AdBlockCategories { get; set; }
+    [JsonPropertyName("ad_block_blocklist")] public string[]? AdBlockBlocklist { get; set; }
     [JsonPropertyName("stats")] public CoreStatsPayload? Stats { get; set; }
+}
+
+internal sealed class CoreCategoriesPayload
+{
+    [JsonPropertyName("ads")] public bool Ads { get; set; } = true;
+    [JsonPropertyName("tracking")] public bool Tracking { get; set; } = true;
+    [JsonPropertyName("malware")] public bool Malware { get; set; } = true;
+}
+
+internal sealed class CoreBlockedLogPayload
+{
+    [JsonPropertyName("ok")] public bool Ok { get; set; }
+    [JsonPropertyName("entries")] public List<CoreBlockedEntryPayload>? Entries { get; set; }
+    [JsonPropertyName("capacity")] public int Capacity { get; set; }
+}
+
+internal sealed class CoreBlockedEntryPayload
+{
+    [JsonPropertyName("time_ms")] public long TimeMs { get; set; }
+    [JsonPropertyName("domain")] public string? Domain { get; set; }
+    [JsonPropertyName("category")] public string? Category { get; set; }
+    [JsonPropertyName("source")] public string? Source { get; set; }
+    [JsonPropertyName("cname_target")] public string? CnameTarget { get; set; }
+}
+
+internal sealed class CoreBlocklistSummaryPayload
+{
+    [JsonPropertyName("source")] public string? Source { get; set; }
+    [JsonPropertyName("ads")] public long Ads { get; set; }
+    [JsonPropertyName("tracking")] public long Tracking { get; set; }
+    [JsonPropertyName("malware")] public long Malware { get; set; }
+    [JsonPropertyName("total")] public long Total { get; set; }
+    [JsonPropertyName("updated_at")] public string? UpdatedAt { get; set; }
+}
+
+internal sealed class CoreRefreshPayload
+{
+    [JsonPropertyName("ok")] public bool Ok { get; set; }
+    [JsonPropertyName("updated")] public bool Updated { get; set; }
+    [JsonPropertyName("source")] public string? Source { get; set; }
+    [JsonPropertyName("ads")] public long Ads { get; set; }
+    [JsonPropertyName("tracking")] public long Tracking { get; set; }
+    [JsonPropertyName("malware")] public long Malware { get; set; }
+    [JsonPropertyName("total")] public long Total { get; set; }
+    [JsonPropertyName("updated_at")] public string? UpdatedAt { get; set; }
+    [JsonPropertyName("error")] public string? Error { get; set; }
+}
+
+internal sealed class CoreBlocklistResponse
+{
+    [JsonPropertyName("ok")] public bool Ok { get; set; }
+    [JsonPropertyName("blocklist")] public string[]? Blocklist { get; set; }
+    [JsonPropertyName("changed")] public bool Changed { get; set; }
+    [JsonPropertyName("error")] public string? Error { get; set; }
+}
+
+internal sealed class CoreCategoriesResponse
+{
+    [JsonPropertyName("ok")] public bool Ok { get; set; }
+    [JsonPropertyName("categories")] public CoreCategoriesPayload? Categories { get; set; }
+    [JsonPropertyName("error")] public string? Error { get; set; }
 }
 
 internal sealed class CoreControlPayload
@@ -148,6 +247,203 @@ public sealed class CoreProcessService : IDisposable
             string raw = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
             CoreAllowlistResponse? parsed = JsonSerializer.Deserialize<CoreAllowlistResponse>(raw);
             return parsed?.Ok == true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Sends one authenticated request to the loopback control endpoint.
+    /// Returns the response body, or null when not connected / on failure.
+    /// </summary>
+    private async System.Threading.Tasks.Task<string?> ControlSendAsync(HttpMethod method, string path, string? jsonBody, int timeoutSeconds = 4)
+    {
+        int port;
+        string? token;
+        lock (_gate)
+        {
+            port = _controlPort;
+            token = _controlToken;
+        }
+
+        if (port <= 0 || string.IsNullOrEmpty(token))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var request = new HttpRequestMessage(method, "http://127.0.0.1:" + port + path);
+            if (jsonBody != null)
+            {
+                request.Content = new StringContent(jsonBody, Encoding.UTF8, "application/json");
+            }
+            request.Headers.TryAddWithoutValidation(ControlTokenHeader, token);
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(timeoutSeconds));
+            using HttpResponseMessage response = await ControlHttp.SendAsync(request, cts.Token).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                return null;
+            }
+            return await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Replaces My Blocklist on the running engine without reconnecting.</summary>
+    public async System.Threading.Tasks.Task<bool> SetBlocklistAsync(IReadOnlyList<string> domains)
+    {
+        string? raw = await ControlSendAsync(HttpMethod.Post, "/blocklist", JsonSerializer.Serialize(new { set = domains })).ConfigureAwait(false);
+        if (raw == null)
+        {
+            return false;
+        }
+        try
+        {
+            return JsonSerializer.Deserialize<CoreBlocklistResponse>(raw)?.Ok == true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Applies the built-in blocklist category switches live.</summary>
+    public async System.Threading.Tasks.Task<bool> SetCategoriesAsync(bool ads, bool tracking, bool malware)
+    {
+        string? raw = await ControlSendAsync(HttpMethod.Post, "/categories", JsonSerializer.Serialize(new { ads, tracking, malware })).ConfigureAwait(false);
+        if (raw == null)
+        {
+            return false;
+        }
+        try
+        {
+            return JsonSerializer.Deserialize<CoreCategoriesResponse>(raw)?.Ok == true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Reads the in-memory recent blocked log from the running engine.</summary>
+    public async System.Threading.Tasks.Task<CoreBlockedLog> GetBlockedLogAsync()
+    {
+        string? raw = await ControlSendAsync(HttpMethod.Get, "/blocked-log", null).ConfigureAwait(false);
+        if (raw == null)
+        {
+            return new CoreBlockedLog(false, Array.Empty<CoreBlockedEntry>(), 100);
+        }
+        try
+        {
+            CoreBlockedLogPayload? payload = JsonSerializer.Deserialize<CoreBlockedLogPayload>(raw);
+            if (payload == null)
+            {
+                return new CoreBlockedLog(false, Array.Empty<CoreBlockedEntry>(), 100);
+            }
+            var entries = new List<CoreBlockedEntry>();
+            if (payload.Entries != null)
+            {
+                foreach (CoreBlockedEntryPayload e in payload.Entries)
+                {
+                    entries.Add(new CoreBlockedEntry(e.TimeMs, e.Domain ?? string.Empty, e.Category ?? string.Empty, e.Source ?? string.Empty, e.CnameTarget ?? string.Empty));
+                }
+            }
+            return new CoreBlockedLog(payload.Ok, entries.ToArray(), payload.Capacity > 0 ? payload.Capacity : 100);
+        }
+        catch
+        {
+            return new CoreBlockedLog(false, Array.Empty<CoreBlockedEntry>(), 100);
+        }
+    }
+
+    /// <summary>Downloads and applies the latest ShadowWhisperer lists on the engine.</summary>
+    public async System.Threading.Tasks.Task<CoreRefreshResult> RefreshBlocklistAsync()
+    {
+        string? raw = await ControlSendAsync(HttpMethod.Post, "/refresh-blocklist", "{}", timeoutSeconds: 50).ConfigureAwait(false);
+        if (raw == null)
+        {
+            return new CoreRefreshResult(false, false, string.Empty, 0, 0, 0, 0, string.Empty, "engine not reachable");
+        }
+        try
+        {
+            CoreRefreshPayload? p = JsonSerializer.Deserialize<CoreRefreshPayload>(raw);
+            if (p == null)
+            {
+                return new CoreRefreshResult(false, false, string.Empty, 0, 0, 0, 0, string.Empty, "invalid response");
+            }
+            return new CoreRefreshResult(p.Ok, p.Updated, p.Source ?? string.Empty, p.Ads, p.Tracking, p.Malware, p.Total, p.UpdatedAt ?? string.Empty, p.Error ?? string.Empty);
+        }
+        catch
+        {
+            return new CoreRefreshResult(false, false, string.Empty, 0, 0, 0, 0, string.Empty, "invalid response");
+        }
+    }
+
+    /// <summary>Reads the active blocklist snapshot summary from the engine.</summary>
+    public async System.Threading.Tasks.Task<CoreBlocklistSummary?> GetBlocklistStatusAsync()
+    {
+        string? raw = await ControlSendAsync(HttpMethod.Get, "/blocklist-status", null).ConfigureAwait(false);
+        if (raw == null)
+        {
+            return null;
+        }
+        try
+        {
+            CoreBlocklistSummaryPayload? p = JsonSerializer.Deserialize<CoreBlocklistSummaryPayload>(raw);
+            if (p == null)
+            {
+                return null;
+            }
+            return new CoreBlocklistSummary(p.Source ?? "bundled", p.Ads, p.Tracking, p.Malware, p.Total, p.UpdatedAt ?? string.Empty);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Crash recovery: asks netmode-core to clean up leftover tunnel routes /
+    /// session marker from a crashed run. Safe to call when nothing is
+    /// leftover. Runs the bundled engine once with --recover.
+    /// </summary>
+    public static bool RecoverSystemState()
+    {
+        try
+        {
+            string exe = CoreExePath;
+            if (!File.Exists(exe))
+            {
+                return false;
+            }
+            var info = new ProcessStartInfo
+            {
+                FileName = exe,
+                WorkingDirectory = AppContext.BaseDirectory,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            };
+            info.ArgumentList.Add("--recover");
+            using Process? process = Process.Start(info);
+            if (process == null)
+            {
+                return false;
+            }
+            string output = process.StandardOutput.ReadToEnd();
+            if (!process.WaitForExit(8000))
+            {
+                try { process.Kill(); } catch { }
+                return false;
+            }
+            return output.Contains("\"recovered\":true", StringComparison.OrdinalIgnoreCase);
         }
         catch
         {
@@ -261,10 +557,19 @@ public sealed class CoreProcessService : IDisposable
             startInfo.ArgumentList.Add("--auto-dns=" + (config.AutoDNS ? "true" : "false"));
             startInfo.ArgumentList.Add("--random-split=" + (config.RandomSplit ? "true" : "false"));
             startInfo.ArgumentList.Add("--adblock=" + (config.AdBlock ? "true" : "false"));
+            AdBlockCategoriesConfig categories = config.AdBlockCategories ?? new AdBlockCategoriesConfig();
+            startInfo.ArgumentList.Add("--adblock-ads=" + (categories.Ads ? "true" : "false"));
+            startInfo.ArgumentList.Add("--adblock-tracking=" + (categories.Tracking ? "true" : "false"));
+            startInfo.ArgumentList.Add("--adblock-malware=" + (categories.Malware ? "true" : "false"));
             if (config.AdBlockAllowlist.Count > 0)
             {
                 startInfo.ArgumentList.Add("--adblock-allow");
                 startInfo.ArgumentList.Add(string.Join(",", config.AdBlockAllowlist));
+            }
+            if (config.AdBlockBlocklist.Count > 0)
+            {
+                startInfo.ArgumentList.Add("--adblock-block");
+                startInfo.ArgumentList.Add(string.Join(",", config.AdBlockBlocklist));
             }
 
             startInfo.ArgumentList.Add("--no-update-check");
@@ -493,7 +798,11 @@ public sealed class CoreProcessService : IDisposable
                         payload.AdBlock,
                         payload.AdBlockProbe,
                         payload.AdBlockAllowlist ?? Array.Empty<string>(),
-                        stats));
+                        stats,
+                        payload.AdBlockCategories?.Ads ?? true,
+                        payload.AdBlockCategories?.Tracking ?? true,
+                        payload.AdBlockCategories?.Malware ?? true,
+                        payload.AdBlockBlocklist ?? Array.Empty<string>()));
                 }
             }
             catch

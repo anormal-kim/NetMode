@@ -46,6 +46,7 @@ public static class Localization
         "AdBlockStatusText", "LangStepTitle", "LangStepSubtitle",
         "LangContinueButton", "NavHomeLabel", "NavMenuLabel",
         "StatsSummaryText", "AllowlistSummaryText",
+        "BlockedLogSummaryText", "BlocklistSummaryText", "BlocklistUpdateSummaryText",
     };
 
     static Localization()
@@ -298,6 +299,49 @@ public static class Localization
         Add("Already allowed", "이미 허용된 사이트예요", "すでに許可されています");
         Add("Applied right away · no reconnect needed", "바로 적용돼요 · 다시 연결할 필요 없음", "すぐに反映 · 再接続は不要です");
         Add("Done", "완료", "完了");
+
+        // v0.5.6: categories, My Blocklist, recent blocks, list updates
+        Add("Ads category", "광고 분류", "広告カテゴリ");
+        Add("Tracking category", "추적 분류", "トラッキングカテゴリ");
+        Add("Malware & Scam category", "악성코드·사기 분류", "マルウェア・詐欺カテゴリ");
+        Add("Ads", "광고", "広告");
+        Add("Tracking", "추적", "トラッキング");
+        Add("Malware & Scam", "악성코드·사기", "マルウェア・詐欺");
+        Add("Pick which built-in categories are blocked. Each list is the ShadowWhisperer blocklist (Unlicense / public domain) and changes apply immediately.",
+            "차단할 기본 분류를 고릅니다. 모두 ShadowWhisperer 차단 목록(Unlicense / 퍼블릭 도메인)이며 바꾸면 바로 적용됩니다.",
+            "遮断する基本カテゴリを選びます。各リストはShadowWhispererリスト（Unlicense／パブリックドメイン）で、変更はすぐに反映されます。");
+        Add("Recent blocks", "최근 차단 기록", "最近のブロック");
+        Add("See what was blocked · tap Allow to unblock", "무엇이 차단됐는지 보고 한 번에 허용", "何がブロックされたか確認・許可はワンタップ");
+        Add("{0} blocked this session · kept in memory only", "이번 연결에서 {0}개 차단 · 메모리에만 저장", "このセッションで {0} 件ブロック · メモリのみ");
+        Add("Newest first · cleared when you disconnect", "최신순 · 연결을 끊으면 지워져요", "新しい順 · 切断すると消えます");
+        Add("Not connected — connect to see blocked domains", "연결 안 됨 — 연결하면 차단 기록이 보여요", "未接続 — 接続するとブロック履歴が表示されます");
+        Add("{0} of the last {1} blocks shown", "최근 {1}개 중 {0}개 표시", "直近{1}件のうち {0} 件を表示");
+        Add("Nothing blocked yet", "아직 차단된 기록이 없어요", "まだブロックされたものはありません");
+        Add("Kept in memory only · never written to disk", "메모리에만 보관 · 디스크에 저장하지 않아요", "メモリ内のみ · ディスクには保存しません");
+        Add("{0} · via CNAME → {1}", "{0} · CNAME 경유 → {1}", "{0} · CNAME経由 → {1}");
+        Add("Allowed", "허용됨", "許可済み");
+        Add("My Blocklist", "내 차단 목록", "マイブロックリスト");
+        Add("These domains are always blocked. Subdomains like sub.example.com are blocked too.",
+            "이 도메인들은 항상 차단됩니다. sub.example.com 같은 하위 도메인도 함께 차단돼요.",
+            "このドメインは常に遮断されます。sub.example.com のようなサブドメインも対象です。");
+        Add("Block", "차단", "遮断");
+        Add("Already blocked", "이미 차단된 도메인이에요", "すでに遮断されています");
+        Add("No custom blocks yet", "아직 추가한 차단 도메인이 없어요", "カスタム遮断はまだありません");
+        Add("Domains you add here are always blocked on top of the categories. Subdomains are covered too. Applied right away — no reconnect needed.",
+            "여기에 추가한 도메인은 분류와 별개로 항상 차단됩니다. 하위 도메인도 함께 차단되며 다시 연결할 필요 없이 바로 적용돼요.",
+            "ここに追加したドメインはカテゴリとは別に常に遮断されます。サブドメインも対象で、再接続なしですぐ反映されます。");
+        Add("Check blocklist updates", "차단 목록 업데이트 확인", "ブロックリスト更新を確認");
+        Add("Bundled list · tap to check for updates", "기본 내장 목록 · 눌러서 업데이트 확인", "同梱リスト · タップして更新確認");
+        Add("Bundled list · {0} domains", "기본 내장 목록 · {0}개 도메인", "同梱リスト · {0} ドメイン");
+        Add("Updated {0} · {1} domains", "{0} 업데이트 · {1}개 도메인", "{0} 更新 · {1} ドメイン");
+        Add("Updated · {0} domains", "업데이트됨 · {0}개 도메인", "更新済み · {0} ドメイン");
+        Add("Downloads the latest ShadowWhisperer lists (Unlicense) and saves them on this device. Offline or on any error the bundled list keeps working.",
+            "최신 ShadowWhisperer 목록(Unlicense)을 내려받아 이 기기에 저장합니다. 오프라인이거나 실패하면 기본 내장 목록으로 계속 작동해요.",
+            "最新のShadowWhispererリスト（Unlicense）を取得して端末に保存します。オフラインや失敗時は同梱リストでそのまま動作します。");
+        Add("Checking for list updates…", "차단 목록 업데이트 확인 중…", "リストの更新を確認中…");
+        Add("Blocklist updated", "차단 목록을 업데이트했어요", "ブロックリストを更新しました");
+        Add("Couldn't check · using the current list", "확인하지 못했어요 · 현재 목록으로 계속해요", "確認できませんでした · 現在のリストで続行します");
+        Add("Connect first to check for list updates", "목록 업데이트를 확인하려면 먼저 연결하세요", "リスト更新の確認には先に接続してください");
     }
 
     private static void Add(string en, string ko, string ja)

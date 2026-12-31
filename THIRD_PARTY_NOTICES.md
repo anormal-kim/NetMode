@@ -63,26 +63,38 @@ itself (clause 3.e).
 
 ### Built-in ad & tracker blocklist (`ShadowWhisperer/BlockLists`, Unlicense)
 
-NetMode v0.5.5 embeds a deduplicated, gzip-compressed snapshot of the
+NetMode v0.5.6 embeds a deduplicated, gzip-compressed snapshot of the
 **ShadowWhisperer BlockLists** `Ads`, `Tracking`, `Malware` and `Scam` lists as
 `core/data/blocklist.txt.gz` (matched by NetMode's own MIT-licensed Go engine in
-`core/adblock.go`, zero external dependencies).
+`core/adblock.go`, zero external dependencies). Each line is `mask<TAB>domain`,
+where mask 1 = Ads, 2 = Tracking and 4 = Malware/Scam, so the same snapshot
+feeds the three individually toggleable categories (Ads, Tracking,
+Malware & Scam).
 
 | Item | Value |
 | --- | --- |
 | Source repository | <https://github.com/ShadowWhisperer/BlockLists> |
 | Raw lists for this snapshot | `RAW/Ads`, `RAW/Tracking`, `RAW/Malware`, `RAW/Scam` on `master` (fetched 2026-12-31) |
-| License | **The Unlicense** (public domain dedication) — <https://github.com/ShadowWhisperer/BlockLists/blob/master/LICENSE> |
+| License | **The Unlicense** (public domain dedication) — <https://github.com/ShadowWhisperer/BlockLists/blob/master/LICENSE> (LICENSE file re-verified 2026-12-31: public-domain dedication, no copyleft and no non-commercial clause) |
 | Attribution | ShadowWhisperer BlockLists (https://github.com/ShadowWhisperer/BlockLists), dedicated to the public domain under The Unlicense |
-| Domains in snapshot | 200,118 unique domains (Ads 31,893 + Tracking 134,821 + Malware 27,239 + Scam 6,188 source lines, cleaned and deduplicated) |
-| Uncompressed size | 4,051,650 bytes (4.05 MB, one domain per line) |
-| Embedded file | `core/data/blocklist.txt.gz` — 1,427,147 bytes (1.36 MiB, gzip -9, deterministic mtime 0) |
-| SHA-256 of embedded file | `8ba6ab15e1abf73a3af1de796649526129e054a868999a4fdecd372ffc77ddeb` |
+| Domains in snapshot | 200,118 unique domains (Ads 31,893 + Tracking 134,821 + Malware/Scam 33,426; counted per category, domains may appear in more than one list) |
+| Uncompressed size | 4,451,886 bytes (4.45 MB, `mask<TAB>domain` per line) |
+| Embedded file | `core/data/blocklist.txt.gz` — 1,458,592 bytes (1.39 MiB, gzip -9, deterministic mtime 0) |
+| SHA-256 of embedded file | `d722954bc13c7d55570a45094603b0b6c21fef7ecc8b5f87d04de6454854bab1` |
+| Optional list refresh | The "Check blocklist updates" action downloads the same four `raw.githubusercontent.com/ShadowWhisperer/BlockLists/master/RAW/...` Unlicense files at runtime, validates their size/domain counts, and saves the merged snapshot on the user's device (`blocklist-update.txt.gz` + `blocklist-update.json`). Offline or on any error the bundled snapshot stays active. |
 | Compatible with paid/commercial use | Yes — Unlicense is a public-domain dedication with no copyleft or non-commercial restriction |
 
 Not used (excluded on purpose for commercial licensing safety): AdGuard DNS
 filter (GPL-3.0), StevenBlack/hosts (contains MVPS CC BY-NC-SA), HaGeZi
-(GPL-3.0), and OISD (commercial redistribution restriction).
+(GPL-3.0), OISD (commercial redistribution restriction), and
+`anudeepND/blacklist` (not added — only the verified ShadowWhisperer Unlicense
+lists are used).
+
+Deep CNAME cloaking inspection (v0.5.6) and the recent-blocked log with
+one-tap allow (v0.5.6) are NetMode's own MIT-licensed Go code written from
+scratch. Their ideas were inspired by `0xERR0R/blocky` (Apache-2.0) and
+`pommee/goaway` (MIT); **no source code, binaries or list files from either
+project are vendored, linked or redistributed** by NetMode.
 
 ### .NET / WPF (Windows app)
 

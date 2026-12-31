@@ -54,6 +54,8 @@ func tryRunTunnel(cfg core.Config, out *syncWriter) (bool, int) {
 			RandomSplit:  cfg.RandomSplit,
 			AdBlockOn:    lt.AdBlockEnabled,
 			AdBlockProbe: embeddedAdBlockProbe,
+			Categories:   lt.Categories,
+			Blocklist:    lt.CustomBlocklist,
 		},
 	})
 	<-ctx.Done()

@@ -51,9 +51,15 @@ type Config struct {
 	// malware and scam domain blocking. Nil means the default (on); set it to
 	// a pointer to false to turn blocking off.
 	AdBlock *bool
+	// AdBlockCategories selects which built-in blocklist categories are on
+	// (Ads, Tracking, Malware/Scam). Nil means all three are on.
+	AdBlockCategories *core.AdBlockCategories
 	// Allowlist lists user ad-block exception domains; allowing example.com
 	// also allows sub.example.com. Empty means no exceptions.
 	Allowlist []string
+	// Blocklist is the user's custom denylist ("My Blocklist"): extra domains
+	// to block on top of the built-in categories.
+	Blocklist []string
 	// Protect, when set, receives the file descriptor of every outbound
 	// socket before it connects. Returning false aborts that socket, unless
 	// BestEffortProtect is true.
@@ -77,17 +83,19 @@ type Config struct {
 
 // DefaultConfig returns a Config populated with NetMode's defaults.
 func DefaultConfig() Config {
+	cats := core.DefaultAdBlockCategories()
 	return Config{
-		Mode:           core.ModeDoH,
-		DoHURL:         core.DefaultDoHURL,
-		SplitSize:      core.DefaultSplitSize,
-		SplitDelay:     core.DefaultSplitDelay,
-		RandomSplit:    true,
-		AutoDNS:        true,
-		AdBlock:        boolPtr(true),
-		MTU:            DefaultMTU,
-		DNSAddress:     DefaultDNSAddress,
-		UDPIdleTimeout: DefaultUDPIdleTimeout,
+		Mode:              core.ModeDoH,
+		DoHURL:            core.DefaultDoHURL,
+		SplitSize:         core.DefaultSplitSize,
+		SplitDelay:        core.DefaultSplitDelay,
+		RandomSplit:       true,
+		AutoDNS:           true,
+		AdBlock:           boolPtr(true),
+		AdBlockCategories: &cats,
+		MTU:               DefaultMTU,
+		DNSAddress:        DefaultDNSAddress,
+		UDPIdleTimeout:    DefaultUDPIdleTimeout,
 	}
 }
 
@@ -126,6 +134,9 @@ func (c *Config) Normalize() {
 	}
 	if c.AdBlock == nil {
 		c.AdBlock = def.AdBlock
+	}
+	if c.AdBlockCategories == nil {
+		c.AdBlockCategories = def.AdBlockCategories
 	}
 }
 

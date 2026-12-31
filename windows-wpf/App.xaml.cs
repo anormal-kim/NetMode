@@ -64,6 +64,9 @@ public partial class App : Application
         // then clear any orphaned proxy engine from that crashed run.
         SystemProxyService.RecoverFromCrashIfNeeded();
         CoreProcessService.KillStaleCores();
+        // Crash recovery for the full-device tunnel: if a previous run left its
+        // session marker (or Wintun routes) behind, remove that residue now.
+        CoreProcessService.RecoverSystemState();
 
         AppConfig config = ConfigService.Load();
         ThemeService.Apply(config.ThemeMode);

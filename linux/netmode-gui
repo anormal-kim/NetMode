@@ -43,7 +43,7 @@ except Exception:
     sys.exit(1)
 
 APP_NAME = "NetMode"
-CURRENT_VERSION = "v0.5.5"
+CURRENT_VERSION = "v0.5.6"
 DEFAULT_DOH_URL = "https://cloudflare-dns.com/dns-query"
 RELEASES_API = "https://api.github.com/repos/anormal-kim/NetMode/releases/latest"
 RELEASES_PAGE = "https://github.com/anormal-kim/NetMode/releases"
@@ -90,7 +90,9 @@ DEFAULT_CONFIG = {
     "auto_dns": True,
     "random_split": True,
     "ad_block": True,
+    "ad_block_categories": {"ads": True, "tracking": True, "malware": True},
     "ad_block_allowlist": [],
+    "ad_block_blocklist": [],
     "app_language": "system",
 }
 
@@ -258,6 +260,38 @@ TRANSLATIONS = {
         "Enter a domain like example.com": "example.com 같은 도메인을 입력해 주세요",
         "Already allowed": "이미 허용된 사이트예요",
         "Applied right away · no reconnect needed": "바로 적용돼요 · 다시 연결할 필요 없음",
+        "Ads category": "광고 분류",
+        "Tracking category": "추적 분류",
+        "Malware & Scam category": "악성코드·사기 분류",
+        "Pick which built-in categories are blocked. Each list is the ShadowWhisperer blocklist (Unlicense / public domain) and changes apply immediately.": "차단할 기본 분류를 고릅니다. 모두 ShadowWhisperer 차단 목록(Unlicense / 퍼블릭 도메인)이며 바꾸면 바로 적용됩니다.",
+        "Recent blocks": "최근 차단 기록",
+        "See what was blocked · tap Allow to unblock": "무엇이 차단됐는지 보고 한 번에 허용",
+        "%d blocked this session · kept in memory only": "이번 연결에서 %d개 차단 · 메모리에만 저장",
+        "My Blocklist": "내 차단 목록",
+        "Domains you add here are always blocked on top of the categories. Subdomains are covered too. Applied right away — no reconnect needed.": "여기에 추가한 도메인은 분류와 별개로 항상 차단됩니다. 하위 도메인도 함께 차단되며 다시 연결할 필요 없이 바로 적용돼요.",
+        "Check blocklist updates": "차단 목록 업데이트 확인",
+        "Bundled list · tap to check for updates": "기본 내장 목록 · 눌러서 업데이트 확인",
+        "Bundled list · %d domains": "기본 내장 목록 · %d개 도메인",
+        "Updated %s · %d domains": "%s 업데이트 · %d개 도메인",
+        "Updated · %d domains": "업데이트됨 · %d개 도메인",
+        "Downloads the latest ShadowWhisperer lists (Unlicense) and saves them on this device. Offline or on any error the bundled list keeps working.": "최신 ShadowWhisperer 목록(Unlicense)을 내려받아 이 기기에 저장합니다. 오프라인이거나 실패하면 기본 내장 목록으로 계속 작동해요.",
+        "Connect first to check for list updates": "목록 업데이트를 확인하려면 먼저 연결하세요",
+        "Checking for list updates…": "차단 목록 업데이트 확인 중…",
+        "Couldn't check · using the current list": "확인하지 못했어요 · 현재 목록으로 계속해요",
+        "These domains are always blocked. Subdomains like sub.example.com are blocked too.": "이 도메인들은 항상 차단됩니다. sub.example.com 같은 하위 도메인도 함께 차단돼요.",
+        "Block": "차단",
+        "Already blocked": "이미 차단된 도메인이에요",
+        "No custom blocks yet": "아직 추가한 차단 도메인이 없어요",
+        "Newest first · cleared when you disconnect": "최신순 · 연결을 끊으면 지워져요",
+        "Not connected — connect to see blocked domains": "연결 안 됨 — 연결하면 차단 기록이 보여요",
+        "%d of the last %d blocks shown": "최근 %d개 중 %d개 표시",
+        "Nothing blocked yet": "아직 차단된 기록이 없어요",
+        "Kept in memory only · never written to disk": "메모리에만 보관 · 디스크에 저장하지 않아요",
+        "%s · via CNAME → %s": "%s · CNAME 경유 → %s",
+        "Allowed": "허용됨",
+        "Ads": "광고",
+        "Tracking": "추적",
+        "Malware & Scam": "악성코드·사기",
     },
     "ja": {
         "PROTECTION": "保護",
@@ -414,6 +448,38 @@ TRANSLATIONS = {
         "Enter a domain like example.com": "example.com のようなドメインを入力してください",
         "Already allowed": "すでに許可されています",
         "Applied right away · no reconnect needed": "すぐに反映 · 再接続は不要です",
+        "Ads category": "広告カテゴリ",
+        "Tracking category": "トラッキングカテゴリ",
+        "Malware & Scam category": "マルウェア・詐欺カテゴリ",
+        "Pick which built-in categories are blocked. Each list is the ShadowWhisperer blocklist (Unlicense / public domain) and changes apply immediately.": "遮断する基本カテゴリを選びます。各リストはShadowWhispererリスト（Unlicense／パブリックドメイン）で、変更はすぐに反映されます。",
+        "Recent blocks": "最近のブロック",
+        "See what was blocked · tap Allow to unblock": "何がブロックされたか確認・許可はワンタップ",
+        "%d blocked this session · kept in memory only": "このセッションで %d 件ブロック · メモリのみ",
+        "My Blocklist": "マイブロックリスト",
+        "Domains you add here are always blocked on top of the categories. Subdomains are covered too. Applied right away — no reconnect needed.": "ここに追加したドメインはカテゴリとは別に常に遮断されます。サブドメインも対象で、再接続なしですぐ反映されます。",
+        "Check blocklist updates": "ブロックリスト更新を確認",
+        "Bundled list · tap to check for updates": "同梱リスト · タップして更新確認",
+        "Bundled list · %d domains": "同梱リスト · %d ドメイン",
+        "Updated %s · %d domains": "%s 更新 · %d ドメイン",
+        "Updated · %d domains": "更新済み · %d ドメイン",
+        "Downloads the latest ShadowWhisperer lists (Unlicense) and saves them on this device. Offline or on any error the bundled list keeps working.": "最新のShadowWhispererリスト（Unlicense）を取得して端末に保存します。オフラインや失敗時は同梱リストでそのまま動作します。",
+        "Connect first to check for list updates": "リスト更新の確認には先に接続してください",
+        "Checking for list updates…": "リストの更新を確認中…",
+        "Couldn't check · using the current list": "確認できませんでした · 現在のリストで続行します",
+        "These domains are always blocked. Subdomains like sub.example.com are blocked too.": "このドメインは常に遮断されます。sub.example.com のようなサブドメインも対象です。",
+        "Block": "遮断",
+        "Already blocked": "すでに遮断されています",
+        "No custom blocks yet": "カスタム遮断はまだありません",
+        "Newest first · cleared when you disconnect": "新しい順 · 切断すると消えます",
+        "Not connected — connect to see blocked domains": "未接続 — 接続するとブロック履歴が表示されます",
+        "%d of the last %d blocks shown": "直近%d件のうち %d 件を表示",
+        "Nothing blocked yet": "まだブロックされたものはありません",
+        "Kept in memory only · never written to disk": "メモリ内のみ · ディスクには保存しません",
+        "%s · via CNAME → %s": "%s · CNAME経由 → %s",
+        "Allowed": "許可済み",
+        "Ads": "広告",
+        "Tracking": "トラッキング",
+        "Malware & Scam": "マルウェア・詐欺",
     },
 }
 
@@ -817,6 +883,16 @@ def allowlist_add(domains, raw):
     return normalize_allowlist(current), "added"
 
 
+def normalize_block_categories(raw):
+    """Returns the Ads / Tracking / Malware-Scam category switches (all on by default)."""
+    result = {"ads": True, "tracking": True, "malware": True}
+    if isinstance(raw, dict):
+        for key in ("ads", "tracking", "malware"):
+            if key in raw:
+                result[key] = as_bool(raw.get(key, True), True)
+    return result
+
+
 def load_config():
     config = dict(DEFAULT_CONFIG)
     try:
@@ -840,9 +916,14 @@ def load_config():
             config["random_split"] = as_bool(raw.get("random_split", True), True)
             config["ad_block"] = as_bool(raw.get("ad_block", True), True)
             config["ad_block_allowlist"] = normalize_allowlist(raw.get("ad_block_allowlist"))
+            config["ad_block_categories"] = normalize_block_categories(raw.get("ad_block_categories"))
+            config["ad_block_blocklist"] = normalize_allowlist(raw.get("ad_block_blocklist"))
             config["app_language"] = normalize_language(raw.get("app_language", "system"))
     except Exception:
         pass
+    config["ad_block_categories"] = normalize_block_categories(config.get("ad_block_categories"))
+    config["ad_block_allowlist"] = normalize_allowlist(config.get("ad_block_allowlist"))
+    config["ad_block_blocklist"] = normalize_allowlist(config.get("ad_block_blocklist"))
     return config
 
 
@@ -2494,6 +2575,83 @@ class NetModeWindow(Gtk.Window):
             0,
         )
 
+        # v0.5.6: blocklist categories (Ads / Tracking / Malware & Scam)
+        cats = normalize_block_categories(self.config.get("ad_block_categories"))
+        self.block_ads_switch = self._make_category_row(form, T("Ads category"), bool(cats.get("ads", True)))
+        self.block_tracking_switch = self._make_category_row(form, T("Tracking category"), bool(cats.get("tracking", True)))
+        self.block_malware_switch = self._make_category_row(form, T("Malware & Scam category"), bool(cats.get("malware", True)))
+        form.pack_start(
+            self.make_label(
+                T(
+                    "Pick which built-in categories are blocked. Each list is the ShadowWhisperer blocklist "
+                    "(Unlicense / public domain) and changes apply immediately."
+                ),
+                "card-text",
+                wrap=True,
+                max_chars=52,
+            ),
+            False,
+            False,
+            0,
+        )
+
+        # Recent blocks log + one-tap allow
+        self.blocked_log_button = Gtk.Button(label=T("Recent blocks"))
+        self.blocked_log_button.get_style_context().add_class("secondary-button")
+        self.blocked_log_button.set_relief(Gtk.ReliefStyle.NONE)
+        self.blocked_log_button.connect("clicked", self.open_blocked_log_dialog)
+        form.pack_start(self.blocked_log_button, False, False, 0)
+        self.blocked_log_summary_label = self.make_label(
+            T("See what was blocked · tap Allow to unblock"), "live-note", wrap=True, max_chars=52
+        )
+        form.pack_start(self.blocked_log_summary_label, False, False, 0)
+
+        # My Blocklist (custom user denylist)
+        self.blocklist_button = Gtk.Button(label=T("My Blocklist"))
+        self.blocklist_button.get_style_context().add_class("secondary-button")
+        self.blocklist_button.set_relief(Gtk.ReliefStyle.NONE)
+        self.blocklist_button.connect("clicked", self.open_blocklist_dialog)
+        form.pack_start(self.blocklist_button, False, False, 0)
+        self.blocklist_summary_label = self.make_label(self.blocklist_summary_text(), "live-note", wrap=True, max_chars=52)
+        form.pack_start(self.blocklist_summary_label, False, False, 0)
+        form.pack_start(
+            self.make_label(
+                T(
+                    "Domains you add here are always blocked on top of the categories. Subdomains are covered too. "
+                    "Applied right away — no reconnect needed."
+                ),
+                "card-text",
+                wrap=True,
+                max_chars=52,
+            ),
+            False,
+            False,
+            0,
+        )
+
+        # Optional blocklist updates (offline-safe: bundled list always works)
+        self.refresh_blocklist_button = Gtk.Button(label=T("Check blocklist updates"))
+        self.refresh_blocklist_button.get_style_context().add_class("secondary-button")
+        self.refresh_blocklist_button.set_relief(Gtk.ReliefStyle.NONE)
+        self.refresh_blocklist_button.connect("clicked", self.refresh_blocklist_now)
+        form.pack_start(self.refresh_blocklist_button, False, False, 0)
+        self.blocklist_update_label = self.make_label(T("Bundled list · tap to check for updates"), "live-note", wrap=True, max_chars=52)
+        form.pack_start(self.blocklist_update_label, False, False, 0)
+        form.pack_start(
+            self.make_label(
+                T(
+                    "Downloads the latest ShadowWhisperer lists (Unlicense) and saves them on this device. "
+                    "Offline or on any error the bundled list keeps working."
+                ),
+                "card-text",
+                wrap=True,
+                max_chars=52,
+            ),
+            False,
+            False,
+            0,
+        )
+
         # Real-time DNS switching (default ON) + live winning resolver
         dns_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         dns_row.pack_start(self.make_label(T("Real-time DNS switching"), "card-label"), True, True, 0)
@@ -2621,6 +2779,17 @@ class NetModeWindow(Gtk.Window):
         content.pack_start(self.advanced_revealer, False, False, 0)
         self.apply_dns_ui()
         return container
+
+    def _make_category_row(self, parent, label_text, active):
+        row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        row.pack_start(self.make_label(label_text, "card-label"), True, True, 0)
+        switch = Gtk.Switch()
+        switch.set_active(bool(active))
+        switch.set_valign(Gtk.Align.CENTER)
+        switch.connect("notify::active", self.on_block_category_toggled)
+        row.pack_end(switch, False, False, 0)
+        parent.pack_start(row, False, False, 0)
+        return switch
 
     def make_stepper(self, parent, prefix, key, low, high, step, suffix):
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
@@ -3269,25 +3438,127 @@ class NetModeWindow(Gtk.Window):
         if label is not None:
             label.set_text(self.allowlist_summary_text())
 
-    def apply_allowlist_live(self, domains):
-        """Pushes the allowlist to the running engine's loopback control endpoint."""
+    def control_request(self, path, payload=None, timeout=2):
+        """Sends one authenticated request to the engine's loopback control endpoint."""
         port = getattr(self, "control_port", None)
         token = getattr(self, "control_token", None)
         if not port or not token:
-            return False
+            return None
         try:
-            payload = json.dumps({"set": list(domains)}).encode("utf-8")
+            data = None
+            method = "GET"
+            if payload is not None:
+                data = json.dumps(payload).encode("utf-8")
+                method = "POST"
             request = urllib.request.Request(
-                "http://127.0.0.1:%d/allowlist" % int(port),
-                data=payload,
+                "http://127.0.0.1:%d%s" % (int(port), path),
+                data=data,
                 headers={"Content-Type": "application/json", "X-NetMode-Token": str(token)},
-                method="POST",
+                method=method,
             )
-            with urllib.request.urlopen(request, timeout=2) as response:
-                reply = json.loads(response.read().decode("utf-8"))
-            return bool(reply.get("ok"))
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                return json.loads(response.read().decode("utf-8"))
         except Exception:
-            return False
+            return None
+
+    def apply_allowlist_live(self, domains):
+        """Pushes the allowlist to the running engine's loopback control endpoint."""
+        reply = self.control_request("/allowlist", {"set": list(domains)})
+        return bool(reply and reply.get("ok"))
+
+    def apply_custom_blocklist_live(self, domains):
+        """Pushes My Blocklist to the running engine (applies immediately)."""
+        reply = self.control_request("/blocklist", {"set": list(domains)})
+        return bool(reply and reply.get("ok"))
+
+    def apply_block_categories_live(self):
+        cats = normalize_block_categories(self.config.get("ad_block_categories"))
+        reply = self.control_request("/categories", cats)
+        return bool(reply and reply.get("ok"))
+
+    def on_block_category_toggled(self, switch, pspec=None):
+        cats = {
+            "ads": bool(self.block_ads_switch.get_active()),
+            "tracking": bool(self.block_tracking_switch.get_active()),
+            "malware": bool(self.block_malware_switch.get_active()),
+        }
+        self.config["ad_block_categories"] = cats
+        save_config(self.config)
+        self.apply_block_categories_live()
+
+    def blocklist_summary_text(self):
+        count = len(normalize_allowlist(self.config.get("ad_block_blocklist", [])))
+        if count == 0:
+            return T("None")
+        if count == 1:
+            return T("1 site")
+        return T("%d sites") % count
+
+    def refresh_blocklist_summary(self):
+        label = getattr(self, "blocklist_summary_label", None)
+        if label is not None:
+            label.set_text(self.blocklist_summary_text())
+
+    def refresh_blocklist_update_label(self):
+        label = getattr(self, "blocklist_update_label", None)
+        if label is None:
+            return
+        status = self.control_request("/blocklist-status")
+        if not isinstance(status, dict) or not status.get("total"):
+            label.set_text(T("Bundled list · tap to check for updates"))
+            return
+        total = int(status.get("total", 0))
+        source = str(status.get("source", "bundled"))
+        updated_at = str(status.get("updated_at", ""))
+        if source == "updated" and len(updated_at) >= 10:
+            label.set_text(T("Updated %s · %d domains") % (updated_at[:10], total))
+        else:
+            label.set_text(T("Bundled list · %d domains") % total)
+
+    def refresh_blocked_log_summary(self):
+        label = getattr(self, "blocked_log_summary_label", None)
+        if label is None:
+            return
+        if self.phase != "connected":
+            label.set_text(T("See what was blocked · tap Allow to unblock"))
+            return
+        log = self.control_request("/blocked-log")
+        if isinstance(log, dict) and log.get("ok"):
+            count = len(log.get("entries") or [])
+            label.set_text(T("%d blocked this session · kept in memory only") % count)
+        else:
+            label.set_text(T("See what was blocked · tap Allow to unblock"))
+
+    def refresh_blocklist_now(self, button=None):
+        if getattr(self, "blocklist_refresh_running", False):
+            return
+        label = getattr(self, "blocklist_update_label", None)
+        if self.phase != "connected":
+            if label is not None:
+                label.set_text(T("Connect first to check for list updates"))
+            return
+        self.blocklist_refresh_running = True
+        if label is not None:
+            label.set_text(T("Checking for list updates…"))
+
+        def worker():
+            reply = self.control_request("/refresh-blocklist", {}, timeout=50)
+            ok = bool(reply and reply.get("ok"))
+            total = int(reply.get("total", 0)) if isinstance(reply, dict) else 0
+
+            def finish():
+                self.blocklist_refresh_running = False
+                if label is not None:
+                    if ok:
+                        label.set_text(T("Updated · %d domains") % total)
+                    else:
+                        # Offline or invalid answer: the bundled/cached list stays active.
+                        label.set_text(T("Couldn't check · using the current list"))
+                return False
+
+            GLib.idle_add(finish)
+
+        threading.Thread(target=worker, daemon=True).start()
 
     def open_allowlist_dialog(self, button=None):
         dialog = Gtk.Dialog(title=T("Allowed sites"), transient_for=self, modal=True)
@@ -3403,6 +3674,247 @@ class NetModeWindow(Gtk.Window):
         rebuild()
         dialog.show_all()
         dialog.run()
+        dialog.destroy()
+
+    def open_blocklist_dialog(self, button=None):
+        dialog = Gtk.Dialog(title=T("My Blocklist"), transient_for=self, modal=True)
+        dialog.set_default_size(430, -1)
+        dialog.add_button(T("Close"), Gtk.ResponseType.CLOSE)
+        area = dialog.get_content_area()
+        area.set_spacing(8)
+        area.set_border_width(18)
+
+        area.pack_start(self.make_label(T("My Blocklist"), "elevation-title"), False, False, 0)
+        area.pack_start(
+            self.make_label(
+                T("These domains are always blocked. Subdomains like sub.example.com are blocked too."),
+                "card-text",
+                wrap=True,
+                max_chars=52,
+            ),
+            False,
+            False,
+            0,
+        )
+
+        input_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        entry = Gtk.Entry()
+        entry.get_style_context().add_class("field")
+        entry.set_placeholder_text(T("example.com"))
+        input_row.pack_start(entry, True, True, 0)
+        add_button = Gtk.Button(label=T("Block"))
+        add_button.get_style_context().add_class("primary-button")
+        add_button.set_relief(Gtk.ReliefStyle.NONE)
+        input_row.pack_end(add_button, False, False, 0)
+        area.pack_start(input_row, False, False, 0)
+
+        error_label = self.make_label("", "protect-fail", wrap=True, max_chars=52)
+        error_label.set_no_show_all(True)
+        area.pack_start(error_label, False, False, 0)
+
+        count_label = self.make_label("", "card-text")
+        area.pack_start(count_label, False, False, 0)
+
+        scrolled = Gtk.ScrolledWindow()
+        scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scrolled.set_propagate_natural_height(True)
+        scrolled.set_max_content_height(220)
+        list_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        scrolled.add(list_box)
+        area.pack_start(scrolled, False, False, 0)
+
+        area.pack_start(
+            self.make_label(T("Applied right away · no reconnect needed"), "live-note", wrap=True, max_chars=52),
+            False,
+            False,
+            0,
+        )
+
+        def blocklist_domains():
+            return normalize_allowlist(self.config.get("ad_block_blocklist", []))
+
+        def show_error(key):
+            error_label.set_text(T(key))
+            error_label.show()
+
+        def rebuild():
+            for child in list(list_box.get_children()):
+                list_box.remove(child)
+            domains = blocklist_domains()
+            count_label.set_text(T("%d blocked") % len(domains))
+            if not domains:
+                empty = self.make_label(T("No custom blocks yet"), "card-text", start=False)
+                empty.set_halign(Gtk.Align.CENTER)
+                empty.set_margin_top(10)
+                empty.set_margin_bottom(10)
+                list_box.pack_start(empty, False, False, 0)
+                list_box.show_all()
+                return
+            for domain in domains:
+                row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+                row.get_style_context().add_class("protect-item")
+                row.pack_start(self.make_label(domain, "card-label"), True, True, 0)
+                remove = Gtk.Button(label="✕")
+                remove.get_style_context().add_class("secondary-button")
+                remove.set_relief(Gtk.ReliefStyle.NONE)
+                remove.set_tooltip_text(T("Remove"))
+                remove.connect("clicked", on_remove, domain)
+                row.pack_end(remove, False, False, 0)
+                list_box.pack_start(row, False, False, 0)
+            list_box.show_all()
+
+        def commit(new_list):
+            self.config["ad_block_blocklist"] = new_list
+            save_config(self.config)
+            self.apply_custom_blocklist_live(new_list)
+            self.refresh_blocklist_summary()
+            rebuild()
+
+        def add_current(*_args):
+            new_list, status = allowlist_add(self.config.get("ad_block_blocklist", []), entry.get_text())
+            if status == "invalid":
+                show_error("Enter a domain like example.com")
+                return
+            entry.set_text("")
+            error_label.hide()
+            if status == "dup":
+                show_error("Already blocked")
+                rebuild()
+                return
+            commit(new_list)
+
+        def on_remove(_button, domain):
+            domains = [d for d in blocklist_domains() if d != domain]
+            error_label.hide()
+            commit(domains)
+
+        add_button.connect("clicked", add_current)
+        entry.connect("activate", add_current)
+        rebuild()
+        dialog.show_all()
+        dialog.run()
+        dialog.destroy()
+
+    def open_blocked_log_dialog(self, button=None):
+        dialog = Gtk.Dialog(title=T("Recent blocks"), transient_for=self, modal=True)
+        dialog.set_default_size(470, -1)
+        dialog.add_button(T("Close"), Gtk.ResponseType.CLOSE)
+        area = dialog.get_content_area()
+        area.set_spacing(8)
+        area.set_border_width(18)
+
+        area.pack_start(self.make_label(T("Recent blocks"), "elevation-title"), False, False, 0)
+        subtitle = self.make_label(T("Newest first · cleared when you disconnect"), "card-text", wrap=True, max_chars=52)
+        area.pack_start(subtitle, False, False, 0)
+        count_label = self.make_label("", "card-text")
+        area.pack_start(count_label, False, False, 0)
+
+        scrolled = Gtk.ScrolledWindow()
+        scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scrolled.set_propagate_natural_height(True)
+        scrolled.set_max_content_height(320)
+        list_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        scrolled.add(list_box)
+        area.pack_start(scrolled, False, False, 0)
+
+        area.pack_start(
+            self.make_label(T("Kept in memory only · never written to disk"), "live-note", wrap=True, max_chars=52),
+            False,
+            False,
+            0,
+        )
+
+        state = {"alive": True, "entries": [], "source": None, "signature": None}
+
+        def category_label(cat):
+            return {
+                "ads": T("Ads"),
+                "tracking": T("Tracking"),
+                "malware": T("Malware & Scam"),
+                "custom": T("My Blocklist"),
+            }.get(cat, cat or "")
+
+        def allow_domain(domain):
+            new_list, status = allowlist_add(self.config.get("ad_block_allowlist", []), domain)
+            if status == "added":
+                self.config["ad_block_allowlist"] = new_list
+                save_config(self.config)
+                self.apply_allowlist_live(new_list)
+                self.refresh_allowlist_summary()
+            state["signature"] = None
+            refresh()
+
+        def rebuild():
+            for child in list(list_box.get_children()):
+                list_box.remove(child)
+            entries = state["entries"]
+            allowed = normalize_allowlist(self.config.get("ad_block_allowlist", []))
+            if not entries:
+                empty = self.make_label(T("Nothing blocked yet"), "card-text", start=False)
+                empty.set_halign(Gtk.Align.CENTER)
+                empty.set_margin_top(10)
+                empty.set_margin_bottom(10)
+                list_box.pack_start(empty, False, False, 0)
+                list_box.show_all()
+                return
+            for e in entries:
+                row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+                row.get_style_context().add_class("protect-item")
+                text_col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+                text_col.pack_start(self.make_label(str(e.get("domain", "")), "card-label"), False, False, 0)
+                cat = category_label(str(e.get("category", "")))
+                cname = str(e.get("cname_target", "") or "")
+                detail = T("%s · via CNAME → %s") % (cat, cname) if (cname and e.get("source") == "cname") else cat
+                try:
+                    tm = int(e.get("time_ms", 0))
+                    if tm > 0:
+                        detail += " · " + time.strftime("%H:%M:%S", time.localtime(tm / 1000.0))
+                except Exception:
+                    pass
+                text_col.pack_start(self.make_label(detail, "card-text", wrap=True, max_chars=44), False, False, 0)
+                row.pack_start(text_col, True, True, 0)
+                domain = str(e.get("domain", ""))
+                is_allowed = any(allowlist_covers(a, domain) for a in allowed)
+                allow_button = Gtk.Button(label=T("Allowed") if is_allowed else T("Allow"))
+                allow_button.get_style_context().add_class("secondary-button" if is_allowed else "primary-button")
+                allow_button.set_relief(Gtk.ReliefStyle.NONE)
+                allow_button.set_sensitive(not is_allowed)
+                allow_button.connect("clicked", lambda _b, d=domain: allow_domain(d))
+                row.pack_end(allow_button, False, False, 0)
+                list_box.pack_start(row, False, False, 0)
+            list_box.show_all()
+
+        def refresh():
+            if not state["alive"]:
+                return False
+            reply = self.control_request("/blocked-log")
+            if isinstance(reply, dict) and reply.get("ok"):
+                entries = reply.get("entries") or []
+                state["entries"] = entries
+                subtitle.set_text(T("Newest first · cleared when you disconnect"))
+                count_label.set_text(T("%d of the last %d blocks shown") % (len(entries), int(reply.get("capacity", 100))))
+            else:
+                state["entries"] = []
+                subtitle.set_text(T("Not connected — connect to see blocked domains"))
+                count_label.set_text(T("0 of the last 100 blocks shown"))
+            sig = json.dumps(state["entries"], sort_keys=True) + "|" + ",".join(
+                normalize_allowlist(self.config.get("ad_block_allowlist", []))
+            )
+            if sig != state["signature"]:
+                state["signature"] = sig
+                rebuild()
+            return True
+
+        dialog.connect("destroy", lambda *_: state.__setitem__("alive", False))
+        dialog.show_all()
+        refresh()
+        source = GLib.timeout_add(1200, refresh)
+        dialog.run()
+        state["alive"] = False
+        try:
+            GLib.source_remove(source)
+        except Exception:
+            pass
         dialog.destroy()
 
     def open_stats_dialog(self, button=None):
@@ -3725,6 +4237,21 @@ class NetModeWindow(Gtk.Window):
     def recover_proxy_from_crash(self):
         if os.path.exists(PROXY_BACKUP_PATH):
             self.restore_proxy()
+        # Full-device tunnel crash recovery: netmode --recover restores
+        # /etc/resolv.conf, routes and policy rules left by a killed tunnel
+        # (fast no-op when nothing is left over; needs root to act).
+        try:
+            core = self.core_binary()
+            if core is not None:
+                subprocess.run(
+                    [core, "--recover"],
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    timeout=6,
+                )
+        except Exception:
+            pass
 
     def stop_core(self):
         process = self.proc
@@ -3816,6 +4343,15 @@ class NetModeWindow(Gtk.Window):
         allowlist = normalize_allowlist(self.config.get("ad_block_allowlist", []))
         if allowlist:
             args.extend(["--adblock-allow", ",".join(allowlist)])
+        blocklist = normalize_allowlist(self.config.get("ad_block_blocklist", []))
+        if blocklist:
+            args.extend(["--adblock-block", ",".join(blocklist)])
+        cats = normalize_block_categories(self.config.get("ad_block_categories"))
+        args.extend([
+            "--adblock-ads=" + ("true" if cats.get("ads", True) else "false"),
+            "--adblock-tracking=" + ("true" if cats.get("tracking", True) else "false"),
+            "--adblock-malware=" + ("true" if cats.get("malware", True) else "false"),
+        ])
         env = dict(os.environ)
         self.launching_tunnel = bool(use_tunnel)
         if use_tunnel:

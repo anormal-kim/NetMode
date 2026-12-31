@@ -101,6 +101,8 @@ public static class ConfigService
         config.ThemeMode = ThemeService.Normalize(config.ThemeMode);
         config.Language = Localization.NormalizePreference(config.Language);
         config.AdBlockAllowlist = AdBlockAllowlist.Normalize(config.AdBlockAllowlist);
+        config.AdBlockCategories ??= new AdBlockCategoriesConfig();
+        config.AdBlockBlocklist = AdBlockAllowlist.Normalize(config.AdBlockBlocklist);
     }
 
     public static bool IsValidDoHUrl(string? raw)

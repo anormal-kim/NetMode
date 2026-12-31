@@ -9,8 +9,10 @@ import (
 	"net"
 	"net/netip"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/anormal-kim/NetMode/core"
@@ -38,7 +40,16 @@ const (
 	tunnelIPv6Address   = "fd00::fffe"
 	echCheckTimeout     = 3 * time.Second
 	readPacketBufferLen = 65535
+	// ipv6UnreachableTTL is how long IPv6 dials are fast-failed after the
+	// underlying network reported ENETUNREACH (an IPv4-only Wi-Fi / mobile
+	// network while apps keep trying IPv6 QUIC). It clears on its own or as
+	// soon as an IPv6 dial succeeds again.
+	ipv6UnreachableTTL = 45 * time.Second
 )
+
+// errIPv6Suppressed marks a dial skipped because IPv6 is temporarily known to
+// be unreachable on this network.
+var errIPv6Suppressed = errors.New("IPv6 is temporarily unavailable on this network")
 
 // Stats reports in-memory tunnel counters and the most recent short error.
 // Nothing is logged or persisted.
@@ -91,6 +102,10 @@ type Engine struct {
 	tcpDialErrors  atomic.Uint64
 	protectRejects atomic.Uint64
 
+	// ipv6UnreachableUntil holds a UnixNano deadline while IPv6 is marked
+	// unreachable (0 = IPv6 is not suppressed).
+	ipv6UnreachableUntil atomic.Int64
+
 	errMu     sync.Mutex
 	lastError string
 }
@@ -126,8 +141,14 @@ func New(cfg Config) (*Engine, error) {
 	}
 	resolver.SetSocketProtector(e.cfg.Protect)
 	blocker := core.NewAdBlocker(cfg.AdBlockEnabled())
+	if cfg.AdBlockCategories != nil {
+		blocker.SetCategoryConfig(*cfg.AdBlockCategories)
+	}
 	if len(cfg.Allowlist) > 0 {
 		blocker.SetAllowlist(cfg.Allowlist)
+	}
+	if len(cfg.Blocklist) > 0 {
+		blocker.SetCustomBlocklist(cfg.Blocklist)
 	}
 	stats := core.NewLiveStats()
 	blocker.SetStats(stats)
@@ -294,7 +315,107 @@ func (e *Engine) ResetAndRace() {
 	if e == nil || e.resolver == nil {
 		return
 	}
+	// A new network may have working IPv6: forget any temporary suppression.
+	e.clearIPv6Suppression()
 	e.resolver.ResetAndRace(context.Background())
+}
+
+// ipv6Suppressed reports whether IPv6 is currently marked unreachable.
+func (e *Engine) ipv6Suppressed() bool {
+	return e != nil && time.Now().UnixNano() < e.ipv6UnreachableUntil.Load()
+}
+
+// markIPv6Unreachable marks IPv6 unreachable for ipv6UnreachableTTL.
+func (e *Engine) markIPv6Unreachable() {
+	if e == nil {
+		return
+	}
+	until := time.Now().Add(ipv6UnreachableTTL).UnixNano()
+	for {
+		cur := e.ipv6UnreachableUntil.Load()
+		if cur >= until || e.ipv6UnreachableUntil.CompareAndSwap(cur, until) {
+			return
+		}
+	}
+}
+
+// clearIPv6Suppression lifts the temporary IPv6-unreachable state.
+func (e *Engine) clearIPv6Suppression() {
+	if e != nil {
+		e.ipv6UnreachableUntil.Store(0)
+	}
+}
+
+// isIPv6Host reports whether hostport (or a bare address) is an IPv6 literal.
+func isIPv6Host(hostport string) bool {
+	host, _, err := net.SplitHostPort(hostport)
+	if err != nil {
+		host = strings.Trim(hostport, "[]")
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.To4() == nil
+}
+
+// isNetworkUnreachable reports whether a dial error means the destination
+// address family has no route on the current network (ENETUNREACH / host or
+// network unreachable), which is what IPv6-only routes produce on IPv4-only
+// Wi-Fi and mobile networks.
+func isNetworkUnreachable(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, syscall.ENETUNREACH) || errors.Is(err, syscall.EHOSTUNREACH) {
+		return true
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "network is unreachable") ||
+		strings.Contains(msg, "no route to host") ||
+		strings.Contains(msg, "unreachable network")
+}
+
+// dialProtected dials an upstream destination for the tunnel and applies the
+// temporary IPv6-unreachable suppression: an IPv6 dial that fails with
+// ENETUNREACH marks IPv6 unavailable for ipv6UnreachableTTL, and following
+// IPv6 dials fail fast without touching the network or spamming last_error.
+// A successful IPv6 dial clears the suppression, and IPv4 dials are never
+// affected, so real IPv6 networks behave exactly as before.
+func (e *Engine) dialProtected(ctx context.Context, network, dst string, dial dialContextFunc) (net.Conn, error) {
+	ipv6 := isIPv6Host(dst)
+	if ipv6 && e.ipv6Suppressed() {
+		return nil, errIPv6Suppressed
+	}
+	conn, err := dial(ctx, network, dst)
+	if err != nil {
+		if ipv6 && isNetworkUnreachable(err) {
+			first := !e.ipv6Suppressed()
+			e.markIPv6Unreachable()
+			if first {
+				e.noteError("%s dial %s: %v", network, dst, err)
+			}
+			return nil, err
+		}
+		e.noteError("%s dial %s: %v", network, dst, err)
+		return nil, err
+	}
+	if ipv6 {
+		e.clearIPv6Suppression()
+	}
+	return conn, nil
+}
+
+// suppressedAAAAResponse returns an empty NOERROR wire response for an AAAA
+// query while IPv6 is marked unreachable, or nil when normal resolution should
+// continue. A (IPv4) and other query types are never touched, and real IPv6
+// networks never set the suppression flag.
+func (e *Engine) suppressedAAAAResponse(query []byte) []byte {
+	if !e.ipv6Suppressed() {
+		return nil
+	}
+	_, qtype, ok := core.DNSQuestionName(query)
+	if !ok || qtype != core.TypeAAAA {
+		return nil
+	}
+	return core.EmptyNoErrorResponse(query)
 }
 
 // ProbeDNS resolves host once over the network through the tunnel's DoH
@@ -336,6 +457,9 @@ func (e *Engine) StatsSnapshot() core.StatsSnapshot {
 func (e *Engine) SetAllowlist(domains []string) {
 	if e != nil && e.blocker != nil {
 		e.blocker.SetAllowlist(domains)
+		if e.resolver != nil {
+			e.resolver.ClearCaches()
+		}
 	}
 }
 
@@ -362,7 +486,91 @@ func (e *Engine) RemoveAllow(domain string) bool {
 	if e == nil || e.blocker == nil {
 		return false
 	}
-	return e.blocker.RemoveAllow(domain)
+	changed := e.blocker.RemoveAllow(domain)
+	if changed && e.resolver != nil {
+		e.resolver.ClearCaches()
+	}
+	return changed
+}
+
+// Categories returns the live built-in blocklist category switches.
+func (e *Engine) Categories() core.AdBlockCategories {
+	if e == nil || e.blocker == nil {
+		return core.AdBlockCategories{}
+	}
+	return e.blocker.Categories()
+}
+
+// SetCategories applies the built-in blocklist category switches live and
+// clears cached DNS answers so the change takes effect immediately.
+func (e *Engine) SetCategories(c core.AdBlockCategories) {
+	if e == nil || e.blocker == nil {
+		return
+	}
+	e.blocker.SetCategoryConfig(c)
+	if e.resolver != nil {
+		e.resolver.ClearCaches()
+	}
+}
+
+// SetCustomBlocklist replaces My Blocklist on the live tunnel immediately.
+func (e *Engine) SetCustomBlocklist(domains []string) {
+	if e == nil || e.blocker == nil {
+		return
+	}
+	e.blocker.SetCustomBlocklist(domains)
+	if e.resolver != nil {
+		e.resolver.ClearCaches()
+	}
+}
+
+// CustomBlocklist returns the current My Blocklist domains (normalized).
+func (e *Engine) CustomBlocklist() []string {
+	if e == nil || e.blocker == nil {
+		return []string{}
+	}
+	return e.blocker.CustomBlocklist()
+}
+
+// AddBlock adds one domain to My Blocklist; returns true when it changed.
+func (e *Engine) AddBlock(domain string) bool {
+	if e == nil || e.blocker == nil {
+		return false
+	}
+	changed := e.blocker.AddBlock(domain)
+	if changed && e.resolver != nil {
+		e.resolver.ClearCaches()
+	}
+	return changed
+}
+
+// RemoveBlock removes one domain from My Blocklist; returns true when it
+// changed.
+func (e *Engine) RemoveBlock(domain string) bool {
+	if e == nil || e.blocker == nil {
+		return false
+	}
+	changed := e.blocker.RemoveBlock(domain)
+	if changed && e.resolver != nil {
+		e.resolver.ClearCaches()
+	}
+	return changed
+}
+
+// BlockedLog returns up to the last 100 blocked queries (newest first) from
+// memory only.
+func (e *Engine) BlockedLog() []core.BlockedEntry {
+	if e == nil || e.blocker == nil {
+		return []core.BlockedEntry{}
+	}
+	return e.blocker.BlockedLog()
+}
+
+// ClearBlockedLog empties the in-memory blocked-query log.
+func (e *Engine) ClearBlockedLog() {
+	if e != nil && e.blocker != nil {
+		e.blocker.ClearBlockedLog()
+	}
 }
 
 // noteError keeps the most recent short error for in-memory diagnostics.
@@ -554,6 +762,13 @@ func (e *Engine) answerDNSQuery(q udpDNSPacket, query []byte) {
 		e.writeDevice(buildUDPDNSPacket(q, resp))
 		return
 	}
+	if resp := e.suppressedAAAAResponse(query); resp != nil {
+		if e.stats != nil {
+			e.stats.RecordQuery()
+		}
+		e.writeDevice(buildUDPDNSPacket(q, resp))
+		return
+	}
 	resp, err := e.resolver.QueryWire(e.ctx, query)
 	if err != nil || len(resp) == 0 {
 		if err != nil {
@@ -683,10 +898,16 @@ func (e *Engine) serveTCP(client *gonet.TCPConn, id stack.TransportEndpointID, a
 	}()
 
 	dst := net.JoinHostPort(id.LocalAddress.String(), strconv.Itoa(int(id.LocalPort)))
-	upstream, err := e.dialContext(e.ctx, "tcp", dst)
+	if isIPv6Host(dst) && e.ipv6Suppressed() {
+		// IPv6 is temporarily known unreachable: close at once instead of
+		// dialing and repeating the same error.
+		return
+	}
+	upstream, err := e.dialProtected(e.ctx, "tcp", dst, e.dialContext)
 	if err != nil {
-		e.noteError("tcp dial %s: %v", dst, err)
-		e.tcpDialErrors.Add(1)
+		if !errors.Is(err, errIPv6Suppressed) {
+			e.tcpDialErrors.Add(1)
+		}
 		return
 	}
 	untrackUpstream := e.trackCloser(upstream)
@@ -748,6 +969,21 @@ func (e *Engine) serveTCPDNS(client *gonet.TCPConn) {
 			binary.BigEndian.PutUint16(out[:2], uint16(len(resp)))
 			copy(out[2:], resp)
 			if _, err := client.Write(out); err != nil {
+				return
+			}
+			continue
+		}
+		if resp := e.suppressedAAAAResponse(query); resp != nil {
+			if e.stats != nil {
+				e.stats.RecordQuery()
+			}
+			if len(resp) > 65535 {
+				return
+			}
+			out := make([]byte, 2+len(resp))
+			binary.BigEndian.PutUint16(out[:2], uint16(len(resp)))
+			copy(out[2:], resp)
+			if _, werr := client.Write(out); werr != nil {
 				return
 			}
 			continue
@@ -867,9 +1103,15 @@ func (e *Engine) handleUDP(r *udp.ForwarderRequest) bool {
 func (e *Engine) serveUDP(client *gonet.UDPConn, id stack.TransportEndpointID) {
 	untrackClient := e.trackCloser(client)
 	dst := net.JoinHostPort(id.LocalAddress.String(), strconv.Itoa(int(id.LocalPort)))
-	hostConn, err := e.udpDial(e.ctx, "udp", dst)
+	if isIPv6Host(dst) && e.ipv6Suppressed() {
+		// IPv6 is temporarily known unreachable: drop silently instead of
+		// dialing and repeating the same error (apps fall back to IPv4 QUIC).
+		_ = client.Close()
+		untrackClient()
+		return
+	}
+	hostConn, err := e.dialProtected(e.ctx, "udp", dst, e.udpDial)
 	if err != nil {
-		e.noteError("udp dial %s: %v", dst, err)
 		_ = client.Close()
 		untrackClient()
 		return

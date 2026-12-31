@@ -18,6 +18,9 @@ import (
 type fakeControlTarget struct {
 	mu    sync.Mutex
 	allow []string
+	block []string
+	cats  core.AdBlockCategories
+	log   []core.BlockedEntry
 	stats core.StatsSnapshot
 }
 
@@ -68,6 +71,63 @@ func (f *fakeControlTarget) RemoveAllow(d string) bool {
 	return false
 }
 func (f *fakeControlTarget) StatsSnapshot() core.StatsSnapshot { return f.stats }
+func (f *fakeControlTarget) Categories() core.AdBlockCategories {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.cats
+}
+func (f *fakeControlTarget) SetCategories(c core.AdBlockCategories) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.cats = c
+}
+func (f *fakeControlTarget) CustomBlocklist() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]string{}, f.block...)
+}
+func (f *fakeControlTarget) SetCustomBlocklist(domains []string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.block = core.NormalizeDomainList(domains)
+}
+func (f *fakeControlTarget) AddBlock(d string) bool {
+	n := core.NormalizeAllowDomain(d)
+	if n == "" {
+		return false
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, e := range f.block {
+		if e == n {
+			return false
+		}
+	}
+	f.block = core.NormalizeDomainList(append(f.block, n))
+	return true
+}
+func (f *fakeControlTarget) RemoveBlock(d string) bool {
+	n := core.NormalizeAllowDomain(d)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i, e := range f.block {
+		if e == n {
+			f.block = append(f.block[:i], f.block[i+1:]...)
+			return true
+		}
+	}
+	return false
+}
+func (f *fakeControlTarget) BlockedLog() []core.BlockedEntry {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]core.BlockedEntry{}, f.log...)
+}
+func (f *fakeControlTarget) ClearBlockedLog() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.log = nil
+}
 
 type lockedBuffer struct {
 	mu sync.Mutex
@@ -182,5 +242,107 @@ func TestControlServerAppliesAllowlistAndReportsStats(t *testing.T) {
 	}
 	if snap.TotalQueries != 7 || snap.BlockedAds != 2 || snap.AllowedByException != 1 {
 		t.Fatalf("stats = %+v", snap)
+	}
+}
+
+func TestControlServerV056BlocklistCategoriesAndLog(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	target := &fakeControlTarget{
+		cats: core.DefaultAdBlockCategories(),
+		log: []core.BlockedEntry{
+			{TimeMs: 1000, Domain: "ads.example", Category: "ads", Source: core.BlockSourceList},
+			{TimeMs: 2000, Domain: "cdn.example", Category: "tracking", Source: core.BlockSourceCNAME, CNAMETarget: "www.google-analytics.com"},
+		},
+	}
+	var out lockedBuffer
+	startControlServer(ctx, target, &out)
+	var port int
+	var token string
+	deadline := time.Now().Add(2 * time.Second)
+	for port == 0 {
+		text := out.String()
+		if idx := strings.Index(text, "[NetMode] CONTROL "); idx >= 0 {
+			line := text[idx+len("[NetMode] CONTROL "):]
+			if nl := strings.IndexByte(line, '\n'); nl >= 0 {
+				var payload struct {
+					Port  int    `json:"port"`
+					Token string `json:"token"`
+				}
+				if err := json.Unmarshal([]byte(line[:nl]), &payload); err != nil {
+					t.Fatalf("CONTROL JSON: %v", err)
+				}
+				port, token = payload.Port, payload.Token
+				break
+			}
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("no CONTROL line; out=%q", out.String())
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	base := "http://127.0.0.1:" + strconv.Itoa(port)
+	client := &http.Client{Timeout: 2 * time.Second}
+	req := func(method, path, body string) (*http.Response, []byte) {
+		var rdr io.Reader
+		if body != "" {
+			rdr = strings.NewReader(body)
+		}
+		r, _ := http.NewRequest(method, base+path, rdr)
+		r.Header.Set(controlTokenHeader, token)
+		resp, err := client.Do(r)
+		if err != nil {
+			t.Fatalf("%s %s: %v", method, path, err)
+		}
+		defer resp.Body.Close()
+		raw, _ := io.ReadAll(resp.Body)
+		return resp, raw
+	}
+
+	// My Blocklist add / remove / set.
+	_, raw := req(http.MethodPost, "/blocklist", `{"add":"https://Blocked.Example/x"}`)
+	var bl controlBlocklistResponse
+	if err := json.Unmarshal(raw, &bl); err != nil || !bl.OK || !bl.Changed || len(bl.Blocklist) != 1 || bl.Blocklist[0] != "blocked.example" {
+		t.Fatalf("blocklist add = %s (%v)", raw, err)
+	}
+	_, raw = req(http.MethodPost, "/blocklist", `{"remove":"blocked.example"}`)
+	if err := json.Unmarshal(raw, &bl); err != nil || !bl.OK || !bl.Changed || len(bl.Blocklist) != 0 {
+		t.Fatalf("blocklist remove = %s", raw)
+	}
+	_, raw = req(http.MethodPost, "/blocklist", `{"set":["one.example","two.example"]}`)
+	if err := json.Unmarshal(raw, &bl); err != nil || !bl.OK || len(bl.Blocklist) != 2 {
+		t.Fatalf("blocklist set = %s", raw)
+	}
+
+	// Categories GET / POST (partial update keeps the omitted fields).
+	_, raw = req(http.MethodPost, "/categories", `{"tracking":false}`)
+	var cats controlCategoriesResponse
+	if err := json.Unmarshal(raw, &cats); err != nil || !cats.OK {
+		t.Fatalf("categories POST = %s", raw)
+	}
+	if !cats.Categories.Ads || cats.Categories.Tracking || !cats.Categories.Malware {
+		t.Fatalf("categories after partial update = %+v", cats.Categories)
+	}
+	_, raw = req(http.MethodGet, "/categories", "")
+	if err := json.Unmarshal(raw, &cats); err != nil || cats.Categories.Tracking {
+		t.Fatalf("categories GET = %s", raw)
+	}
+
+	// Recent blocked log GET, then clear.
+	_, raw = req(http.MethodGet, "/blocked-log", "")
+	var lg controlBlockedLogResponse
+	if err := json.Unmarshal(raw, &lg); err != nil || !lg.OK || len(lg.Entries) != 2 || lg.Entries[1].CNAMETarget != "www.google-analytics.com" || lg.Capacity != core.BlockedLogCapacity {
+		t.Fatalf("blocked-log GET = %s (%v)", raw, err)
+	}
+	_, raw = req(http.MethodPost, "/blocked-log", `{"clear":true}`)
+	if err := json.Unmarshal(raw, &lg); err != nil || len(lg.Entries) != 0 {
+		t.Fatalf("blocked-log clear = %s", raw)
+	}
+
+	// Blocklist status is served for the desktop apps.
+	_, raw = req(http.MethodGet, "/blocklist-status", "")
+	var summary core.BlocklistSummary
+	if err := json.Unmarshal(raw, &summary); err != nil || summary.Total < 100000 {
+		t.Fatalf("blocklist-status = %s (%v)", raw, err)
 	}
 }

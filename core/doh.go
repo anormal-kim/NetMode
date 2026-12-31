@@ -880,7 +880,7 @@ func (r *DoHResolver) refreshJSON(name string, qtype int) {
 		ctx, cancel := context.WithTimeout(context.Background(), autoDNSRequestTimeout)
 		defer cancel()
 		records, err := r.queryNetworkJSON(ctx, name, qtype)
-		if err == nil && len(records) > 0 {
+		if err == nil && len(records) > 0 && !r.inspectCNAMEBlocking(name, CNAMEsFromRecords(records)).blocked {
 			r.dnsCache().put(name, qtype, records)
 		}
 	}()
@@ -903,9 +903,15 @@ func (r *DoHResolver) Query(ctx context.Context, name string, qtype int) ([]DNSR
 	cache := r.dnsCache()
 	cached, fresh, stale, found := cache.getState(name, qtype)
 	if found && fresh {
+		if r.inspectCNAMEBlocking(name, CNAMEsFromRecords(cached)).blocked {
+			return blockedJSONRecords(name, qtype), nil
+		}
 		return cached, nil
 	}
 	if found && stale {
+		if r.inspectCNAMEBlocking(name, CNAMEsFromRecords(cached)).blocked {
+			return blockedJSONRecords(name, qtype), nil
+		}
 		r.refreshJSON(name, qtype)
 		return cached, nil
 	}
@@ -913,6 +919,9 @@ func (r *DoHResolver) Query(ctx context.Context, name string, qtype int) ([]DNSR
 	records, err := r.queryNetworkJSON(ctx, name, qtype)
 	if err != nil {
 		return nil, err
+	}
+	if r.inspectCNAMEBlocking(name, CNAMEsFromRecords(records)).blocked {
+		return blockedJSONRecords(name, qtype), nil
 	}
 	if len(records) > 0 {
 		cache.put(name, qtype, records)
@@ -951,7 +960,9 @@ func (r *DoHResolver) queryColdShared(ctx context.Context, name string, qtype in
 	r.inflightMu.Unlock()
 
 	records, err := r.queryNetworkJSON(ctx, name, qtype)
-	if err == nil && len(records) > 0 {
+	if err == nil && r.inspectCNAMEBlocking(name, CNAMEsFromRecords(records)).blocked {
+		records = blockedJSONRecords(name, qtype)
+	} else if err == nil && len(records) > 0 {
 		r.dnsCache().put(name, qtype, records)
 	}
 	call.records, call.err = records, err
@@ -1013,12 +1024,18 @@ func (r *DoHResolver) LookupIP(ctx context.Context, host string) ([]net.IP, erro
 	for _, qt := range qtypes {
 		records, fresh, stale, found := cache.getState(host, qt)
 		if found && fresh {
+			if r.inspectCNAMEBlocking(host, CNAMEsFromRecords(records)).blocked {
+				return []net.IP{net.IPv4zero, net.IPv6zero}, nil
+			}
 			if ips := parseIPRecords(records); len(ips) > 0 {
 				freshIPs[qt] = ips
 				continue
 			}
 		}
 		if found && stale {
+			if r.inspectCNAMEBlocking(host, CNAMEsFromRecords(records)).blocked {
+				return []net.IP{net.IPv4zero, net.IPv6zero}, nil
+			}
 			if ips := parseIPRecords(records); len(ips) > 0 {
 				staleIPs[qt] = ips
 				r.refreshJSON(host, qt)

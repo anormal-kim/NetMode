@@ -1,0 +1,5 @@
+NetMode 0.5.6
+- Deep CNAME cloaking inspection: domains hidden behind tracker CNAMEs are blocked too
+- Recent blocks log (last 100, in memory) with one-tap Allow
+- Ads / Tracking / Malware & Scam category switches, My Blocklist and optional list updates
+- Battery optimization exemption shortcut so the background VPN stays alive

@@ -4,6 +4,21 @@ using System.Text.Json.Serialization;
 namespace NetMode.Models;
 
 /// <summary>
+/// Built-in blocklist category switches (v0.5.6). All three default to on.
+/// </summary>
+public sealed class AdBlockCategoriesConfig
+{
+    [JsonPropertyName("ads")]
+    public bool Ads { get; set; } = true;
+
+    [JsonPropertyName("tracking")]
+    public bool Tracking { get; set; } = true;
+
+    [JsonPropertyName("malware")]
+    public bool Malware { get; set; } = true;
+}
+
+/// <summary>
 /// Persisted user settings (%AppData%\NetMode\config.json). Field names match
 /// the v0.2 desktop config so existing settings keep working after upgrade.
 /// </summary>
@@ -61,6 +76,20 @@ public sealed class AppConfig
     /// </summary>
     [JsonPropertyName("ad_block_allowlist")]
     public List<string> AdBlockAllowlist { get; set; } = new();
+
+    /// <summary>
+    /// Built-in blocklist category switches: Ads, Tracking and Malware/Scam
+    /// (ShadowWhisperer blocklist, Unlicense). All on by default.
+    /// </summary>
+    [JsonPropertyName("ad_block_categories")]
+    public AdBlockCategoriesConfig AdBlockCategories { get; set; } = new();
+
+    /// <summary>
+    /// "My Blocklist" — custom user denylist blocked on top of the built-in
+    /// categories. Subdomains are covered too. Stored on this device only.
+    /// </summary>
+    [JsonPropertyName("ad_block_blocklist")]
+    public List<string> AdBlockBlocklist { get; set; } = new();
 
     /// <summary>
     /// Real-time DNS switching: race the built-in DoH resolvers and use the

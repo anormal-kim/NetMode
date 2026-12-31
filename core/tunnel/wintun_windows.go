@@ -111,6 +111,30 @@ func (t *WindowsTunnel) AddAllow(domain string) bool { return t.engine.AddAllow(
 // RemoveAllow removes one ad-block exception domain.
 func (t *WindowsTunnel) RemoveAllow(domain string) bool { return t.engine.RemoveAllow(domain) }
 
+// Categories returns the live built-in blocklist category switches.
+func (t *WindowsTunnel) Categories() core.AdBlockCategories { return t.engine.Categories() }
+
+// SetCategories applies the built-in blocklist category switches live.
+func (t *WindowsTunnel) SetCategories(c core.AdBlockCategories) { t.engine.SetCategories(c) }
+
+// SetCustomBlocklist replaces My Blocklist on the live tunnel.
+func (t *WindowsTunnel) SetCustomBlocklist(domains []string) { t.engine.SetCustomBlocklist(domains) }
+
+// CustomBlocklist returns the current My Blocklist domains.
+func (t *WindowsTunnel) CustomBlocklist() []string { return t.engine.CustomBlocklist() }
+
+// AddBlock adds one domain to My Blocklist.
+func (t *WindowsTunnel) AddBlock(domain string) bool { return t.engine.AddBlock(domain) }
+
+// RemoveBlock removes one domain from My Blocklist.
+func (t *WindowsTunnel) RemoveBlock(domain string) bool { return t.engine.RemoveBlock(domain) }
+
+// BlockedLog returns the recent blocked queries (newest first).
+func (t *WindowsTunnel) BlockedLog() []core.BlockedEntry { return t.engine.BlockedLog() }
+
+// ClearBlockedLog empties the in-memory blocked-query log.
+func (t *WindowsTunnel) ClearBlockedLog() { t.engine.ClearBlockedLog() }
+
 // Interface returns the Wintun adapter alias in use.
 func (t *WindowsTunnel) Interface() string {
 	return t.name
@@ -132,9 +156,11 @@ func StartWindowsTunnel(cfg Config, opts WindowsOptions) (*WindowsTunnel, error)
 		name = wintunAdapterName
 	}
 
-	// Remove routes left behind by a previous crashed run before discovering
-	// the physical default interface.
+	// Remove routes left behind by a previous crashed run and clear its
+	// session marker before discovering the physical default interface.
+	RecoverWindowsTunnel(name)
 	removeWindowsRoutes(name)
+	_ = ClearSessionMarker()
 
 	physIndex, err := bestInterfaceIndex()
 	if err != nil {
@@ -174,9 +200,18 @@ func StartWindowsTunnel(cfg Config, opts WindowsOptions) (*WindowsTunnel, error)
 		_ = adapter.Close()
 		return nil, err
 	}
+	// Persist the crash-recovery marker BEFORE changing system routes so a
+	// crash at any point can be cleaned up by the next startup.
+	if err := WriteSessionMarker("tunnel"); err != nil {
+		_ = engine.Stop()
+		removeWindowsRoutes(name)
+		_ = adapter.Close()
+		return nil, fmt.Errorf("save recovery marker: %w", err)
+	}
 	if err := applyWindowsConfig(name, cfg.MTU, cfg.DNSAddress); err != nil {
 		_ = engine.Stop()
 		removeWindowsRoutes(name)
+		_ = ClearSessionMarker()
 		_ = adapter.Close()
 		return nil, err
 	}
@@ -191,6 +226,7 @@ func (t *WindowsTunnel) Stop() error {
 			_ = t.engine.Stop()
 		}
 		removeWindowsRoutes(t.name)
+		_ = ClearSessionMarker()
 		if t.adapter != nil {
 			if err := t.adapter.Close(); err != nil && t.stopErr == nil {
 				t.stopErr = err

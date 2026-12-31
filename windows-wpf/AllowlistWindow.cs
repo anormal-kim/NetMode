@@ -20,17 +20,19 @@ public sealed class AllowlistWindow : Window
 {
     private readonly List<string> _domains;
     private readonly Func<List<string>, Task> _onApply;
+    private readonly bool _isBlocklist;
     private readonly TextBox _input;
     private readonly TextBlock _error;
     private readonly TextBlock _count;
     private readonly StackPanel _listPanel;
 
-    public AllowlistWindow(IEnumerable<string> initial, Func<List<string>, Task> onApply)
+    public AllowlistWindow(IEnumerable<string> initial, Func<List<string>, Task> onApply, bool isBlocklist = false)
     {
         _domains = AdBlockAllowlist.Normalize(initial);
         _onApply = onApply;
+        _isBlocklist = isBlocklist;
 
-        Title = Localization.T("Allowed sites");
+        Title = Localization.T(_isBlocklist ? "My Blocklist" : "Allowed sites");
         Width = 470;
         SizeToContent = SizeToContent.Height;
         MaxHeight = 720;
@@ -44,14 +46,16 @@ public sealed class AllowlistWindow : Window
 
         root.Children.Add(new TextBlock
         {
-            Text = Localization.T("Allowed sites"),
+            Text = Localization.T(_isBlocklist ? "My Blocklist" : "Allowed sites"),
             FontSize = 20,
             FontWeight = FontWeights.Bold,
             Foreground = ThemeService.Resource("NavyInkBrush"),
         });
         root.Children.Add(new TextBlock
         {
-            Text = Localization.T("These domains skip ad blocking. Subdomains like sub.example.com are allowed too."),
+            Text = Localization.T(_isBlocklist
+                ? "These domains are always blocked. Subdomains like sub.example.com are blocked too."
+                : "These domains skip ad blocking. Subdomains like sub.example.com are allowed too."),
             FontSize = 12.5,
             Foreground = ThemeService.Resource("MutedBrush"),
             TextWrapping = TextWrapping.Wrap,
@@ -82,7 +86,7 @@ public sealed class AllowlistWindow : Window
 
         var addButton = new Button
         {
-            Content = Localization.T("Allow"),
+            Content = Localization.T(_isBlocklist ? "Block" : "Allow"),
             MinWidth = 84,
             MinHeight = 42,
             Margin = new Thickness(8, 0, 0, 0),
@@ -166,7 +170,7 @@ public sealed class AllowlistWindow : Window
 
         if (!AdBlockAllowlist.TryAdd(_domains, raw))
         {
-            ShowError("Already allowed");
+            ShowError(_isBlocklist ? "Already blocked" : "Already allowed");
             _input.Text = string.Empty;
             Rebuild();
             return;
@@ -215,14 +219,14 @@ public sealed class AllowlistWindow : Window
 
     private void Rebuild()
     {
-        _count.Text = Localization.F("{0} allowed", _domains.Count);
+        _count.Text = Localization.F(_isBlocklist ? "{0} blocked" : "{0} allowed", _domains.Count);
         _listPanel.Children.Clear();
 
         if (_domains.Count == 0)
         {
             _listPanel.Children.Add(new TextBlock
             {
-                Text = Localization.T("No allowed sites yet"),
+                Text = Localization.T(_isBlocklist ? "No custom blocks yet" : "No allowed sites yet"),
                 FontSize = 13.5,
                 Foreground = ThemeService.Resource("MutedBrush"),
                 HorizontalAlignment = HorizontalAlignment.Center,

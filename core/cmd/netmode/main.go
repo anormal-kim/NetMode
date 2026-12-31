@@ -24,7 +24,7 @@ import (
 	"github.com/anormal-kim/NetMode/core"
 )
 
-const usageText = `NetMode v0.5.5 - mode-selectable network utility (local HTTP CONNECT proxy / full-device TUN tunnel)
+const usageText = `NetMode v0.5.6 - mode-selectable network utility (local HTTP CONNECT proxy / full-device TUN tunnel)
 
 On Windows, NetMode.exe (the desktop app) launches this proxy engine automatically.
 Run netmode from a console to use the proxy directly with the options below.
@@ -44,7 +44,13 @@ Options:
   --auto-dns               Race the built-in DoH resolvers (Cloudflare, Google, Quad9) and use the fastest (default true)
   --random-split           Vary the TLS split pattern and timing on every connection in split mode (default true)
   --adblock                Block ad, tracker, malware and scam domains with the built-in ShadowWhisperer (Unlicense) list (default true)
+  --adblock-ads            Block the Ads category (default true)
+  --adblock-tracking       Block the Tracking category (default true)
+  --adblock-malware        Block the Malware/Scam category (default true)
   --adblock-allow string   Comma-separated ad-block exception domains (for example example.com,game.net); subdomains are allowed too
+  --adblock-block string   Comma-separated My Blocklist domains to always block (on top of the built-in lists)
+  --refresh-blocklist      Download and apply the latest ShadowWhisperer lists, then exit (falls back to the bundled list offline)
+  --recover                Clean up system proxy/route residue left by a crashed previous run, then exit
   --split-size int         Number of TCP segments for the ClientHello, 2-64 (default 2)
   --split-delay-ms int     Delay between split segments in milliseconds (default 1)
   --tunnel                 Route all device traffic through a full-device TUN tunnel (fallback: HTTP proxy)
@@ -106,7 +112,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 	autoDNSFlag := fs.Bool("auto-dns", true, "")
 	randomSplitFlag := fs.Bool("random-split", true, "")
 	adBlockFlag := fs.Bool("adblock", true, "")
+	adBlockAdsFlag := fs.Bool("adblock-ads", true, "")
+	adBlockTrackingFlag := fs.Bool("adblock-tracking", true, "")
+	adBlockMalwareFlag := fs.Bool("adblock-malware", true, "")
 	adBlockAllowFlag := fs.String("adblock-allow", "", "")
+	adBlockBlockFlag := fs.String("adblock-block", "", "")
+	refreshBlocklistFlag := fs.Bool("refresh-blocklist", false, "")
+	recoverFlag := fs.Bool("recover", false, "")
 	checkFlag := fs.String("check", "", "")
 	adBlockProbeFlag := fs.String("adblock-probe", "", "")
 	noUpdateCheckFlag := fs.Bool("no-update-check", false, "")
@@ -152,7 +164,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 	cfg.AutoDNS = *autoDNSFlag
 	cfg.RandomSplit = *randomSplitFlag
 	cfg.AdBlock = *adBlockFlag
+	cats := core.AdBlockCategories{Ads: *adBlockAdsFlag, Tracking: *adBlockTrackingFlag, Malware: *adBlockMalwareFlag}
+	cfg.AdBlockCategories = &cats
 	cfg.AdBlockAllowlist = core.ParseAllowlistCSV(*adBlockAllowFlag)
+	cfg.AdBlockBlocklist = core.ParseAllowlistCSV(*adBlockBlockFlag)
 	cfg.Normalize()
 
 	if err := cfg.Validate(); err != nil {
@@ -166,6 +181,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 	if host := strings.TrimSpace(*adBlockProbeFlag); host != "" {
 		return runAdBlockProbe(stdout, host)
+	}
+
+	if *refreshBlocklistFlag {
+		return runRefreshBlocklist(stdout)
+	}
+
+	if *recoverFlag {
+		return runRecover(stdout)
 	}
 
 	out := &syncWriter{w: stdout}
@@ -217,6 +240,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 			RandomSplit:  cfg.RandomSplit,
 			AdBlockOn:    p.AdBlockEnabled,
 			AdBlockProbe: embeddedAdBlockProbe,
+			Categories:   p.Categories,
+			Blocklist:    p.CustomBlocklist,
 		},
 	})
 
@@ -232,17 +257,19 @@ func run(args []string, stdout, stderr io.Writer) int {
 // statusSnapshot is the JSON payload of the "[NetMode] STATUS {...}" stdout
 // line consumed by the Windows and Linux desktop apps.
 type statusSnapshot struct {
-	Auto             bool                `json:"auto"`
-	Name             string              `json:"name"`
-	URL              string              `json:"url"`
-	RTTMs            int64               `json:"rtt_ms"`
-	Blocked          int64               `json:"blocked"`
-	Mode             string              `json:"mode"`
-	RandomSplit      bool                `json:"random_split"`
-	AdBlock          bool                `json:"ad_block"`
-	AdBlockProbe     bool                `json:"ad_block_probe"`
-	AdBlockAllowlist []string            `json:"ad_block_allowlist"`
-	Stats            *core.StatsSnapshot `json:"stats,omitempty"`
+	Auto              bool                   `json:"auto"`
+	Name              string                 `json:"name"`
+	URL               string                 `json:"url"`
+	RTTMs             int64                  `json:"rtt_ms"`
+	Blocked           int64                  `json:"blocked"`
+	Mode              string                 `json:"mode"`
+	RandomSplit       bool                   `json:"random_split"`
+	AdBlock           bool                   `json:"ad_block"`
+	AdBlockProbe      bool                   `json:"ad_block_probe"`
+	AdBlockAllowlist  []string               `json:"ad_block_allowlist"`
+	AdBlockCategories core.AdBlockCategories `json:"ad_block_categories"`
+	AdBlockBlocklist  []string               `json:"ad_block_blocklist"`
+	Stats             *core.StatsSnapshot    `json:"stats,omitempty"`
 }
 
 // statusExtras carries the self-check fields included in every status line.
@@ -251,6 +278,8 @@ type statusExtras struct {
 	RandomSplit  bool
 	AdBlockOn    func() bool
 	AdBlockProbe func() bool
+	Categories   func() core.AdBlockCategories
+	Blocklist    func() []string
 }
 
 // statusSource bundles the live callbacks the status emitter reads.
@@ -293,23 +322,35 @@ func writeStatusSnapshot(w io.Writer, dns core.DNSStatus, blocked int64, extras 
 			allow = list
 		}
 	}
+	cats := core.DefaultAdBlockCategories()
+	if extras.Categories != nil {
+		cats = extras.Categories()
+	}
+	blocklist := []string{}
+	if extras.Blocklist != nil {
+		if list := extras.Blocklist(); list != nil {
+			blocklist = list
+		}
+	}
 	var snap *core.StatsSnapshot
 	if stats != nil {
 		s := stats()
 		snap = &s
 	}
 	payload, err := json.Marshal(statusSnapshot{
-		Auto:             dns.Auto,
-		Name:             dns.Name,
-		URL:              dns.URL,
-		RTTMs:            dns.RTTMs,
-		Blocked:          blocked,
-		Mode:             string(extras.Mode),
-		RandomSplit:      extras.RandomSplit,
-		AdBlock:          adBlockOn,
-		AdBlockProbe:     probe,
-		AdBlockAllowlist: allow,
-		Stats:            snap,
+		Auto:              dns.Auto,
+		Name:              dns.Name,
+		URL:               dns.URL,
+		RTTMs:             dns.RTTMs,
+		Blocked:           blocked,
+		Mode:              string(extras.Mode),
+		RandomSplit:       extras.RandomSplit,
+		AdBlock:           adBlockOn,
+		AdBlockProbe:      probe,
+		AdBlockAllowlist:  allow,
+		AdBlockCategories: cats,
+		AdBlockBlocklist:  blocklist,
+		Stats:             snap,
 	})
 	if err != nil {
 		return
@@ -397,6 +438,38 @@ func startStatusEmitter(ctx context.Context, w io.Writer, src statusSource) {
 			statusLine(w, src.DNS(), src.Blocked(), src)
 		}
 	}()
+}
+
+// runRefreshBlocklist downloads the latest ShadowWhisperer lists, applies
+// them for this and every following launch and prints the result as JSON.
+// Offline or on any validation failure the bundled list stays active and the
+// exit code is 1.
+func runRefreshBlocklist(stdout io.Writer) int {
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+	result := core.RefreshBlocklists(ctx, nil)
+	payload, err := json.Marshal(result)
+	if err == nil {
+		fmt.Fprintf(stdout, "[NetMode] BLOCKLIST %s\n", payload)
+	}
+	if result.OK {
+		return 0
+	}
+	return 1
+}
+
+// runRecover clears system proxy/route residue left behind by a crashed
+// previous run (Linux tunnel state/routes/resolv.conf, Windows Wintun routes).
+func runRecover(stdout io.Writer) int {
+	result := recoverSystemState()
+	payload, err := json.Marshal(result)
+	if err == nil {
+		fmt.Fprintf(stdout, "[NetMode] RECOVER %s\n", payload)
+	}
+	if result.Error != "" {
+		return 1
+	}
+	return 0
 }
 
 // runAdBlockProbe checks the embedded blocklist for host without any network

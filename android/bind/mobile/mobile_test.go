@@ -184,3 +184,41 @@ func TestAllowlistAndStatsHelpers(t *testing.T) {
 		t.Fatalf("GetAdBlockAllowlist after clear = %s, want []", got)
 	}
 }
+
+func TestV056AdBlockHelpersWithoutEngine(t *testing.T) {
+	SetDataDir(t.TempDir())
+	cats := SetAdBlockCategoriesJSON(`{"ads":true,"tracking":false,"malware":true}`)
+	if !strings.Contains(cats, `"tracking":false`) || !strings.Contains(cats, `"ads":true`) {
+		t.Fatalf("SetAdBlockCategoriesJSON = %s", cats)
+	}
+	if got := GetAdBlockCategoriesJSON(); !strings.Contains(got, `"tracking":false`) {
+		t.Fatalf("GetAdBlockCategoriesJSON = %s", got)
+	}
+	SetCustomBlocklist("Example.com, bad domain")
+	if got := GetCustomBlocklist(); got != `["example.com"]` {
+		t.Fatalf("GetCustomBlocklist = %s, want [\"example.com\"]", got)
+	}
+	AddCustomBlock("two.example")
+	if got := GetCustomBlocklist(); got != `["example.com","two.example"]` {
+		t.Fatalf("after AddCustomBlock = %s", got)
+	}
+	RemoveCustomBlock("example.com")
+	if got := GetCustomBlocklist(); got != `["two.example"]` {
+		t.Fatalf("after RemoveCustomBlock = %s", got)
+	}
+	SetAdBlockAllowlist("")
+	AddAdBlockAllow("sub.example.org")
+	AddAdBlockAllow("two.example")
+	if got := GetAdBlockAllowlist(); got != `["sub.example.org","two.example"]` {
+		t.Fatalf("allowlist after AddAdBlockAllow = %s", got)
+	}
+	if got := GetBlockedLogJSON(); !strings.Contains(got, `"entries":[]`) || !strings.Contains(got, `"capacity":100`) {
+		t.Fatalf("GetBlockedLogJSON = %s", got)
+	}
+	if got := GetBlocklistStatusJSON(); !strings.Contains(got, `"source":"bundled"`) || !strings.Contains(got, `"total":200118`) {
+		t.Fatalf("GetBlocklistStatusJSON = %s", got)
+	}
+	// Restore defaults so other tests in this package see them.
+	SetAdBlockCategoriesJSON("")
+	SetCustomBlocklist("")
+}
