@@ -1,0 +1,7 @@
+NetMode 0.5.8
+- Plain http:// sites now load through the proxy instead of returning 405 (loopback targets stay blocked to prevent proxy loops)
+- Android widget VPN toggle is isolated in a non-exported receiver so other apps can no longer toggle the VPN
+- DoH now uses the standard RFC 8484 wire format for Cloudflare, Google and Quad9, so real-time DNS switching competes fairly and ECH checks work on every provider
+- Windows auto-update verifies the installer's SHA-256 checksum before running it and deletes the file if it does not match
+- Built-in Korean ad-host supplement (adfit.kakao.com, siape.veta.naver.com, ads-partners.coupang.com) that survives list refreshes; naver.com, kakao.com and coupang.com are never blocked
+- Randomized SNI split timing jitter reduced to sub-millisecond

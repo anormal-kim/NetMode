@@ -43,7 +43,7 @@ except Exception:
     sys.exit(1)
 
 APP_NAME = "NetMode"
-CURRENT_VERSION = "v0.5.7"
+CURRENT_VERSION = "v0.5.8"
 DEFAULT_DOH_URL = "https://cloudflare-dns.com/dns-query"
 RELEASES_API = "https://api.github.com/repos/anormal-kim/NetMode/releases/latest"
 RELEASES_PAGE = "https://github.com/anormal-kim/NetMode/releases"
