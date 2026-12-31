@@ -11,12 +11,12 @@ Android app; the Windows installer is not part of F-Droid.
 | --- | --- |
 | License | MIT (`LICENSE` at the repository root) |
 | App ID / version | `com.netmode.app`, `versionCode 10`, `versionName 0.5.4` |
-| Fastlane metadata | `fastlane/metadata/android/en-US/` (title, short/full description, changelog `9.txt`, `images/icon.png` 512x512) |
+| Fastlane metadata | `fastlane/metadata/android/en-US/` (title, short/full description, changelog `10.txt`, `images/icon.png` 512x512) |
 | Ads / trackers / analytics | None. No ad SDK, no analytics, no crash reporter, no Firebase/Google Play services |
 | Network telemetry | None. No logs are written or uploaded; settings stay in local `SharedPreferences` |
 | Backups | Disabled (`allowBackup="false"`, backup and device-transfer rules exclude everything) |
 | Cleartext traffic | Disabled (`usesCleartextTraffic="false"`) |
-| Release tag | `v0.5.3` created (commit `a44950c`, GitHub Release published) |
+| Release tag | `v0.5.4` created (commit `49021b5`, GitHub Release published) |
 | F-Droid build recipe | Not written yet (draft below) |
 | Reproducible build | Not verified inside F-Droid's buildserver yet |
 
@@ -103,13 +103,13 @@ the GitHub release APK and cannot be installed over it; users switching between
 them have to uninstall once.)
 
 `.github/workflows/android-build.yml` in the repository shows the exact CI
-steps. Draft `fdroiddata` build metadata (the `v0.5.3` git tag exists):
+steps. Draft `fdroiddata` build metadata (the `v0.5.4` git tag exists):
 
 ```yaml
 Builds:
-  - versionName: 0.5.3
-    versionCode: 9
-    commit: v0.5.3
+  - versionName: 0.5.4
+    versionCode: 10
+    commit: v0.5.4
     subdir: android
     sudo:
       - apt-get update
@@ -137,9 +137,9 @@ NDK toolchain its own way and will want `AutoUpdateMode: Version`,
 
 ## Still to do before opening an `fdroiddata` MR
 
-1. **Use the released `v0.5.3` tag** (versionCode 9) for `commit:` and update
+1. **Use the released `v0.5.4` tag** (versionCode 10) for `commit:` and update
    checks — the tag and GitHub Release already exist. Existing releases
-   `v0.3.1`–`v0.5.2` remain untouched.
+   `v0.3.1`–`v0.5.3` remain untouched.
 2. **Write and test the `fdroiddata` recipe** with the `prebuild` step above.
    `golang.org/x/mobile` is pinned to the same commit CI uses; the NDK is
    `27.0.12077973` (CI installs the same version).
