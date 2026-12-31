@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
-  <assemblyIdentity version="0.5.3.0" name="NetMode.app" />
+  <assemblyIdentity version="0.5.4.0" name="NetMode.app" />
 
   <!-- Run as the signed-in user (asInvoker). NetMode never fails to launch when
        Administrator permission is declined; it shows an in-app dialog instead

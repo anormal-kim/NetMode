@@ -131,6 +131,40 @@
     <string name="btn_reset_welcome">ウェルカム画面をリセット</string>
     <string name="link_github">GitHubリポジトリ ↗</string>
 
+    <!-- Protection self-check -->
+    <string name="section_protection">保護</string>
+    <string name="protect_check_subtitle">現在の保護状態をすばやく確認します</string>
+    <string name="protect_check_button">保護をチェック</string>
+    <string name="protect_checking">確認中…</string>
+    <string name="protect_check_title">保護チェック</string>
+    <string name="protect_score_fmt">%1$d / %2$d</string>
+    <string name="protect_status_pass">合格</string>
+    <string name="protect_status_warn">注意</string>
+    <string name="protect_status_fail">不合格</string>
+    <string name="protect_item_dns">暗号化DNS（DoH）</string>
+    <string name="protect_dns_ok_fmt">%1$s が応答 · %2$d ms</string>
+    <string name="protect_dns_ok_nofmt">%1$s が応答</string>
+    <string name="protect_dns_failed">DoH検索に失敗しました</string>
+    <string name="protect_not_connected">未接続</string>
+    <string name="protect_item_sni">SNI保護（分割 / ECH）</string>
+    <string name="protect_sni_split_fmt">SNI分割オン · ランダム分割 %1$s</string>
+    <string name="protect_sni_ech">ECHチェック オン</string>
+    <string name="protect_sni_doh_only">DoHモードはDNSのみ暗号化 — SNI分割かECHを選んでください</string>
+    <string name="protect_on">オン</string>
+    <string name="protect_off">オフ</string>
+    <string name="protect_item_adblock">広告・トラッカー遮断</string>
+    <string name="protect_adblock_ok_fmt">%1$s をローカルで遮断確認</string>
+    <string name="protect_adblock_off">オフ</string>
+    <string name="protect_adblock_nomatch_fmt">ブロックリストが %1$s に一致しません</string>
+    <string name="protect_note_adblock">DNS遮断は別ドメインの広告・トラッカーを遮断し、同一ドメインのページ内広告（ファーストパーティ）は遮断しません。</string>
+    <string name="protect_item_scope">漏洩とトンネルの範囲</string>
+    <string name="protect_scope_tunnel">フルデバイストンネル — すべてのアプリ・ゲーム・QUICを保護</string>
+    <string name="protect_scope_proxy">プロキシ代替 — プロキシ対応アプリのみ保護</string>
+    <string name="protect_scope_disconnected">未接続 — 通信は保護されていません</string>
+    <string name="protect_action_close">閉じる</string>
+    <string name="protect_action_recheck">再チェック</string>
+    <string name="onboarding_subtitle">メニューからいつでも変更できます。</string>
+
     <!-- Feedback -->
     <string name="toast_settings_saved">設定を保存しました</string>
     <string name="error_doh_url">有効なhttp://またはhttps://のDoH URLを入力してください。</string>

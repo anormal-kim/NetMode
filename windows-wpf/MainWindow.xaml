@@ -441,7 +441,8 @@
                                       StrokeLineJoin="Round"
                                       HorizontalAlignment="Center"
                                       Data="M 3.4,10.8 L 12,3.5 L 20.6,10.8 M 5.6,9.3 L 5.6,20.6 L 18.4,20.6 L 18.4,9.3 M 9.9,20.4 L 9.9,14.8 L 14.1,14.8 L 14.1,20.4" />
-                                <TextBlock Text="home"
+                                <TextBlock x:Name="NavHomeLabel"
+                                           Text="home"
                                            Foreground="{DynamicResource OnSkyBrush}"
                                            FontSize="13.5"
                                            FontWeight="SemiBold"
@@ -465,7 +466,8 @@
                                       StrokeEndLineCap="Round"
                                       HorizontalAlignment="Center"
                                       Data="M 4,7 L 20,7 M 4,12 L 20,12 M 4,17 L 20,17" />
-                                <TextBlock Text="menu"
+                                <TextBlock x:Name="NavMenuLabel"
+                                           Text="menu"
                                            Foreground="{DynamicResource OnSkyBrush}"
                                            FontSize="13.5"
                                            FontWeight="SemiBold"
@@ -534,6 +536,33 @@
                                   HorizontalScrollBarVisibility="Disabled"
                                   Padding="18,4,18,24">
                         <StackPanel>
+
+                            <!-- ============ Protection self-check card ============ -->
+                            <Border Background="{DynamicResource CardBrush}"
+                                    BorderBrush="{DynamicResource CardBorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="20"
+                                    Padding="16,16,16,15"
+                                    Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock Text="PROTECTION" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource SlateBrush}" Margin="0,0,0,8" />
+                                    <TextBlock Text="Quick live check of your protection right now"
+                                               FontSize="12.5"
+                                               Foreground="{DynamicResource MutedBrush}"
+                                               TextWrapping="Wrap" />
+                                    <Button x:Name="CheckProtectionButton"
+                                            Content="Check protection"
+                                            Style="{StaticResource PrimaryButtonStyle}"
+                                            Height="44"
+                                            MinHeight="44"
+                                            Margin="0,12,0,0"
+                                            FontSize="14.5"
+                                            VerticalContentAlignment="Center"
+                                            HorizontalContentAlignment="Center"
+                                            FocusVisualStyle="{x:Null}"
+                                            Click="CheckProtectionButton_Click" />
+                                </StackPanel>
+                            </Border>
 
                             <!-- ============ Appearance card ============ -->
                             <Border Background="{DynamicResource CardBrush}"
@@ -655,7 +684,7 @@
                                             <RowDefinition Height="Auto" />
                                         </Grid.RowDefinitions>
                                         <TextBlock Grid.Row="0" Grid.Column="0" Text="Version" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource SlateBrush}" Margin="0,0,14,8" />
-                                        <TextBlock x:Name="AboutVersionText" Grid.Row="0" Grid.Column="1" Text="v0.5.3" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource NavyInkBrush}" Margin="0,0,0,8" />
+                                        <TextBlock x:Name="AboutVersionText" Grid.Row="0" Grid.Column="1" Text="v0.5.4" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource NavyInkBrush}" Margin="0,0,0,8" />
                                         <TextBlock Grid.Row="1" Grid.Column="0" Text="Privacy" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource SlateBrush}" Margin="0,0,14,0" />
                                         <TextBlock Grid.Row="1" Grid.Column="1" Text="No browsing logs are saved to disk. Only your app settings are stored, in your user config folder." FontSize="12.5" Foreground="{DynamicResource NavyInkBrush}" TextWrapping="Wrap" />
                                     </Grid>
@@ -1042,6 +1071,9 @@
                         Style="{StaticResource NavyCtaStyle}"
                         FocusVisualStyle="{x:Null}"
                         MinWidth="280"
+                        MinHeight="68"
+                        Padding="32,14,32,14"
+                        VerticalContentAlignment="Center"
                         HorizontalAlignment="Right"
                         Click="LetsGoButton_Click" />
             </Grid>
@@ -1060,7 +1092,7 @@
                            HorizontalAlignment="Center"
                            TextAlignment="Center" />
                 <TextBlock x:Name="LangStepSubtitle"
-                           Text="You can change this anytime in Advanced options."
+                           Text="You can change this anytime in Menu."
                            FontSize="13.5"
                            Foreground="{DynamicResource MutedBrush}"
                            HorizontalAlignment="Center"
@@ -1099,7 +1131,12 @@
                         Click="LangOption_Click" />
                 <Button x:Name="LangContinueButton"
                         Content="Continue"
-                        Height="56"
+                        Height="64"
+                        MinHeight="64"
+                        Padding="28,10,28,10"
+                        FontSize="19"
+                        VerticalContentAlignment="Center"
+                        HorizontalContentAlignment="Center"
                         Margin="0,22,0,0"
                         Style="{StaticResource NavyCtaStyle}"
                         FocusVisualStyle="{x:Null}"

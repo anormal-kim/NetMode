@@ -279,6 +279,40 @@ func (e *Engine) RefreshAutoDNS() {
 	e.resolver.RefreshAutoDNS(context.Background())
 }
 
+// ResetAndRace forgets the sticky DNS winner and every pooled DoH connection,
+// then races (or re-warms) the resolver on the current network. Call it when
+// the underlying network changes.
+func (e *Engine) ResetAndRace() {
+	if e == nil || e.resolver == nil {
+		return
+	}
+	e.resolver.ResetAndRace(context.Background())
+}
+
+// ProbeDNS resolves host once over the network through the tunnel's DoH
+// resolver and returns the active resolver status. It is a live health check
+// used by the protection self-check.
+func (e *Engine) ProbeDNS(ctx context.Context, host string) (core.DNSStatus, error) {
+	if e == nil || e.resolver == nil {
+		return core.DNSStatus{RTTMs: -1}, errors.New("no DoH resolver")
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	return e.resolver.Probe(ctx, host, core.TypeA)
+}
+
+// AdBlockEnabled reports whether the tunnel's ad/tracker blocker is on.
+func (e *Engine) AdBlockEnabled() bool {
+	return e != nil && e.blocker != nil && e.blocker.Enabled()
+}
+
+// AdBlockProbe reports whether host is blocked right now (blocker enabled and
+// covered by the embedded list) without changing the blocked counter.
+func (e *Engine) AdBlockProbe(host string) bool {
+	return e != nil && e.blocker != nil && e.blocker.Match(host)
+}
+
 // noteError keeps the most recent short error for in-memory diagnostics.
 func (e *Engine) noteError(format string, args ...any) {
 	msg := fmt.Sprintf(format, args...)

@@ -425,3 +425,132 @@ func RefreshAutoDNS() {
 		p.RefreshAutoDNS(context.Background())
 	}
 }
+
+// ResetAndRaceDNS drops the remembered fastest resolver, its RTT and every
+// pooled DoH connection, then races the built-in resolvers again from scratch.
+// Android calls it when the underlying network changes (Wi-Fi <-> mobile data)
+// so no stale winner, stale latency or dead socket from the previous network
+// survives. Call it from a background thread.
+func ResetAndRaceDNS() {
+	tunnelMu.Lock()
+	engine := tunnelEngine
+	tunnelRunning := tunnelRunning
+	tunnelMu.Unlock()
+	if tunnelRunning && engine != nil {
+		engine.ResetAndRace()
+		return
+	}
+	mu.Lock()
+	p := activeProxy
+	mu.Unlock()
+	if p != nil {
+		p.ResetAndRace(context.Background())
+	}
+}
+
+// dnsProbeResult is the JSON payload returned by ProbeDNS.
+type dnsProbeResult struct {
+	OK    bool   `json:"ok"`
+	Host  string `json:"host"`
+	Auto  bool   `json:"auto"`
+	Name  string `json:"name"`
+	URL   string `json:"url"`
+	RTTMs int64  `json:"rtt_ms"`
+	Error string `json:"error,omitempty"`
+}
+
+// ProbeDNS performs one live DoH lookup (bypassing the TTL cache) through the
+// running engine and returns a JSON object with the result and the active
+// resolver: {"ok":true,"host":"example.com","auto":true,"name":"Cloudflare",
+// "url":"https://...","rtt_ms":9}. With no engine running or a failed lookup
+// ok is false. It is used by the in-app protection self-check; nothing is
+// logged or persisted.
+func ProbeDNS() string {
+	const probeHost = "example.com"
+	tunnelMu.Lock()
+	engine := tunnelEngine
+	tunnelRunning := tunnelRunning
+	tunnelMu.Unlock()
+	mu.Lock()
+	p := activeProxy
+	mu.Unlock()
+
+	result := dnsProbeResult{Host: probeHost, RTTMs: -1}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+
+	var status core.DNSStatus
+	var err error
+	switch {
+	case tunnelRunning && engine != nil:
+		status, err = engine.ProbeDNS(ctx, probeHost)
+	case p != nil:
+		status, err = p.ProbeDNS(ctx, probeHost)
+	default:
+		err = errors.New("not connected")
+	}
+	if err != nil {
+		result.Error = err.Error()
+	} else {
+		result.OK = true
+	}
+	result.Auto = status.Auto
+	result.Name = status.Name
+	result.URL = status.URL
+	result.RTTMs = status.RTTMs
+	out, mErr := json.Marshal(result)
+	if mErr != nil {
+		return "{}"
+	}
+	return string(out)
+}
+
+// adblockProbeResult is the JSON payload returned by ProbeAdBlock.
+type adblockProbeResult struct {
+	Host    string `json:"host"`
+	Running bool   `json:"running"`
+	Enabled bool   `json:"enabled"`
+	Match   bool   `json:"match"`
+	Blocked bool   `json:"blocked"`
+	Domains int    `json:"domains"`
+}
+
+// ProbeAdBlock runs a purely local ad-block self-check for host (defaulting to
+// the built-in probe ad domain): it reports whether the embedded blocklist
+// covers the domain, whether the active blocker is switched on, and whether it
+// would block the domain right now. No network traffic is generated and the
+// blocked counter is not touched. Returns a JSON object; nothing is logged or
+// persisted.
+func ProbeAdBlock(host string) string {
+	if host == "" {
+		host = core.AdBlockProbeDomain
+	}
+	tunnelMu.Lock()
+	engine := tunnelEngine
+	tunnelRunning := tunnelRunning
+	tunnelMu.Unlock()
+	mu.Lock()
+	p := activeProxy
+	mu.Unlock()
+
+	result := adblockProbeResult{Host: host, Domains: core.BlocklistSize()}
+	switch {
+	case tunnelRunning && engine != nil:
+		result.Running = true
+		result.Enabled = engine.AdBlockEnabled()
+		result.Match = core.BlocklistMatch(host)
+		result.Blocked = engine.AdBlockProbe(host)
+	case p != nil:
+		result.Running = true
+		result.Enabled = p.AdBlockEnabled()
+		result.Match = core.BlocklistMatch(host)
+		result.Blocked = p.AdBlockProbe(host)
+	default:
+		result.Match = core.BlocklistMatch(host)
+	}
+	out, err := json.Marshal(result)
+	if err != nil {
+		return "{}"
+	}
+	return string(out)
+}

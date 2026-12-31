@@ -1,10 +1,10 @@
 # Third-Party Notices
 
-NetMode (v0.5.3) is distributed under the MIT License (see `LICENSE`). This
+NetMode (v0.5.4) is distributed under the MIT License (see `LICENSE`). This
 file lists every third-party component that is linked into, bundled with, or
 served by NetMode, together with its license and attribution.
 
-## License audit summary (v0.5.3)
+## License audit summary (v0.5.4)
 
 **No GPL, AGPL, LGPL, or non-commercial (NC) licensed code is linked into or
 bundled with any NetMode binary or package.**
@@ -63,7 +63,7 @@ itself (clause 3.e).
 
 ### Built-in ad & tracker blocklist (`ShadowWhisperer/BlockLists`, Unlicense)
 
-NetMode v0.5.3 embeds a deduplicated, gzip-compressed snapshot of the
+NetMode v0.5.4 embeds a deduplicated, gzip-compressed snapshot of the
 **ShadowWhisperer BlockLists** `Ads`, `Tracking`, `Malware` and `Scam` lists as
 `core/data/blocklist.txt.gz` (matched by NetMode's own MIT-licensed Go engine in
 `core/adblock.go`, zero external dependencies).

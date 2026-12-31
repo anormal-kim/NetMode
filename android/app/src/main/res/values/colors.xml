@@ -61,4 +61,7 @@
     <color name="line_accent">#3DF56D</color>
     <color name="line_glow_idle">#FFFFFF</color>
     <color name="line_glow_connecting">#D9FFE6</color>
+    <color name="protect_pass">#0F8A41</color>
+    <color name="protect_warn">#B26A00</color>
+    <color name="protect_fail">#C33A3A</color>
 </resources>

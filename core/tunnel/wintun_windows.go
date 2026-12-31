@@ -3,6 +3,7 @@
 package tunnel
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -79,6 +80,21 @@ func (t *WindowsTunnel) BlockedCount() int64 { return t.engine.BlockedCount() }
 
 // RefreshAutoDNS forces one race across the built-in DoH pool.
 func (t *WindowsTunnel) RefreshAutoDNS() { t.engine.RefreshAutoDNS() }
+
+// ResetAndRace forgets the sticky DNS winner and idle DoH connections, then
+// races again on the current network.
+func (t *WindowsTunnel) ResetAndRace() { t.engine.ResetAndRace() }
+
+// ProbeDNS resolves host once over the network through the tunnel's resolver.
+func (t *WindowsTunnel) ProbeDNS(ctx context.Context, host string) (core.DNSStatus, error) {
+	return t.engine.ProbeDNS(ctx, host)
+}
+
+// AdBlockEnabled reports whether the tunnel's ad/tracker blocker is on.
+func (t *WindowsTunnel) AdBlockEnabled() bool { return t.engine.AdBlockEnabled() }
+
+// AdBlockProbe reports whether host is blocked right now.
+func (t *WindowsTunnel) AdBlockProbe(host string) bool { return t.engine.AdBlockProbe(host) }
 
 // Interface returns the Wintun adapter alias in use.
 func (t *WindowsTunnel) Interface() string {

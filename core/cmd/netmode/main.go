@@ -10,9 +10,11 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"os"
 	"os/signal"
 	"runtime/debug"
+	"sort"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -22,7 +24,7 @@ import (
 	"github.com/anormal-kim/NetMode/core"
 )
 
-const usageText = `NetMode v0.5.3 - mode-selectable network utility (local HTTP CONNECT proxy / full-device TUN tunnel)
+const usageText = `NetMode v0.5.4 - mode-selectable network utility (local HTTP CONNECT proxy / full-device TUN tunnel)
 
 On Windows, NetMode.exe (the desktop app) launches this proxy engine automatically.
 Run netmode from a console to use the proxy directly with the options below.
@@ -46,6 +48,7 @@ Options:
   --split-delay-ms int     Delay between split segments in milliseconds (default 1)
   --tunnel                 Route all device traffic through a full-device TUN tunnel (fallback: HTTP proxy)
   --check string           Inspect DNS (A/AAAA) and HTTPS/ECH support for a domain, then exit
+  --adblock-probe string   Check the embedded blocklist for a domain locally (exit 0 = blocked, 1 = not listed)
   --headless               Accepted for v0.2 compatibility; the console proxy is always the mode
   --gui                    Accepted for v0.2 compatibility; the desktop UI is now NetMode.exe
   --no-update-check        Skip the GitHub latest-release check on launch
@@ -103,6 +106,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	randomSplitFlag := fs.Bool("random-split", true, "")
 	adBlockFlag := fs.Bool("adblock", true, "")
 	checkFlag := fs.String("check", "", "")
+	adBlockProbeFlag := fs.String("adblock-probe", "", "")
 	noUpdateCheckFlag := fs.Bool("no-update-check", false, "")
 	tunnelFlag := fs.Bool("tunnel", false, "")
 	headlessFlag := fs.Bool("headless", false, "")
@@ -157,6 +161,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runCheck(stdout, cfg.DoHURL, domain)
 	}
 
+	if host := strings.TrimSpace(*adBlockProbeFlag); host != "" {
+		return runAdBlockProbe(stdout, host)
+	}
+
 	out := &syncWriter{w: stdout}
 
 	if *tunnelFlag {
@@ -190,11 +198,18 @@ func run(args []string, stdout, stderr io.Writer) int {
 	// Emit one JSON status line per second so the desktop apps can show the
 	// live winning DNS resolver and the blocked counter. The status line is
 	// local stdout only; nothing is logged or persisted.
-	startStatusEmitter(ctx, out,
-		func() core.DNSStatus { return p.DNSStatus() },
-		func() int64 { return p.BlockedCount() },
-		func() { p.RefreshAutoDNS(ctx) },
-	)
+	startStatusEmitter(ctx, out, statusSource{
+		DNS:          func() core.DNSStatus { return p.DNSStatus() },
+		Blocked:      func() int64 { return p.BlockedCount() },
+		Refresh:      func() { p.RefreshAutoDNS(ctx) },
+		ResetAndRace: func() { p.ResetAndRace(ctx) },
+		Extras: statusExtras{
+			Mode:         cfg.Mode,
+			RandomSplit:  cfg.RandomSplit,
+			AdBlockOn:    p.AdBlockEnabled,
+			AdBlockProbe: embeddedAdBlockProbe,
+		},
+	})
 
 	if err := p.ListenAndServe(ctx); err != nil {
 		fmt.Fprintf(stderr, "[NetMode] Proxy error: %v\n", err)
@@ -208,22 +223,61 @@ func run(args []string, stdout, stderr io.Writer) int {
 // statusSnapshot is the JSON payload of the "[NetMode] STATUS {...}" stdout
 // line consumed by the Windows and Linux desktop apps.
 type statusSnapshot struct {
-	Auto    bool   `json:"auto"`
-	Name    string `json:"name"`
-	URL     string `json:"url"`
-	RTTMs   int64  `json:"rtt_ms"`
-	Blocked int64  `json:"blocked"`
+	Auto         bool   `json:"auto"`
+	Name         string `json:"name"`
+	URL          string `json:"url"`
+	RTTMs        int64  `json:"rtt_ms"`
+	Blocked      int64  `json:"blocked"`
+	Mode         string `json:"mode"`
+	RandomSplit  bool   `json:"random_split"`
+	AdBlock      bool   `json:"ad_block"`
+	AdBlockProbe bool   `json:"ad_block_probe"`
+}
+
+// statusExtras carries the self-check fields included in every status line.
+type statusExtras struct {
+	Mode         core.Mode
+	RandomSplit  bool
+	AdBlockOn    func() bool
+	AdBlockProbe func() bool
+}
+
+// statusSource bundles the live callbacks the status emitter reads.
+type statusSource struct {
+	DNS          func() core.DNSStatus
+	Blocked      func() int64
+	Refresh      func()
+	ResetAndRace func()
+	Extras       statusExtras
+}
+
+// embeddedAdBlockProbe reports whether the embedded blocklist covers the
+// probe ad domain. It is a local lookup with no network traffic.
+func embeddedAdBlockProbe() bool {
+	return core.BlocklistMatch(core.AdBlockProbeDomain)
 }
 
 // writeStatusLine prints one machine-readable status line. The GUI apps parse
 // the JSON after the "[NetMode] STATUS " prefix; humans can ignore it.
-func writeStatusLine(w io.Writer, dns core.DNSStatus, blocked int64) {
+func writeStatusLine(w io.Writer, dns core.DNSStatus, blocked int64, extras statusExtras) {
+	adBlockOn := false
+	if extras.AdBlockOn != nil {
+		adBlockOn = extras.AdBlockOn()
+	}
+	probe := false
+	if extras.AdBlockProbe != nil {
+		probe = extras.AdBlockProbe()
+	}
 	payload, err := json.Marshal(statusSnapshot{
-		Auto:    dns.Auto,
-		Name:    dns.Name,
-		URL:     dns.URL,
-		RTTMs:   dns.RTTMs,
-		Blocked: blocked,
+		Auto:         dns.Auto,
+		Name:         dns.Name,
+		URL:          dns.URL,
+		RTTMs:        dns.RTTMs,
+		Blocked:      blocked,
+		Mode:         string(extras.Mode),
+		RandomSplit:  extras.RandomSplit,
+		AdBlock:      adBlockOn,
+		AdBlockProbe: probe,
 	})
 	if err != nil {
 		return
@@ -231,16 +285,49 @@ func writeStatusLine(w io.Writer, dns core.DNSStatus, blocked int64) {
 	fmt.Fprintf(w, "[NetMode] STATUS %s\n", payload)
 }
 
+// networkSignature summarizes the up, non-loopback interfaces and their
+// addresses. A change means the underlying network switched (for example
+// Wi-Fi to mobile data or a new adapter came up).
+func networkSignature() string {
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		return ""
+	}
+	var b strings.Builder
+	for _, iface := range ifaces {
+		if iface.Flags&net.FlagLoopback != 0 || iface.Flags&net.FlagUp == 0 {
+			continue
+		}
+		addrs, err := iface.Addrs()
+		if err != nil {
+			continue
+		}
+		list := make([]string, 0, len(addrs))
+		for _, a := range addrs {
+			list = append(list, a.String())
+		}
+		sort.Strings(list)
+		b.WriteString(iface.Name)
+		b.WriteByte('=')
+		b.WriteString(strings.Join(list, ","))
+		b.WriteByte(';')
+	}
+	return b.String()
+}
+
 // startStatusEmitter prints a status line every second and, while real-time
 // DNS switching is on, re-races the built-in resolvers in the background so
 // the active resolver follows the fastest one live (same cadence as Android).
-func startStatusEmitter(ctx context.Context, w io.Writer, dns func() core.DNSStatus, blocked func() int64, refresh func()) {
+// When the machine's network interfaces change, it drops the stale winner and
+// pooled DoH sockets and re-races immediately on the new network.
+func startStatusEmitter(ctx context.Context, w io.Writer, src statusSource) {
 	go func() {
-		writeStatusLine(w, dns(), blocked())
+		writeStatusLine(w, src.DNS(), src.Blocked(), src.Extras)
 		ticker := time.NewTicker(time.Second)
 		defer ticker.Stop()
 		var refreshing atomic.Bool
 		tick := 0
+		lastNetwork := networkSignature()
 		for {
 			select {
 			case <-ctx.Done():
@@ -248,16 +335,48 @@ func startStatusEmitter(ctx context.Context, w io.Writer, dns func() core.DNSSta
 			case <-ticker.C:
 			}
 			tick++
-			status := dns()
-			if status.Auto && refresh != nil && tick%2 == 0 && refreshing.CompareAndSwap(false, true) {
+			if sig := networkSignature(); sig != lastNetwork {
+				lastNetwork = sig
+				if refreshing.CompareAndSwap(false, true) {
+					go func() {
+						defer refreshing.Store(false)
+						if src.ResetAndRace != nil {
+							src.ResetAndRace()
+						} else if src.Refresh != nil {
+							src.Refresh()
+						}
+					}()
+				}
+				continue
+			}
+			status := src.DNS()
+			if status.Auto && src.Refresh != nil && tick%2 == 0 && refreshing.CompareAndSwap(false, true) {
 				go func() {
 					defer refreshing.Store(false)
-					refresh()
+					src.Refresh()
 				}()
 			}
-			writeStatusLine(w, dns(), blocked())
+			writeStatusLine(w, src.DNS(), src.Blocked(), src.Extras)
 		}
 	}()
+}
+
+// runAdBlockProbe checks the embedded blocklist for host without any network
+// access. It exits 0 when the domain is blocked and 1 when it is not listed.
+func runAdBlockProbe(stdout io.Writer, host string) int {
+	blocked := core.ProbeBlocklist(host)
+	payload, err := json.Marshal(struct {
+		Host    string `json:"host"`
+		Blocked bool   `json:"blocked"`
+		Domains int    `json:"domains"`
+	}{Host: host, Blocked: blocked, Domains: core.BlocklistSize()})
+	if err == nil {
+		fmt.Fprintf(stdout, "[NetMode] ADBLOCK %s\n", payload)
+	}
+	if blocked {
+		return 0
+	}
+	return 1
 }
 
 // syncWriter serializes writes to stdout so proxy logs and the asynchronous

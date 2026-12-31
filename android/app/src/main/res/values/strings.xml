@@ -131,6 +131,40 @@
     <string name="btn_reset_welcome">Reset Welcome Screen</string>
     <string name="link_github">GitHub repository ↗</string>
 
+    <!-- Protection self-check -->
+    <string name="section_protection">PROTECTION</string>
+    <string name="protect_check_subtitle">Quick live check of your protection right now</string>
+    <string name="protect_check_button">Check protection</string>
+    <string name="protect_checking">Checking…</string>
+    <string name="protect_check_title">Protection check</string>
+    <string name="protect_score_fmt">%1$d / %2$d</string>
+    <string name="protect_status_pass">PASS</string>
+    <string name="protect_status_warn">WARN</string>
+    <string name="protect_status_fail">FAIL</string>
+    <string name="protect_item_dns">Encrypted DNS (DoH)</string>
+    <string name="protect_dns_ok_fmt">%1$s answered · %2$d ms</string>
+    <string name="protect_dns_ok_nofmt">%1$s answered</string>
+    <string name="protect_dns_failed">DoH lookup failed</string>
+    <string name="protect_not_connected">Not connected</string>
+    <string name="protect_item_sni">SNI protection (Split / ECH)</string>
+    <string name="protect_sni_split_fmt">SNI Split on · random split %1$s</string>
+    <string name="protect_sni_ech">ECH check on</string>
+    <string name="protect_sni_doh_only">DoH mode encrypts DNS only — pick SNI Split or ECH</string>
+    <string name="protect_on">on</string>
+    <string name="protect_off">off</string>
+    <string name="protect_item_adblock">Ad &amp; tracker blocking</string>
+    <string name="protect_adblock_ok_fmt">%1$s blocked locally</string>
+    <string name="protect_adblock_off">Turned off</string>
+    <string name="protect_adblock_nomatch_fmt">Blocklist did not match %1$s</string>
+    <string name="protect_note_adblock">DNS blocking blocks separate ad/tracker domains, not same-domain/first-party page overlays.</string>
+    <string name="protect_item_scope">Leak &amp; tunnel scope</string>
+    <string name="protect_scope_tunnel">Full-device tunnel — every app, game and QUIC is covered</string>
+    <string name="protect_scope_proxy">Proxy fallback — only apps that use the proxy are covered</string>
+    <string name="protect_scope_disconnected">Not connected — traffic is not protected</string>
+    <string name="protect_action_close">Close</string>
+    <string name="protect_action_recheck">Re-check</string>
+    <string name="onboarding_subtitle">You can change this anytime in Menu.</string>
+
     <!-- Feedback -->
     <string name="toast_settings_saved">Settings saved</string>
     <string name="error_doh_url">Enter a valid http:// or https:// DoH URL.</string>

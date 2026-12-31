@@ -1,6 +1,8 @@
 package mobile
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -81,4 +83,46 @@ func TestStartStopLifecycle(t *testing.T) {
 		t.Fatalf("restart: %v", err)
 	}
 	Stop()
+}
+
+func TestProbeHelpersWithoutEngine(t *testing.T) {
+	Stop()
+	StopTunnel()
+
+	rawDNS := ProbeDNS()
+	if !strings.Contains(rawDNS, `"ok":false`) {
+		t.Fatalf("ProbeDNS without engine = %s, want ok=false", rawDNS)
+	}
+	rawAd := ProbeAdBlock("")
+	if !strings.Contains(rawAd, `"match":true`) || !strings.Contains(rawAd, `"running":false`) {
+		t.Fatalf("ProbeAdBlock without engine = %s, want local match with running=false", rawAd)
+	}
+	// Must be a safe no-op when nothing is running.
+	ResetAndRaceDNS()
+}
+
+func TestProbeHelpersWithRunningProxy(t *testing.T) {
+	Stop()
+	StopTunnel()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/dns-json")
+		_, _ = w.Write([]byte(`{"Status":0,"Answer":[{"name":"example.com","type":1,"ttl":60,"data":"203.0.113.5"}]}`))
+	}))
+	defer srv.Close()
+
+	if err := Start("doh", "127.0.0.1:0", srv.URL+"/dns-query", DefaultSplitSize(), DefaultSplitDelayMs(), false, true, true, nil); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	defer Stop()
+
+	rawDNS := ProbeDNS()
+	if !strings.Contains(rawDNS, `"ok":true`) || !strings.Contains(rawDNS, `"rtt_ms":`) {
+		t.Fatalf("ProbeDNS with running proxy = %s, want ok:true with rtt", rawDNS)
+	}
+	rawAd := ProbeAdBlock("")
+	if !strings.Contains(rawAd, `"running":true`) || !strings.Contains(rawAd, `"blocked":true`) {
+		t.Fatalf("ProbeAdBlock with running proxy = %s, want running and blocked true", rawAd)
+	}
+	ResetAndRaceDNS()
 }

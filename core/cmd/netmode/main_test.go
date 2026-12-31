@@ -25,8 +25,8 @@ func TestRunVersion(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit code = %d, want 0", code)
 	}
-	if strings.TrimSpace(out) != "NetMode v0.5.3" {
-		t.Errorf("stdout = %q, want NetMode v0.5.3", out)
+	if strings.TrimSpace(out) != "NetMode v0.5.4" {
+		t.Errorf("stdout = %q, want NetMode v0.5.4", out)
 	}
 	if errOut != "" {
 		t.Errorf("stderr = %q, want empty", errOut)
@@ -305,5 +305,66 @@ func TestNotifyUpdateStaysQuiet(t *testing.T) {
 				t.Error("showUpdatePrompt must not be called when there is no newer release")
 			}
 		})
+	}
+}
+
+func TestRunAdBlockProbe(t *testing.T) {
+	code, out, errOut := runCLI("--adblock-probe", core.AdBlockProbeDomain)
+	if code != 0 {
+		t.Fatalf("exit code = %d, want 0 (blocked)", code)
+	}
+	if !strings.Contains(out, `"blocked":true`) {
+		t.Errorf("stdout = %q, want blocked:true", out)
+	}
+	if strings.TrimSpace(errOut) != "" {
+		t.Errorf("stderr = %q, want empty", errOut)
+	}
+
+	code, out, _ = runCLI("--adblock-probe", "example.com")
+	if code != 1 {
+		t.Fatalf("exit code = %d, want 1 (not listed)", code)
+	}
+	if !strings.Contains(out, `"blocked":false`) {
+		t.Errorf("stdout = %q, want blocked:false", out)
+	}
+}
+
+func TestWriteStatusLineIncludesSelfCheckFields(t *testing.T) {
+	var buf bytes.Buffer
+	writeStatusLine(&buf, core.DNSStatus{
+		Auto:  true,
+		Name:  "Cloudflare",
+		URL:   "https://cloudflare-dns.com/dns-query",
+		RTTMs: 9,
+	}, 3, statusExtras{
+		Mode:         core.ModeSplit,
+		RandomSplit:  true,
+		AdBlockOn:    func() bool { return true },
+		AdBlockProbe: func() bool { return true },
+	})
+	line := strings.TrimSpace(buf.String())
+	const prefix = "[NetMode] STATUS "
+	if !strings.HasPrefix(line, prefix) {
+		t.Fatalf("status line = %q, want prefix %q", line, prefix)
+	}
+	var got statusSnapshot
+	if err := json.Unmarshal([]byte(line[len(prefix):]), &got); err != nil {
+		t.Fatalf("status JSON: %v (%q)", err, line)
+	}
+	if got.Name != "Cloudflare" || got.RTTMs != 9 || got.Blocked != 3 {
+		t.Errorf("DNS fields = %+v", got)
+	}
+	if got.Mode != "split" || !got.RandomSplit || !got.AdBlock || !got.AdBlockProbe {
+		t.Errorf("self-check fields = %+v, want split/random_split/ad_block/ad_block_probe true", got)
+	}
+}
+
+func TestNetworkSignatureIsStable(t *testing.T) {
+	first := networkSignature()
+	if first == "" {
+		t.Skip("no interfaces reported in this environment")
+	}
+	if second := networkSignature(); second != first {
+		t.Fatalf("networkSignature changed without a network change")
 	}
 }

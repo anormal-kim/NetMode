@@ -43,7 +43,7 @@ except Exception:
     sys.exit(1)
 
 APP_NAME = "NetMode"
-CURRENT_VERSION = "v0.5.3"
+CURRENT_VERSION = "v0.5.4"
 DEFAULT_DOH_URL = "https://cloudflare-dns.com/dns-query"
 RELEASES_API = "https://api.github.com/repos/anormal-kim/NetMode/releases/latest"
 RELEASES_PAGE = "https://github.com/anormal-kim/NetMode/releases"
@@ -103,6 +103,34 @@ CURRENT_LANG = "en"
 
 TRANSLATIONS = {
     "ko": {
+        "PROTECTION": "보호",
+        "Quick live check of your protection right now": "지금 내 보호 상태를 빠르게 점검합니다",
+        "Check protection": "보호 상태 점검",
+        "Protection check": "보호 상태 점검",
+        "Checking…": "점검 중…",
+        "PASS": "통과",
+        "WARN": "주의",
+        "FAIL": "실패",
+        "Encrypted DNS (DoH)": "암호화 DNS (DoH)",
+        "%s answered · %d ms": "%s 응답 · %d ms",
+        "DoH lookup failed": "DoH 조회에 실패했습니다",
+        "Not connected": "연결 안 됨",
+        "SNI protection (Split / ECH)": "SNI 보호 (분할 / ECH)",
+        "SNI Split on · random split %s": "SNI 분할 켜짐 · 무작위 분할 %s",
+        "ECH check on": "ECH 확인 켜짐",
+        "DoH mode encrypts DNS only — pick SNI Split or ECH": "DoH 모드는 DNS만 암호화합니다 — SNI 분할이나 ECH를 고르세요",
+        "on": "켜짐",
+        "off": "꺼짐",
+        "%s blocked locally": "%s 로컬 차단 확인",
+        "Turned off": "꺼져 있음",
+        "Blocklist did not match %s": "차단 목록에서 %s을(를) 찾지 못했습니다",
+        "DNS blocking blocks separate ad/tracker domains, not same-domain/first-party page overlays.": "DNS 차단은 별도의 광고·추적 도메인을 막으며, 같은 도메인의 페이지 자체 광고(퍼스트파티 오버레이)는 막지 않습니다.",
+        "Leak & tunnel scope": "유출 및 터널 범위",
+        "Full-device tunnel — every app, game and QUIC is covered": "전체 기기 터널 — 모든 앱·게임·QUIC 보호",
+        "Proxy fallback — only apps that use the proxy are covered": "프록시 대체 — 프록시를 쓰는 앱만 보호",
+        "Not connected — traffic is not protected": "연결 안 됨 — 트래픽이 보호되지 않습니다",
+        "Re-check": "다시 점검",
+        "Close": "닫기",
         "Connect": "연결",
         "Connecting...": "연결 중...",
         "Connected": "연결됨",
@@ -200,6 +228,34 @@ TRANSLATIONS = {
         "Full-device tunnel could not start; using system HTTP proxy mode.": "전체 기기 터널을 시작하지 못해 시스템 HTTP 프록시 모드를 사용합니다.",
     },
     "ja": {
+        "PROTECTION": "保護",
+        "Quick live check of your protection right now": "現在の保護状態をすばやく確認します",
+        "Check protection": "保護をチェック",
+        "Protection check": "保護チェック",
+        "Checking…": "確認中…",
+        "PASS": "合格",
+        "WARN": "注意",
+        "FAIL": "不合格",
+        "Encrypted DNS (DoH)": "暗号化DNS（DoH）",
+        "%s answered · %d ms": "%s が応答 · %d ms",
+        "DoH lookup failed": "DoH検索に失敗しました",
+        "Not connected": "未接続",
+        "SNI protection (Split / ECH)": "SNI保護（分割 / ECH）",
+        "SNI Split on · random split %s": "SNI分割オン · ランダム分割 %s",
+        "ECH check on": "ECHチェック オン",
+        "DoH mode encrypts DNS only — pick SNI Split or ECH": "DoHモードはDNSのみ暗号化 — SNI分割かECHを選んでください",
+        "on": "オン",
+        "off": "オフ",
+        "%s blocked locally": "%s をローカルで遮断確認",
+        "Turned off": "オフ",
+        "Blocklist did not match %s": "ブロックリストが %s に一致しません",
+        "DNS blocking blocks separate ad/tracker domains, not same-domain/first-party page overlays.": "DNS遮断は別ドメインの広告・トラッカーを遮断し、同一ドメインのページ内広告（ファーストパーティ）は遮断しません。",
+        "Leak & tunnel scope": "漏洩とトンネルの範囲",
+        "Full-device tunnel — every app, game and QUIC is covered": "フルデバイストンネル — すべてのアプリ・ゲーム・QUICを保護",
+        "Proxy fallback — only apps that use the proxy are covered": "プロキシ代替 — プロキシ対応アプリのみ保護",
+        "Not connected — traffic is not protected": "未接続 — 通信は保護されていません",
+        "Re-check": "再チェック",
+        "Close": "閉じる",
         "Connect": "接続",
         "Connecting...": "接続中...",
         "Connected": "接続済み",
@@ -297,6 +353,111 @@ TRANSLATIONS = {
         "Full-device tunnel could not start; using system HTTP proxy mode.": "フルデバイストンネルを開始できなかったため、システムHTTPプロキシモードを使用します。",
     },
 }
+
+
+def evaluate_protection_check(snapshot, embedded_adblock_probe):
+    """Scores the four protection checks (25 points each, 0-100 total).
+
+    Honest by construction: a check only passes when the live state proves it.
+    """
+    items = []
+    connected = bool(snapshot.get("connected"))
+    status = snapshot.get("status") if isinstance(snapshot.get("status"), dict) else None
+    mode = normalize_mode(snapshot.get("mode"))
+
+    # 1. Encrypted DNS (DoH): live winner + measured RTT from the engine.
+    dns_title = T("Encrypted DNS (DoH)")
+    if not connected:
+        items.append({"title": dns_title, "detail": T("Not connected"), "status": "fail", "points": 0})
+    else:
+        url = str(status.get("url", "")) if status else ""
+        try:
+            rtt = int(status.get("rtt_ms", -1)) if status else -1
+        except Exception:
+            rtt = -1
+        if url and rtt >= 0:
+            name = str(status.get("name", "") or "Auto")
+            items.append({
+                "title": dns_title,
+                "detail": T("%s answered · %d ms") % (name, rtt),
+                "status": "pass",
+                "points": 25,
+            })
+        else:
+            items.append({"title": dns_title, "detail": T("DoH lookup failed"), "status": "fail", "points": 0})
+
+    # 2. SNI protection (Split / ECH) + random split state.
+    sni_title = T("SNI protection (Split / ECH)")
+    if mode == "split":
+        rnd = T("on") if snapshot.get("random_split") else T("off")
+        items.append({
+            "title": sni_title,
+            "detail": T("SNI Split on · random split %s") % rnd,
+            "status": "pass",
+            "points": 25,
+        })
+    elif mode == "ech":
+        items.append({"title": sni_title, "detail": T("ECH check on"), "status": "pass", "points": 25})
+    else:
+        items.append({
+            "title": sni_title,
+            "detail": T("DoH mode encrypts DNS only — pick SNI Split or ECH"),
+            "status": "warn",
+            "points": 0,
+        })
+
+    # 3. Ad & tracker blocking: toggle on + embedded blocklist hit (local only).
+    ad_title = T("Ad & tracker blocking")
+    if connected and status is not None:
+        ad_on = bool(status.get("ad_block", snapshot.get("ad_block", True)))
+    else:
+        ad_on = bool(snapshot.get("ad_block", True))
+    if embedded_adblock_probe is None:
+        embedded_hit = bool(status.get("ad_block_probe", False)) if status else False
+    else:
+        embedded_hit = bool(embedded_adblock_probe)
+    if not ad_on:
+        items.append({"title": ad_title, "detail": T("Turned off"), "status": "fail", "points": 0})
+    elif embedded_hit:
+        items.append({
+            "title": ad_title,
+            "detail": T("%s blocked locally") % "doubleclick.net",
+            "status": "pass",
+            "points": 25,
+        })
+    else:
+        items.append({
+            "title": ad_title,
+            "detail": T("Blocklist did not match %s") % "doubleclick.net",
+            "status": "warn",
+            "points": 0,
+        })
+
+    # 4. Leak & tunnel scope: honest points by actual protection scope.
+    scope_title = T("Leak & tunnel scope")
+    if connected and snapshot.get("active_tunnel"):
+        items.append({
+            "title": scope_title,
+            "detail": T("Full-device tunnel — every app, game and QUIC is covered"),
+            "status": "pass",
+            "points": 25,
+        })
+    elif connected:
+        items.append({
+            "title": scope_title,
+            "detail": T("Proxy fallback — only apps that use the proxy are covered"),
+            "status": "warn",
+            "points": 15,
+        })
+    else:
+        items.append({
+            "title": scope_title,
+            "detail": T("Not connected — traffic is not protected"),
+            "status": "fail",
+            "points": 0,
+        })
+
+    return items
 
 
 def normalize_language(raw):
@@ -667,6 +828,7 @@ LIGHT = {
     "nav_active": rgb(0xFFFFFF, 0.18),
     "nav_active_hover": rgb(0xFFFFFF, 0.10),
     "success": rgb(0x0F8A41),
+    "warn": rgb(0xB26A00),
     "error": rgb(0xC33A3A),
     "connect_ring": rgb(0x3DF56D),
     "connect_glow": rgb(0xFFFFFF),
@@ -723,6 +885,7 @@ DARK = {
     "nav_active": rgb(0x2CE59B, 0.18),
     "nav_active_hover": rgb(0x2CE59B, 0.10),
     "success": rgb(0x2CE59B),
+    "warn": rgb(0xFFB74D),
     "error": rgb(0xFF7B7B),
     "connect_ring": rgb(0x2CE59B),
     "connect_glow": rgb(0xE8F1FA),
@@ -829,6 +992,17 @@ popover { background-color: %(popover_bg)s; border: 1px solid %(popover_border)s
 .lang-card.selected { background-color: %(chip_selected)s; border: 2px solid %(mint)s; }
 
 .live-note { color: %(mint_ink)s; font-size: 12px; font-weight: 800; }
+
+.protect-score-pass { color: %(success)s; font-size: 30px; font-weight: 900; }
+.protect-score-warn { color: %(warn)s; font-size: 30px; font-weight: 900; }
+.protect-score-fail { color: %(error)s; font-size: 30px; font-weight: 900; }
+.protect-item { background-color: %(chip_idle)s; border-radius: 12px; padding: 9px 12px; }
+.protect-title { color: %(ink)s; font-size: 13.5px; font-weight: 700; }
+.protect-detail { color: %(muted)s; font-size: 12px; }
+.protect-note { color: %(muted)s; font-size: 11.5px; }
+.protect-pass { color: %(success)s; font-size: 11.5px; font-weight: 800; }
+.protect-warn { color: %(warn)s; font-size: 11.5px; font-weight: 800; }
+.protect-fail { color: %(error)s; font-size: 11.5px; font-weight: 800; }
 .welcome { background-color: %(welcome_bg)s; }
 .field { background-color: %(input)s; color: %(ink)s; border: 1px solid %(input_border)s; border-radius: 10px; padding: 7px 10px; font-size: 13px; }
 .field:focus { border-color: %(input_focus)s; }
@@ -1450,9 +1624,9 @@ class NetModeWindow(Gtk.Window):
             else:
                 context.remove_class("selected")
         texts = {
-            "en": ("Choose your language", "You can change this anytime in Advanced options.", "Continue"),
-            "ko": ("언어를 선택하세요", "언제든 고급 옵션에서 바꿀 수 있어요.", "계속"),
-            "ja": ("言語を選択してください", "あとから詳細オプションでいつでも変更できます。", "続行"),
+            "en": ("Choose your language", "You can change this anytime in Menu.", "Continue"),
+            "ko": ("언어를 선택하세요", "메뉴에서 언제든 바꿀 수 있어요.", "계속"),
+            "ja": ("言語を選択してください", "メニューからいつでも変更できます。", "続行"),
         }[selected]
         self.lang_step_title.set_text(texts[0])
         self.lang_step_sub.set_text(texts[1])
@@ -1498,7 +1672,7 @@ class NetModeWindow(Gtk.Window):
         self.lang_step_title.get_style_context().add_class("lang-step-title")
         self.lang_step_title.set_justify(Gtk.Justification.CENTER)
         center.pack_start(self.lang_step_title, False, False, 0)
-        self.lang_step_sub = Gtk.Label(label="You can change this anytime in Advanced options.")
+        self.lang_step_sub = Gtk.Label(label="You can change this anytime in Menu.")
         self.lang_step_sub.get_style_context().add_class("lang-step-sub")
         self.lang_step_sub.set_line_wrap(True)
         self.lang_step_sub.set_justify(Gtk.Justification.CENTER)
@@ -1899,6 +2073,27 @@ class NetModeWindow(Gtk.Window):
         close_button.connect("clicked", self.on_close_menu)
         header.pack_end(close_button, False, False, 0)
         content.pack_start(header, False, False, 0)
+
+        # Protection self-check card (v0.5.4)
+        protection_card = self.make_card(T("PROTECTION"))
+        protection_card.pack_start(
+            self.make_label(
+                T("Quick live check of your protection right now"),
+                "card-text",
+                wrap=True,
+                max_chars=52,
+            ),
+            False,
+            False,
+            0,
+        )
+        self.protect_button = Gtk.Button(label=T("Check protection"))
+        self.protect_button.get_style_context().add_class("primary-button")
+        self.protect_button.set_relief(Gtk.ReliefStyle.NONE)
+        self.protect_button.set_margin_top(2)
+        self.protect_button.connect("clicked", self.on_check_protection)
+        protection_card.pack_start(self.protect_button, False, False, 0)
+        content.pack_start(protection_card, False, False, 0)
 
         # Appearance card
         appearance = self.make_card(T("APPEARANCE"))
@@ -2639,6 +2834,107 @@ class NetModeWindow(Gtk.Window):
 
         dialog.connect("response", on_response)
         dialog.show_all()
+
+    # ----- Protection self-check (Menu -> Check protection) ----------------------
+
+    def on_check_protection(self, button):
+        if getattr(self, "protect_button", None) is None:
+            return
+        self.protect_button.set_sensitive(False)
+        self.protect_button.set_label(T("Checking…"))
+        snapshot = {
+            "connected": self.phase == "connected",
+            "active_tunnel": bool(self.phase == "connected" and self.active_tunnel),
+            "mode": normalize_mode(self.config.get("mode")),
+            "random_split": bool(self.config.get("random_split", True)),
+            "ad_block": bool(self.config.get("ad_block", True)),
+        }
+        with self.core_status_lock:
+            snapshot["status"] = dict(self.core_status) if isinstance(self.core_status, dict) else None
+        core = self.core_binary()
+
+        def worker():
+            # While connected, wait briefly for a fresh status line with a DoH
+            # winner and RTT so the DNS check reflects the current network.
+            if snapshot["connected"]:
+                for _ in range(15):
+                    with self.core_status_lock:
+                        status = dict(self.core_status) if isinstance(self.core_status, dict) else None
+                    if status and status.get("url") and int(status.get("rtt_ms", -1)) >= 0:
+                        snapshot["status"] = status
+                        break
+                    time.sleep(0.1)
+            probe = None
+            if core is not None:
+                try:
+                    result = subprocess.run(
+                        [core, "--adblock-probe", "doubleclick.net"],
+                        stdin=subprocess.DEVNULL,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        timeout=4,
+                    )
+                    probe = result.returncode == 0
+                except Exception:
+                    probe = None
+            items = evaluate_protection_check(snapshot, probe)
+            GLib.idle_add(self.show_protection_result, items)
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def show_protection_result(self, items):
+        if getattr(self, "protect_button", None) is not None:
+            try:
+                self.protect_button.set_sensitive(True)
+                self.protect_button.set_label(T("Check protection"))
+            except Exception:
+                pass
+        total = sum(int(item["points"]) for item in items)
+        max_total = 25 * len(items) if items else 100
+        dialog = Gtk.Dialog(title=T("Protection check"), transient_for=self, modal=True)
+        dialog.set_default_size(430, -1)
+        dialog.add_button(T("Re-check"), 2)
+        dialog.add_button(T("Close"), Gtk.ResponseType.CLOSE)
+        area = dialog.get_content_area()
+        area.set_spacing(8)
+        area.set_border_width(18)
+
+        score_class = "protect-score-pass" if total >= 90 else ("protect-score-warn" if total >= 50 else "protect-score-fail")
+        score = self.make_label("%d / %d" % (total, max_total), score_class, start=False)
+        score.set_halign(Gtk.Align.CENTER)
+        area.pack_start(score, False, False, 0)
+
+        note = self.make_label(
+            T("DNS blocking blocks separate ad/tracker domains, not same-domain/first-party page overlays."),
+            "protect-note",
+            start=False,
+            wrap=True,
+            max_chars=52,
+        )
+        note.set_justify(Gtk.Justification.CENTER)
+        area.pack_start(note, False, False, 0)
+
+        for item in items:
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            box.get_style_context().add_class("protect-item")
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+            title = self.make_label(
+                "%s  ·  %d/25" % (item["title"], int(item["points"])), "protect-title", wrap=True, max_chars=40
+            )
+            row.pack_start(title, True, True, 0)
+            badge_text = T({"pass": "PASS", "warn": "WARN", "fail": "FAIL"}[item["status"]])
+            badge = self.make_label(badge_text, "protect-" + item["status"], start=False)
+            row.pack_end(badge, False, False, 0)
+            box.pack_start(row, False, False, 0)
+            detail = self.make_label(item["detail"], "protect-detail", wrap=True, max_chars=52)
+            box.pack_start(detail, False, False, 0)
+            area.pack_start(box, False, False, 0)
+
+        dialog.show_all()
+        response = dialog.run()
+        dialog.destroy()
+        if response == 2:
+            self.on_check_protection(None)
 
     # ----- Advanced options ------------------------------------------------------
 

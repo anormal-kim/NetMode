@@ -447,3 +447,48 @@ func TestStaleWhileRevalidateReturnsImmediately(t *testing.T) {
 		t.Fatalf("entry past stale grace = (fresh %v, stale %v, ok %v), want miss", fresh, stale, ok)
 	}
 }
+
+func TestResetAndRacePicksNewFastestOnNetworkChange(t *testing.T) {
+	oldFast := newAutoTestServer(t, "203.0.113.11", 0)
+	other := newAutoTestServer(t, "203.0.113.12", 120*time.Millisecond)
+	resolver := NewDoHResolver("https://manual.invalid/dns-query")
+	resolver.EnableAutoDNS([]DoHServer{
+		{Name: "OldFast", URL: oldFast.dohURL()},
+		{Name: "Other", URL: other.dohURL()},
+	})
+
+	resolver.RefreshAutoDNS(context.Background())
+	if st := resolver.ActiveDNS(); st.Name != "OldFast" || st.RTTMs < 0 {
+		t.Fatalf("first race winner = %+v, want OldFast with RTT", st)
+	}
+
+	// Simulate a network switch: the old winner is now the slow one.
+	oldFast.delay.Store(int64(250 * time.Millisecond))
+	other.delay.Store(0)
+	resolver.ResetAndRace(context.Background())
+	if st := resolver.ActiveDNS(); st.Name != "Other" || st.URL != other.dohURL() || st.RTTMs < 0 {
+		t.Fatalf("after ResetAndRace winner = %+v, want Other with fresh RTT", st)
+	}
+
+	// Probe performs a live lookup through the resolver and reports status.
+	st, err := resolver.Probe(context.Background(), "probe.example.test", TypeA)
+	if err != nil {
+		t.Fatalf("Probe: %v", err)
+	}
+	if st.Name != "Other" || st.RTTMs < 0 {
+		t.Fatalf("Probe status = %+v, want Other with RTT", st)
+	}
+}
+
+func TestResetAndRaceManualEndpoint(t *testing.T) {
+	srv := newAutoTestServer(t, "203.0.113.20", 0)
+	resolver := NewDoHResolver(srv.dohURL())
+	resolver.ResetAndRace(context.Background())
+	st := resolver.ActiveDNS()
+	if st.Auto {
+		t.Fatalf("manual resolver reported Auto = true: %+v", st)
+	}
+	if st.RTTMs < 0 {
+		t.Fatalf("manual RTT after ResetAndRace = %d, want >= 0", st.RTTMs)
+	}
+}

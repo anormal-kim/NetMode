@@ -1,0 +1,6 @@
+v0.5.4
+
+- One-tap Protection self-check in the Menu (Android, Windows, Linux): live DoH result, SNI Split / ECH mode, local ad-block probe and honest tunnel / proxy scope score out of 100, in English, 한국어 and 日本語
+- Auto-reconnect on network switches (Wi-Fi <-> mobile data): re-races DoH from scratch on the new network and restarts the tunnel core on the live VPN interface if it dropped
+- Windows: fixed the squished Continue button on the language step and translated the bottom home / menu tabs
+- Language step hint now says the language can be changed anytime in Menu (all platforms)

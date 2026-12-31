@@ -88,6 +88,37 @@ func (p *Proxy) RefreshAutoDNS(ctx context.Context) {
 	p.resolver.RefreshAutoDNS(ctx)
 }
 
+// ResetAndRace forgets the sticky DNS winner and every pooled DoH connection,
+// then races (or re-warms) the resolver on the current network. Call it when
+// the underlying network changes.
+func (p *Proxy) ResetAndRace(ctx context.Context) {
+	if p == nil || p.resolver == nil {
+		return
+	}
+	p.resolver.ResetAndRace(ctx)
+}
+
+// ProbeDNS resolves host once over the network through this proxy's DoH
+// resolver and returns the active resolver status. It is a live health check
+// used by the protection self-check.
+func (p *Proxy) ProbeDNS(ctx context.Context, host string) (DNSStatus, error) {
+	if p == nil || p.resolver == nil {
+		return DNSStatus{RTTMs: -1}, errors.New("no DoH resolver")
+	}
+	return p.resolver.Probe(ctx, host, TypeA)
+}
+
+// AdBlockEnabled reports whether this proxy's ad/tracker blocker is switched on.
+func (p *Proxy) AdBlockEnabled() bool {
+	return p != nil && p.blocker != nil && p.blocker.Enabled()
+}
+
+// AdBlockProbe reports whether host is blocked right now (blocker enabled and
+// covered by the embedded list) without changing the blocked counter.
+func (p *Proxy) AdBlockProbe(host string) bool {
+	return p != nil && p.blocker != nil && p.blocker.Match(host)
+}
+
 // ListenAndServe listens on cfg.Listen and serves until ctx is canceled or
 // the server fails.
 func (p *Proxy) ListenAndServe(ctx context.Context) error {

@@ -83,6 +83,21 @@ func (t *LinuxTunnel) BlockedCount() int64 { return t.engine.BlockedCount() }
 // RefreshAutoDNS forces one race across the built-in DoH pool.
 func (t *LinuxTunnel) RefreshAutoDNS() { t.engine.RefreshAutoDNS() }
 
+// ResetAndRace forgets the sticky DNS winner and idle DoH connections, then
+// races again on the current network.
+func (t *LinuxTunnel) ResetAndRace() { t.engine.ResetAndRace() }
+
+// ProbeDNS resolves host once over the network through the tunnel's resolver.
+func (t *LinuxTunnel) ProbeDNS(ctx context.Context, host string) (core.DNSStatus, error) {
+	return t.engine.ProbeDNS(ctx, host)
+}
+
+// AdBlockEnabled reports whether the tunnel's ad/tracker blocker is on.
+func (t *LinuxTunnel) AdBlockEnabled() bool { return t.engine.AdBlockEnabled() }
+
+// AdBlockProbe reports whether host is blocked right now.
+func (t *LinuxTunnel) AdBlockProbe(host string) bool { return t.engine.AdBlockProbe(host) }
+
 // HasNetAdmin reports whether this process holds CAP_NET_ADMIN.
 func HasNetAdmin() bool {
 	data, err := os.ReadFile("/proc/self/status")

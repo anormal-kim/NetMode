@@ -785,9 +785,9 @@ public partial class MainWindow : Window
         StyleThemeChip(LangOptionJa, _onboardingLanguage == Localization.Japanese);
         (string title, string subtitle, string cta) = _onboardingLanguage switch
         {
-            Localization.Korean => ("언어를 선택하세요", "언제든 고급 옵션에서 바꿀 수 있어요.", "계속"),
-            Localization.Japanese => ("言語を選択してください", "あとから詳細オプションでいつでも変更できます。", "続行"),
-            _ => ("Choose your language", "You can change this anytime in Advanced options.", "Continue"),
+            Localization.Korean => ("언어를 선택하세요", "메뉴에서 언제든 바꿀 수 있어요.", "계속"),
+            Localization.Japanese => ("言語を選択してください", "メニューからいつでも変更できます。", "続行"),
+            _ => ("Choose your language", "You can change this anytime in Menu.", "Continue"),
         };
         LangStepTitle.Text = title;
         LangStepSubtitle.Text = subtitle;
@@ -961,6 +961,55 @@ public partial class MainWindow : Window
         if (_state == ConnectionState.Connected)
         {
             UpdateConnectButtonVisual();
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Protection self-check (Menu -> Check protection)
+    // ---------------------------------------------------------------------
+
+    private async void CheckProtectionButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (_state == ConnectionState.Connected)
+        {
+            await WaitForFreshCoreStatusAsync();
+        }
+
+        var window = new ProtectionCheckWindow(BuildProtectionCheckInput)
+        {
+            Owner = this,
+        };
+        window.ShowDialog();
+    }
+
+    private ProtectionCheckInput BuildProtectionCheckInput()
+    {
+        return new ProtectionCheckInput
+        {
+            Connected = _state == ConnectionState.Connected,
+            ActiveTunnel = _state == ConnectionState.Connected && _activeTunnel,
+            Mode = _config.Mode,
+            RandomSplit = _config.RandomSplit,
+            AdBlock = _config.AdBlock,
+            CoreStatus = _lastCoreStatus,
+        };
+    }
+
+    /// <summary>
+    /// Waits briefly (up to 1.5 s) for the live engine status line to carry a
+    /// DoH winner and RTT so the DNS check reflects the current network.
+    /// </summary>
+    private async Task WaitForFreshCoreStatusAsync()
+    {
+        for (int i = 0; i < 15; i++)
+        {
+            CoreStatus? status = _lastCoreStatus;
+            if (status != null && !string.IsNullOrEmpty(status.Url) && status.RttMs >= 0)
+            {
+                return;
+            }
+
+            await Task.Delay(100);
         }
     }
 
@@ -2048,6 +2097,10 @@ public partial class MainWindow : Window
         StyleThemeChip(LanguageEnButton, _config.Language == Localization.English);
         StyleThemeChip(LanguageKoButton, _config.Language == Localization.Korean);
         StyleThemeChip(LanguageJaButton, _config.Language == Localization.Japanese);
+        // Bottom navigation labels are owned by code (named TextBlocks inside
+        // the nav buttons) so they always follow the selected language.
+        NavHomeLabel.Text = Localization.T("home");
+        NavMenuLabel.Text = Localization.T("menu");
     }
 
     /// <summary>Re-applies localized text for controls whose text is code-driven.</summary>

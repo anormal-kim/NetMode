@@ -1,6 +1,6 @@
 # NetMode for Android
 
-Native Android app (Kotlin + AndroidX, `minSdk 26`, `targetSdk 35`, `versionCode 9`, `versionName 0.5.3`) that brings NetMode's three modes — **DoH**, **SNI Split** and **ECH** — to Android phones through a `VpnService`, backed by the same Go core (`../core`) that the Windows app uses, bound with `gomobile bind`.
+Native Android app (Kotlin + AndroidX, `minSdk 26`, `targetSdk 35`, `versionCode 10`, `versionName 0.5.4`) that brings NetMode's three modes — **DoH**, **SNI Split** and **ECH** — to Android phones through a `VpnService`, backed by the same Go core (`../core`) that the Windows app uses, bound with `gomobile bind`.
 
 Since **v0.5.0** the default data path is a **full-device TUN tunnel**: `NetModeVpnService` builds a real `0.0.0.0/0` (+ `::/0`) `VpnService` interface and hands its descriptor to the Go userspace engine (`core/tunnel`, gVisor Apache-2.0 netstack). DNS is answered through the cached DoH resolver (`10.0.0.2`), TCP is re-dialed through protected sockets with the selected mode, and non-53 UDP is relayed. A **Full-device tunnel** switch in **Advanced options** turns it off, and if the tunnel cannot start NetMode falls back automatically to the v0.4 system HTTP proxy mode. Since **v0.5.1** the TUN descriptor is non-blocking (`syscall.SetNonblock`) so Disconnect returns promptly, private DNS probes (DoT TCP/853, DoQ UDP/853) to the virtual DNS address `10.0.0.2` are rejected immediately so Android falls back to port 53 / cached DoH, the tunnel keeps running when the app is swiped from Recents (`stopWithTask="false"`, `START_STICKY`, persistent notification), and **Advanced options** shows a compact memory-only diagnostic line. Since **v0.5.2** **Advanced options** also holds **Bypass apps** (per-app split tunneling), the **Real-time DNS switching** switch (default ON, with a live readout of the winning resolver URL and latency in place of the DoH URL field) and the **Random split pattern** switch (default ON), and the app ships F-Droid metadata (`fastlane/metadata/android/en-US/`, `FDROID.md`). Since **v0.5.3** **Advanced options** also holds the **Ad & tracker blocking** switch (default ON, with a live **Blocked: N** counter; an embedded offline snapshot of ShadowWhisperer BlockLists — 200,118 domains, 1.36 MiB gzipped — under The Unlicense / public domain) and the **Language** picker (**System / English / 한국어 / 日本語**), the onboarding has a language step after **Let's Go**, and the app picks up the three core speed optimizations (TUN MTU 16,384 with pooled buffers, 4 MB socket buffers + `TCP_NODELAY` + GC tuning, Happy Eyeballs with an 8 ms grace window).
 
@@ -59,7 +59,7 @@ VpnService.Builder.setHttpProxy(ProxyInfo.buildDirectProxy("127.0.0.1", port))  
 ```text
 android/
 ├── app/                             # Android application module (namespace com.netmode.app)
-│   ├── build.gradle.kts             # compileSdk 35, minSdk 26, targetSdk 35, versionCode 9, versionName 0.5.3
+│   ├── build.gradle.kts             # compileSdk 35, minSdk 26, targetSdk 35, versionCode 10, versionName 0.5.4
 │   ├── proguard-rules.pro
 │   └── src/main/
 │       ├── AndroidManifest.xml      # INTERNET, FOREGROUND_SERVICE(_SPECIAL_USE), POST_NOTIFICATIONS, VpnService, Quick Settings tile, widget

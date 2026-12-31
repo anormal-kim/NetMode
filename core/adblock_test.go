@@ -258,3 +258,26 @@ func TestProxyBlocksConnectAndCounts(t *testing.T) {
 		t.Fatalf("proxy BlockedCount = %d, want 1", got)
 	}
 }
+
+func TestProbeBlocklistLocalOnly(t *testing.T) {
+	if !ProbeBlocklist(AdBlockProbeDomain) {
+		t.Fatalf("ProbeBlocklist(%q) = false, want true", AdBlockProbeDomain)
+	}
+	if ProbeBlocklist("example.com") {
+		t.Fatal("ProbeBlocklist(example.com) = true, want false")
+	}
+	on := NewAdBlocker(true)
+	off := NewAdBlocker(false)
+	if !on.Probe(AdBlockProbeDomain) {
+		t.Fatal("enabled blocker should probe the ad domain as blocked")
+	}
+	if off.Probe(AdBlockProbeDomain) {
+		t.Fatal("disabled blocker must not report blocked")
+	}
+	if on.BlockedCount() != 0 || off.BlockedCount() != 0 {
+		t.Fatalf("probe touched the blocked counter: on=%d off=%d", on.BlockedCount(), off.BlockedCount())
+	}
+	if BlocklistSize() < 100000 {
+		t.Fatalf("BlocklistSize() = %d, want the embedded list loaded", BlocklistSize())
+	}
+}

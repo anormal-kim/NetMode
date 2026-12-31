@@ -545,12 +545,91 @@ func (r *DoHResolver) RefreshAutoDNS(ctx context.Context) {
 	if r == nil || !r.AutoDNSEnabled() {
 		return
 	}
+	r.refreshAutoDNS(ctx)
+}
+
+// refreshAutoDNS runs one bounded race and records the winner.
+func (r *DoHResolver) refreshAutoDNS(ctx context.Context) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	raceCtx, cancel := context.WithTimeout(ctx, autoDNSRaceTimeout)
+	traceCtx, cancel := context.WithTimeout(ctx, autoDNSRaceTimeout)
 	defer cancel()
-	_, _ = r.raceJSON(raceCtx, autoDNSProbeName, TypeA)
+	_, _ = r.raceJSON(traceCtx, autoDNSProbeName, TypeA)
+}
+
+// ResetAndRace forgets the sticky auto-DNS winner, its latency and every
+// pooled keep-alive connection, then races the built-in resolvers again from
+// scratch. Call it when the underlying network changes (for example Wi-Fi to
+// mobile data) so no stale winner, stale RTT or dead socket from the previous
+// network survives. With AutoDNS off it drops idle connections and re-warms
+// the pinned endpoint instead. It is safe to call at any time.
+func (r *DoHResolver) ResetAndRace(ctx context.Context) {
+	if r == nil {
+		return
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	r.resetNetworkState()
+	if r.AutoDNSEnabled() {
+		r.refreshAutoDNS(ctx)
+		return
+	}
+	probeCtx, cancel := context.WithTimeout(ctx, autoDNSRaceTimeout)
+	defer cancel()
+	_, rtt, err := r.queryJSONOnce(probeCtx, r.httpClient(), r.Endpoint, autoDNSProbeName, TypeA)
+	if err == nil {
+		r.noteManualRTT(rtt)
+	}
+}
+
+// resetNetworkState clears the remembered winner and closes idle keep-alive
+// connections (which may belong to the previous network) without touching
+// the DNS answer cache.
+func (r *DoHResolver) resetNetworkState() {
+	r.stateMu.Lock()
+	r.activeName = ""
+	r.activeURL = ""
+	r.activeRTT = 0
+	r.activeKnown = false
+	r.ewma = 0
+	r.lastRace = time.Time{}
+	r.manualRTT = 0
+	r.manualKnown = false
+	r.stateMu.Unlock()
+
+	r.autoMu.Lock()
+	clients := make([]*http.Client, 0, len(r.autoClients))
+	for _, c := range r.autoClients {
+		clients = append(clients, c)
+	}
+	r.autoMu.Unlock()
+	for _, c := range clients {
+		if c != nil {
+			c.CloseIdleConnections()
+		}
+	}
+	if c := r.Client; c != nil {
+		c.CloseIdleConnections()
+	}
+}
+
+// Probe resolves name once over the network (bypassing the TTL cache) and
+// returns the active resolver status. It is a live DoH health check used by
+// the protection self-check.
+func (r *DoHResolver) Probe(ctx context.Context, name string, qtype int) (DNSStatus, error) {
+	if r == nil {
+		return DNSStatus{RTTMs: -1}, errors.New("no DoH resolver")
+	}
+	if strings.TrimSpace(name) == "" {
+		name = autoDNSProbeName
+	}
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	_, err := r.queryNetworkJSON(ctx, name, qtype)
+	return r.ActiveDNS(), err
 }
 
 // Prewarm warms the DoH connections right when NetMode connects: with AutoDNS
@@ -655,6 +734,12 @@ func (r *DoHResolver) raceJSON(ctx context.Context, name string, qtype int) ([]D
 		srv := srv
 		go func() {
 			records, rtt, err := r.queryJSONOnce(raceCtx, r.clientForAuto(srv.URL), srv.URL, name, qtype)
+			if err != nil && raceCtx.Err() == nil && !isDNSError(err) {
+				// One retry rides out a transient dial reset (for example a stale
+				// keep-alive socket left over from the previous network).
+				r.clientForAuto(srv.URL).CloseIdleConnections()
+				records, rtt, err = r.queryJSONOnce(raceCtx, r.clientForAuto(srv.URL), srv.URL, name, qtype)
+			}
 			results <- dohRaceResult{server: srv, records: records, rtt: rtt, err: err}
 		}()
 	}
@@ -719,9 +804,18 @@ func (r *DoHResolver) queryNetworkJSON(ctx context.Context, name string, qtype i
 			r.noteActiveRTT(rtt)
 			return nil, err
 		}
-		// The active resolver failed: fall through and re-race right now.
+		// The active resolver failed: drop its pooled connections (they may be
+		// stale after a network change) and re-race right now.
+		r.clientForAuto(active.URL).CloseIdleConnections()
 	}
 	return r.raceJSON(ctx, name, qtype)
+}
+
+// isDNSError reports whether err is a DNS-level negative answer rather than a
+// transport failure.
+func isDNSError(err error) bool {
+	var dnsErr *DNSError
+	return errors.As(err, &dnsErr)
 }
 
 // refreshJSON triggers a single deduplicated background refresh for a stale

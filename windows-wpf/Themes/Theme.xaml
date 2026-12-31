@@ -58,6 +58,7 @@
     <SolidColorBrush x:Key="ToggleKnobBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="SuccessBrush" Color="#0F8A41" />
     <SolidColorBrush x:Key="ErrorBrush" Color="#C33A3A" />
+    <SolidColorBrush x:Key="WarnBrush" Color="#B26A00" />
 
     <LinearGradientBrush x:Key="SkyBackgroundBrush" StartPoint="0.28,0" EndPoint="0.72,1">
         <GradientStop Color="#B5DCFF" Offset="0" />
@@ -449,7 +450,13 @@
         <Setter Property="FontFamily" Value="Segoe UI" />
         <Setter Property="FontSize" Value="24" />
         <Setter Property="FontWeight" Value="Bold" />
-        <Setter Property="Padding" Value="32,22,32,22" />
+        <!-- Vertical padding must stay well below the button height so the
+             glyph is never clipped (the old 22+22 padding crushed a 56 px
+             Continue button into a 12 px strip). -->
+        <Setter Property="Padding" Value="30,12,30,12" />
+        <Setter Property="MinHeight" Value="56" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Template">

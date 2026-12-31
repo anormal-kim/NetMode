@@ -131,6 +131,40 @@
     <string name="btn_reset_welcome">시작 화면 초기화</string>
     <string name="link_github">GitHub 저장소 ↗</string>
 
+    <!-- Protection self-check -->
+    <string name="section_protection">보호</string>
+    <string name="protect_check_subtitle">지금 내 보호 상태를 빠르게 점검합니다</string>
+    <string name="protect_check_button">보호 상태 점검</string>
+    <string name="protect_checking">점검 중…</string>
+    <string name="protect_check_title">보호 상태 점검</string>
+    <string name="protect_score_fmt">%1$d / %2$d</string>
+    <string name="protect_status_pass">통과</string>
+    <string name="protect_status_warn">주의</string>
+    <string name="protect_status_fail">실패</string>
+    <string name="protect_item_dns">암호화 DNS (DoH)</string>
+    <string name="protect_dns_ok_fmt">%1$s 응답 · %2$d ms</string>
+    <string name="protect_dns_ok_nofmt">%1$s 응답</string>
+    <string name="protect_dns_failed">DoH 조회에 실패했습니다</string>
+    <string name="protect_not_connected">연결 안 됨</string>
+    <string name="protect_item_sni">SNI 보호 (분할 / ECH)</string>
+    <string name="protect_sni_split_fmt">SNI 분할 켜짐 · 무작위 분할 %1$s</string>
+    <string name="protect_sni_ech">ECH 확인 켜짐</string>
+    <string name="protect_sni_doh_only">DoH 모드는 DNS만 암호화합니다 — SNI 분할이나 ECH를 고르세요</string>
+    <string name="protect_on">켜짐</string>
+    <string name="protect_off">꺼짐</string>
+    <string name="protect_item_adblock">광고 및 추적 차단</string>
+    <string name="protect_adblock_ok_fmt">%1$s 로컬 차단 확인</string>
+    <string name="protect_adblock_off">꺼져 있음</string>
+    <string name="protect_adblock_nomatch_fmt">차단 목록에서 %1$s을(를) 찾지 못했습니다</string>
+    <string name="protect_note_adblock">DNS 차단은 별도의 광고·추적 도메인을 막으며, 같은 도메인의 페이지 자체 광고(퍼스트파티 오버레이)는 막지 않습니다.</string>
+    <string name="protect_item_scope">유출 및 터널 범위</string>
+    <string name="protect_scope_tunnel">전체 기기 터널 — 모든 앱·게임·QUIC 보호</string>
+    <string name="protect_scope_proxy">프록시 대체 — 프록시를 쓰는 앱만 보호</string>
+    <string name="protect_scope_disconnected">연결 안 됨 — 트래픽이 보호되지 않습니다</string>
+    <string name="protect_action_close">닫기</string>
+    <string name="protect_action_recheck">다시 점검</string>
+    <string name="onboarding_subtitle">메뉴에서 언제든 바꿀 수 있어요.</string>
+
     <!-- Feedback -->
     <string name="toast_settings_saved">설정이 저장되었습니다</string>
     <string name="error_doh_url">올바른 http:// 또는 https:// DoH URL을 입력하세요.</string>

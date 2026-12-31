@@ -44,7 +44,7 @@ public static class Localization
         "SaveStatusText", "ToastText", "AboutVersionText", "TimerText",
         "LatencyText", "ModeCurrentText", "DnsLiveStatusText",
         "AdBlockStatusText", "LangStepTitle", "LangStepSubtitle",
-        "LangContinueButton",
+        "LangContinueButton", "NavHomeLabel", "NavMenuLabel",
     };
 
     static Localization()
@@ -228,6 +228,38 @@ public static class Localization
         Add("A newer version is available. NetMode will download the official installer from GitHub, then close and run the setup so the update finishes on its own. Your settings stay as they are.",
             "새 버전이 있습니다. NetMode가 GitHub에서 공식 설치 프로그램을 내려받은 뒤 종료하고 설치를 실행해 업데이트를 자동으로 마칩니다. 설정은 그대로 유지됩니다.",
             "新しいバージョンがあります。NetModeがGitHubから公式インストーラーをダウンロードし、終了してセットアップを実行するため、アップデートは自動で完了します。設定はそのままです。");
+
+        // Protection self-check (v0.5.4)
+        Add("PROTECTION", "보호", "保護");
+        Add("Quick live check of your protection right now", "지금 내 보호 상태를 빠르게 점검합니다", "現在の保護状態をすばやく確認します");
+        Add("Check protection", "보호 상태 점검", "保護をチェック");
+        Add("Protection check", "보호 상태 점검", "保護チェック");
+        Add("Checking…", "점검 중…", "確認中…");
+        Add("PASS", "통과", "合格");
+        Add("WARN", "주의", "注意");
+        Add("FAIL", "실패", "不合格");
+        Add("Encrypted DNS (DoH)", "암호화 DNS (DoH)", "暗号化DNS（DoH）");
+        Add("{0} answered · {1} ms", "{0} 응답 · {1} ms", "{0} が応答 · {1} ms");
+        Add("{0} answered", "{0} 응답", "{0} が応答");
+        Add("DoH lookup failed", "DoH 조회에 실패했습니다", "DoH検索に失敗しました");
+        Add("Not connected", "연결 안 됨", "未接続");
+        Add("SNI protection (Split / ECH)", "SNI 보호 (분할 / ECH)", "SNI保護（分割 / ECH）");
+        Add("SNI Split on · random split {0}", "SNI 분할 켜짐 · 무작위 분할 {0}", "SNI分割オン · ランダム分割 {0}");
+        Add("ECH check on", "ECH 확인 켜짐", "ECHチェック オン");
+        Add("DoH mode encrypts DNS only — pick SNI Split or ECH", "DoH 모드는 DNS만 암호화합니다 — SNI 분할이나 ECH를 고르세요", "DoHモードはDNSのみ暗号化 — SNI分割かECHを選んでください");
+        Add("on", "켜짐", "オン");
+        Add("off", "꺼짐", "オフ");
+        Add("{0} blocked locally", "{0} 로컬 차단 확인", "{0} をローカルで遮断確認");
+        Add("Turned off", "꺼져 있음", "オフ");
+        Add("Blocklist did not match {0}", "차단 목록에서 {0}을(를) 찾지 못했습니다", "ブロックリストが {0} に一致しません");
+        Add("DNS blocking blocks separate ad/tracker domains, not same-domain/first-party page overlays.",
+            "DNS 차단은 별도의 광고·추적 도메인을 막으며, 같은 도메인의 페이지 자체 광고(퍼스트파티 오버레이)는 막지 않습니다.",
+            "DNS遮断は別ドメインの広告・トラッカーを遮断し、同一ドメインのページ内広告（ファーストパーティ）は遮断しません。");
+        Add("Leak & tunnel scope", "유출 및 터널 범위", "漏洩とトンネルの範囲");
+        Add("Full-device tunnel — every app, game and QUIC is covered", "전체 기기 터널 — 모든 앱·게임·QUIC 보호", "フルデバイストンネル — すべてのアプリ・ゲーム・QUICを保護");
+        Add("Proxy fallback — only apps that use the proxy are covered", "프록시 대체 — 프록시를 쓰는 앱만 보호", "プロキシ代替 — プロキシ対応アプリのみ保護");
+        Add("Not connected — traffic is not protected", "연결 안 됨 — 트래픽이 보호되지 않습니다", "未接続 — 通信は保護されていません");
+        Add("Re-check", "다시 점검", "再チェック");
     }
 
     private static void Add(string en, string ko, string ja)

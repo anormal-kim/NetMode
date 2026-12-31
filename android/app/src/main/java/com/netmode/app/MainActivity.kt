@@ -418,6 +418,12 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         findViewById<View>(R.id.navMenu).setOnClickListener { openMenu() }
         findViewById<View>(R.id.btnCloseMenu).setOnClickListener { closeMenu() }
         menuScrim.setOnClickListener { closeMenu() }
+        findViewById<View>(R.id.btnCheckProtection).setOnClickListener {
+            haptic(it)
+            hideKeyboard()
+            closeMenu()
+            ProtectionCheckDialog(this, config).show()
+        }
 
         chipThemeLight.setOnClickListener { selectTheme(NetModeConfig.THEME_LIGHT) }
         chipThemeDark.setOnClickListener { selectTheme(NetModeConfig.THEME_DARK) }
@@ -523,8 +529,19 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         langCardJa.isSelected = onboardingLanguage == NetModeConfig.LANGUAGE_JA
         val texts = ONBOARDING_TEXTS[onboardingLanguage] ?: ONBOARDING_TEXTS.getValue(NetModeConfig.LANGUAGE_EN)
         tvLangTitle.text = texts[0]
-        tvLangSubtitle.text = texts[1]
-        btnLangContinue.text = texts[2]
+        tvLangSubtitle.text = localizedStringFor(onboardingLanguage, R.string.onboarding_subtitle)
+        btnLangContinue.text = texts[1]
+    }
+
+    /** Reads a string resource in a specific language regardless of the device locale. */
+    private fun localizedStringFor(language: String, resId: Int): String {
+        return try {
+            val config = Configuration(resources.configuration)
+            config.setLocale(Locale.forLanguageTag(language))
+            createConfigurationContext(config).getString(resId)
+        } catch (_: Throwable) {
+            getString(resId)
+        }
     }
 
     private fun finishOnboarding() {
@@ -1308,21 +1325,19 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         private const val LATENCY_TIMEOUT_MS = 4_000
 
         // Apple-style onboarding language step, shown in the currently
-        // highlighted language: title, subtitle, Continue button.
+        // highlighted language: title, Continue button. The subtitle comes
+        // from the onboarding_subtitle string resource in that language.
         private val ONBOARDING_TEXTS: Map<String, List<String>> = mapOf(
             NetModeConfig.LANGUAGE_EN to listOf(
                 "Choose your language",
-                "You can change this anytime in Advanced options.",
                 "Continue"
             ),
             NetModeConfig.LANGUAGE_KO to listOf(
                 "언어를 선택하세요",
-                "언제든 고급 옵션에서 바꿀 수 있어요.",
                 "계속"
             ),
             NetModeConfig.LANGUAGE_JA to listOf(
                 "言語を選択してください",
-                "あとから詳細オプションでいつでも変更できます。",
                 "続行"
             )
         )

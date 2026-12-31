@@ -60,4 +60,7 @@
     <color name="line_accent">#2CE59B</color>
     <color name="line_glow_idle">#E8F1FA</color>
     <color name="line_glow_connecting">#8FF0C8</color>
+    <color name="protect_pass">#3DDC84</color>
+    <color name="protect_warn">#FFB74D</color>
+    <color name="protect_fail">#FF6B6B</color>
 </resources>

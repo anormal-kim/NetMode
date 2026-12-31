@@ -81,7 +81,7 @@ public static class ThemeService
         "ModeButtonHoverBrush", "ModeSelectedBrush", "ModeOptionHoverBrush", "SecondaryBgBrush",
         "SecondaryBorderBrush", "StepperBgBrush", "StepperBorderBrush", "GhostBorderBrush",
         "GhostHoverBrush", "ChromeBgBrush", "ChromeHoverBrush", "IconBgBrush", "IconHoverBrush",
-        "ToggleTrackOffBrush", "ToggleKnobBrush", "SuccessBrush", "ErrorBrush",
+        "ToggleTrackOffBrush", "ToggleKnobBrush", "SuccessBrush", "ErrorBrush", "WarnBrush",
         "SkyBackgroundBrush", "SkyWashBrush", "SkyGlowBrush", "DrawerBackgroundBrush",
     };
 
@@ -140,6 +140,7 @@ public static class ThemeService
         ["ToggleKnobBrush"] = "#FFFFFF",
         ["SuccessBrush"] = "#0F8A41",
         ["ErrorBrush"] = "#C33A3A",
+        ["WarnBrush"] = "#B26A00",
     };
 
     private static readonly Dictionary<string, string> DarkColors = new()
@@ -197,6 +198,7 @@ public static class ThemeService
         ["ToggleKnobBrush"] = "#E8F1FA",
         ["SuccessBrush"] = "#2CE59B",
         ["ErrorBrush"] = "#FF8A8A",
+        ["WarnBrush"] = "#FFB74D",
     };
 
     private static bool _subscribed;

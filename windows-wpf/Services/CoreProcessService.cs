@@ -14,7 +14,16 @@ namespace NetMode.Services;
 public sealed record CoreStartResult(bool Ok, string? Error);
 
 /// <summary>Live engine status emitted once per second by netmode-core.</summary>
-public sealed record CoreStatus(bool Auto, string Name, string Url, long RttMs, long Blocked);
+public sealed record CoreStatus(
+    bool Auto,
+    string Name,
+    string Url,
+    long RttMs,
+    long Blocked,
+    string Mode = "",
+    bool RandomSplit = false,
+    bool AdBlock = false,
+    bool AdBlockProbe = false);
 
 internal sealed class CoreStatusPayload
 {
@@ -23,6 +32,10 @@ internal sealed class CoreStatusPayload
     [JsonPropertyName("url")] public string? Url { get; set; }
     [JsonPropertyName("rtt_ms")] public long RttMs { get; set; }
     [JsonPropertyName("blocked")] public long Blocked { get; set; }
+    [JsonPropertyName("mode")] public string? Mode { get; set; }
+    [JsonPropertyName("random_split")] public bool RandomSplit { get; set; }
+    [JsonPropertyName("ad_block")] public bool AdBlock { get; set; }
+    [JsonPropertyName("ad_block_probe")] public bool AdBlockProbe { get; set; }
 }
 
 /// <summary>
@@ -326,7 +339,11 @@ public sealed class CoreProcessService : IDisposable
                         payload.Name ?? string.Empty,
                         payload.Url ?? string.Empty,
                         payload.RttMs,
-                        payload.Blocked));
+                        payload.Blocked,
+                        payload.Mode ?? string.Empty,
+                        payload.RandomSplit,
+                        payload.AdBlock,
+                        payload.AdBlockProbe));
                 }
             }
             catch

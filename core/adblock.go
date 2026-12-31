@@ -26,6 +26,9 @@ var embeddedBlocklistGZ []byte
 
 // Ad blocking constants.
 const (
+	// AdBlockProbeDomain is a well-known advertising domain that the embedded
+	// blocklist covers. The protection self-check probes it locally.
+	AdBlockProbeDomain = "doubleclick.net"
 	// AdBlockTTL is the TTL in seconds returned for blocked A/AAAA answers.
 	AdBlockTTL = 60
 	// AdBlockSinkIPv4 and AdBlockSinkIPv6 are the sinkhole addresses returned
@@ -87,6 +90,39 @@ func BlocklistSize() int {
 	}
 	return len(domains)
 }
+
+// BlocklistMatch reports whether host (or one of its parent domains) is in
+// the embedded blocklist. It performs no network access, ignores any engine's
+// on/off switch and does not touch a counter, so it is safe for a local
+// self-check.
+func BlocklistMatch(host string) bool {
+	domains, err := loadBlocklist()
+	if err != nil || len(domains) == 0 {
+		return false
+	}
+	h := normalizeBlockHost(host)
+	if h == "" || len(h) > 253 || net.ParseIP(h) != nil {
+		return false
+	}
+	for {
+		if _, ok := domains[h]; ok {
+			return true
+		}
+		dot := strings.IndexByte(h, '.')
+		if dot < 0 {
+			return false
+		}
+		h = h[dot+1:]
+		if !strings.Contains(h, ".") {
+			return false
+		}
+	}
+}
+
+// ProbeBlocklist reports whether the embedded blocklist covers the given ad
+// domain. It is a pure local lookup (no network traffic) used by the CLI's
+// --adblock-probe self-check.
+func ProbeBlocklist(host string) bool { return BlocklistMatch(host) }
 
 // AdBlocker is a thread-safe domain matcher with an atomic on/off switch and
 // a blocked counter. Each engine instance owns one so counters are per
@@ -152,33 +188,12 @@ func (b *AdBlocker) Match(host string) bool {
 	if b == nil || !b.enabled.Load() {
 		return false
 	}
-	h := normalizeBlockHost(host)
-	if h == "" || len(h) > 253 {
-		return false
-	}
-	// Never block literal IP addresses or single-label local names.
-	if net.ParseIP(h) != nil {
-		return false
-	}
-	domains, err := loadBlocklist()
-	if err != nil || len(domains) == 0 {
-		return false
-	}
-	for {
-		if _, ok := domains[h]; ok {
-			return true
-		}
-		dot := strings.IndexByte(h, '.')
-		if dot < 0 {
-			return false
-		}
-		h = h[dot+1:]
-		// Do not match bare top-level domains; require at least one dot.
-		if !strings.Contains(h, ".") {
-			return false
-		}
-	}
+	return BlocklistMatch(host)
 }
+
+// Probe reports whether the blocker would block host right now (enabled and
+// covered by the embedded list) without changing the blocked counter.
+func (b *AdBlocker) Probe(host string) bool { return b.Match(host) }
 
 // ShouldBlock reports whether host is blocked and, when it is, increments the
 // blocked counter.

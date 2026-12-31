@@ -10,9 +10,14 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.IpPrefix
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.ProxyInfo
 import android.net.VpnService
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
@@ -56,6 +61,19 @@ class NetModeVpnService : VpnService() {
     private var connectedSinceWallMs = 0L
     private var lastRepostWallMs = 0L
     private var stopTimedOut = false
+
+    // Full-device tunnel: the original TUN descriptor stays open here so the
+    // VPN interface survives a tunnel-core restart (the Go core receives a dup
+    // of this descriptor and closing its dup never tears down the interface).
+    private var tunnelPfd: ParcelFileDescriptor? = null
+
+    // Underlying-network watcher (Wi-Fi <-> mobile data auto-reconnect).
+    private val networkHandler = Handler(Looper.getMainLooper())
+    private val networkLock = Any()
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var networkCallbackArmed = false
+    private var currentUnderlyingNetwork: Network? = null
+    private val networkChangeRunnable = Runnable { handleUnderlyingNetworkChange() }
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(AppLocale.wrap(newBase))
@@ -102,6 +120,7 @@ class NetModeVpnService : VpnService() {
         val port = config.proxyPort
         connectedSinceWallMs = 0L
         stopTimedOut = false
+        unregisterNetworkCallback()
 
         // startForeground() must be called promptly after startForegroundService().
         if (!promoteToForeground(buildNotification(mode, port, connected = false, startWallMs = 0L, fullTunnel = config.tunnelMode))) {
@@ -213,31 +232,55 @@ class NetModeVpnService : VpnService() {
             null
         } ?: return false
 
-        val rawFd = try {
-            fd.detachFd()
+        // Own the established descriptor for the lifetime of the VPN interface.
+        // The Go core gets a duplicate so restarting the tunnel core never
+        // closes the interface itself.
+        tunnelPfd = fd
+        if (!startTunnelCore(config, protector)) {
+            closeTunnel()
+            return false
+        }
+        return true
+    }
+
+    /** JSON configuration passed to the Go tunnel launcher. */
+    private fun buildTunnelConfigJson(config: NetModeConfig): String = JSONObject().apply {
+        put("mode", config.mode)
+        put("doh_url", config.dohUrl)
+        put("split_size", config.splitSize)
+        put("split_delay_ms", config.splitDelayMs)
+        put("mtu", VPN_TUN_MTU)
+        put("dns_address", VPN_TUN_DNS)
+        put("auto_dns", config.autoDnsSwitch)
+        put("random_split", config.randomSplitPattern)
+        put("ad_block", config.adBlockEnabled)
+    }.toString()
+
+    /**
+     * Hands a duplicated TUN descriptor to the Go tunnel core. Must run on a
+     * thread other than the main thread when restarting a live connection.
+     */
+    private fun startTunnelCore(config: NetModeConfig, protector: Protector): Boolean {
+        val pfd = tunnelPfd ?: return false
+        val dup = try {
+            ParcelFileDescriptor.dup(pfd.fileDescriptor)
         } catch (t: Throwable) {
-            Log.e(TAG, "Could not detach the TUN descriptor", t)
+            Log.e(TAG, "Could not duplicate the TUN descriptor", t)
+            return false
+        }
+        val rawFd = try {
+            dup.detachFd()
+        } catch (t: Throwable) {
+            Log.e(TAG, "Could not detach the duplicated TUN descriptor", t)
             try {
-                fd.close()
+                dup.close()
             } catch (_: Throwable) {
             }
             return false
         }
 
-        val cfgJson = JSONObject().apply {
-            put("mode", config.mode)
-            put("doh_url", config.dohUrl)
-            put("split_size", config.splitSize)
-            put("split_delay_ms", config.splitDelayMs)
-            put("mtu", VPN_TUN_MTU)
-            put("dns_address", VPN_TUN_DNS)
-            put("auto_dns", config.autoDnsSwitch)
-            put("random_split", config.randomSplitPattern)
-            put("ad_block", config.adBlockEnabled)
-        }.toString()
-
         return try {
-            Mobile.startTunnel(rawFd.toLong(), cfgJson, protector)
+            Mobile.startTunnel(rawFd.toLong(), buildTunnelConfigJson(config), protector)
             engineRunning = true
             true
         } catch (t: Throwable) {
@@ -357,6 +400,143 @@ class NetModeVpnService : VpnService() {
             )
         )
         notify(buildNotification(mode, port, connected = true, startWallMs = startWallMs, fullTunnel = fullTunnel))
+        registerNetworkCallback()
+    }
+
+    // ---------------------------------------------------------------------
+    // Auto-reconnect on network switch (Wi-Fi <-> 5G/LTE)
+    // ---------------------------------------------------------------------
+
+    /**
+     * Watches the underlying physical/telephony networks (NOT_VPN excludes
+     * NetMode's own TUN). When the active network changes while connected we
+     * debounce briefly, re-race DoH from scratch on the new ISP, and restart
+     * the tunnel core if its socket dropped while keeping the VPN interface
+     * and notification alive.
+     */
+    private fun registerNetworkCallback() {
+        if (networkCallback != null) return
+        val cm = getSystemService(ConnectivityManager::class.java) ?: return
+        val request = NetworkRequest.Builder()
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+            .build()
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                onUnderlyingNetworkEvent(network, available = true)
+            }
+
+            override fun onLost(network: Network) {
+                onUnderlyingNetworkEvent(network, available = false)
+            }
+        }
+        try {
+            cm.registerNetworkCallback(request, callback)
+            synchronized(networkLock) {
+                networkCallback = callback
+                networkCallbackArmed = false
+                currentUnderlyingNetwork = null
+            }
+            Log.i(TAG, "Watching for underlying network changes")
+        } catch (t: Throwable) {
+            Log.w(TAG, "Could not watch for network changes", t)
+        }
+    }
+
+    private fun unregisterNetworkCallback() {
+        val cm = getSystemService(ConnectivityManager::class.java)
+        val callback: ConnectivityManager.NetworkCallback?
+        synchronized(networkLock) {
+            callback = networkCallback
+            networkCallback = null
+            networkCallbackArmed = false
+            currentUnderlyingNetwork = null
+        }
+        networkHandler.removeCallbacks(networkChangeRunnable)
+        if (cm != null && callback != null) {
+            try {
+                cm.unregisterNetworkCallback(callback)
+            } catch (t: Throwable) {
+                Log.w(TAG, "Could not unregister the network callback", t)
+            }
+        }
+    }
+
+    private fun onUnderlyingNetworkEvent(network: Network, available: Boolean) {
+        synchronized(networkLock) {
+            if (!engineRunning || networkCallback == null) return
+            if (!networkCallbackArmed) {
+                // The first onAvailable after registering reports the current
+                // network; remember it without treating it as a switch.
+                if (available) {
+                    networkCallbackArmed = true
+                    currentUnderlyingNetwork = network
+                }
+                return
+            }
+            if (available) {
+                if (network == currentUnderlyingNetwork) return
+                currentUnderlyingNetwork = network
+            } else {
+                if (network != currentUnderlyingNetwork) return
+                currentUnderlyingNetwork = null
+            }
+        }
+        // Debounce ~500 ms so a Wi-Fi -> mobile handoff settles first.
+        networkHandler.removeCallbacks(networkChangeRunnable)
+        networkHandler.postDelayed(networkChangeRunnable, NETWORK_CHANGE_DEBOUNCE_MS)
+    }
+
+    private fun handleUnderlyingNetworkChange() {
+        if (!engineRunning) return
+        try {
+            engineWorker.execute {
+                if (!engineRunning) return@execute
+                // Re-race Cloudflare / Google / Quad9 from scratch on the new
+                // network: no stale winner, RTT or dead pooled socket.
+                try {
+                    Mobile.resetAndRaceDNS()
+                } catch (t: Throwable) {
+                    Log.w(TAG, "DNS re-race after network change failed", t)
+                }
+                restartTunnelIfDropped()
+            }
+        } catch (t: Throwable) {
+            Log.w(TAG, "Could not schedule the network-change refresh", t)
+        }
+    }
+
+    /** Restarts only the Go tunnel core when its TUN socket dropped or errored. */
+    private fun restartTunnelIfDropped() {
+        if (!engineRunning) return
+        if (tunnelPfd == null) return // proxy fallback has no TUN core to restart
+        val stats = try {
+            JSONObject(Mobile.tunnelStats())
+        } catch (_: Throwable) {
+            JSONObject()
+        }
+        val lastError = stats.optString("last_error", "")
+        val tunSocketError = lastError.startsWith("read TUN") || lastError.startsWith("write TUN")
+        val running = try {
+            Mobile.isTunnelRunning()
+        } catch (_: Throwable) {
+            false
+        }
+        if (running && !tunSocketError) return
+
+        Log.w(TAG, "Tunnel core dropped after a network change; restarting on the live VPN interface")
+        try {
+            Mobile.stopTunnel()
+        } catch (t: Throwable) {
+            Log.w(TAG, "Tunnel engine stop before restart failed", t)
+        }
+        val config = NetModeConfig(this)
+        val protector = Protector { descriptor -> protect(descriptor.toInt()) }
+        if (startTunnelCore(config, protector)) {
+            Log.i(TAG, "Tunnel core restarted after network change")
+        } else {
+            Log.e(TAG, "Tunnel core restart after network change failed")
+        }
     }
 
     /**
@@ -388,6 +568,7 @@ class NetModeVpnService : VpnService() {
 
     private fun fail(message: String, mode: String, port: Int) {
         connectedSinceWallMs = 0L
+        unregisterNetworkCallback()
         val stopped = stopEngineBlocking()
         closeTunnel()
         if (!stopped) {
@@ -423,6 +604,7 @@ class NetModeVpnService : VpnService() {
      */
     private fun stopTunnel(message: String?): Boolean {
         connectedSinceWallMs = 0L
+        unregisterNetworkCallback()
         val stopped = stopEngineBlocking()
         closeTunnel()
         val config = NetModeConfig(this)
@@ -493,6 +675,11 @@ class NetModeVpnService : VpnService() {
         } catch (_: Throwable) {
         }
         tun = null
+        try {
+            tunnelPfd?.close()
+        } catch (_: Throwable) {
+        }
+        tunnelPfd = null
     }
 
     /** Reads and discards anything that reaches the proxy-only TUN so its queue never fills. */
@@ -546,6 +733,7 @@ class NetModeVpnService : VpnService() {
     }
 
     override fun onDestroy() {
+        unregisterNetworkCallback()
         stopEngineBlocking()
         closeTunnel()
         engineWorker.shutdownNow()
@@ -700,6 +888,7 @@ class NetModeVpnService : VpnService() {
         private const val NOTIFICATION_ID = 1001
         private const val STOP_TIMEOUT_SECONDS = 4L
         private const val REPOST_MIN_INTERVAL_MS = 1000L
+        private const val NETWORK_CHANGE_DEBOUNCE_MS = 500L
 
         // Full-device tunnel interface parameters (DNS 10.0.0.2 is intercepted
         // by the Go userspace DoH engine; gVisor's internal address is 10.0.0.254).

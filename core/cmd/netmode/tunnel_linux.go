@@ -41,11 +41,18 @@ func tryRunTunnel(cfg core.Config, out *syncWriter) (bool, int) {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	startStatusEmitter(ctx, out,
-		func() core.DNSStatus { return lt.DNSStatus() },
-		func() int64 { return lt.BlockedCount() },
-		func() { lt.RefreshAutoDNS() },
-	)
+	startStatusEmitter(ctx, out, statusSource{
+		DNS:          func() core.DNSStatus { return lt.DNSStatus() },
+		Blocked:      func() int64 { return lt.BlockedCount() },
+		Refresh:      func() { lt.RefreshAutoDNS() },
+		ResetAndRace: func() { lt.ResetAndRace() },
+		Extras: statusExtras{
+			Mode:         cfg.Mode,
+			RandomSplit:  cfg.RandomSplit,
+			AdBlockOn:    lt.AdBlockEnabled,
+			AdBlockProbe: embeddedAdBlockProbe,
+		},
+	})
 	<-ctx.Done()
 
 	if err := lt.Stop(); err != nil {
