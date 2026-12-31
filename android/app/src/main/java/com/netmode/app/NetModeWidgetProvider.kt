@@ -6,13 +6,17 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.net.VpnService
 import android.widget.RemoteViews
-import androidx.core.content.ContextCompat
 
 /**
  * 2x1 home screen widget styled in NetMode's sky-blue palette.
  * Shows the current mode and connection state, and toggles the VPN on tap.
+ *
+ * v0.5.8: this provider stays exported because the launcher/system must be
+ * able to send APPWIDGET_UPDATE, but it no longer accepts WIDGET_TOGGLE.
+ * Taps are delivered as an explicit, immutable PendingIntent to the
+ * non-exported [NetModeWidgetToggleReceiver], so other apps cannot toggle
+ * the VPN.
  */
 class NetModeWidgetProvider : AppWidgetProvider() {
 
@@ -24,49 +28,6 @@ class NetModeWidgetProvider : AppWidgetProvider() {
         for (appWidgetId in appWidgetIds) {
             updateWidget(context, appWidgetManager, appWidgetId)
         }
-    }
-
-    override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == ACTION_WIDGET_TOGGLE) {
-            toggleFromWidget(context)
-            return
-        }
-        super.onReceive(context, intent)
-    }
-
-    private fun toggleFromWidget(context: Context) {
-        val phase = NetModeState.snapshot.phase
-        if (phase == NetModeState.Phase.CONNECTED || phase == NetModeState.Phase.CONNECTING) {
-            try {
-                context.startService(
-                    Intent(context, NetModeVpnService::class.java).setAction(NetModeVpnService.ACTION_STOP)
-                )
-            } catch (_: Throwable) {
-                // If the service is already gone there is nothing left to stop.
-            }
-            return
-        }
-        if (VpnService.prepare(context) == null) {
-            val start = Intent(context, NetModeVpnService::class.java).setAction(NetModeVpnService.ACTION_START)
-            try {
-                ContextCompat.startForegroundService(context, start)
-            } catch (_: Throwable) {
-                // Fall back to the app if the OS declines a background start.
-                openMainToConnect(context)
-            }
-        } else {
-            openMainToConnect(context)
-        }
-    }
-
-    private fun openMainToConnect(context: Context) {
-        val open = Intent(context, MainActivity::class.java).apply {
-            action = MainActivity.ACTION_CONNECT
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        context.startActivity(open)
     }
 
     companion object {
@@ -103,7 +64,9 @@ class NetModeWidgetProvider : AppWidgetProvider() {
                 if (connected) R.drawable.bg_dot_mint else R.drawable.bg_dot_off
             )
 
-            val toggleIntent = Intent(context, NetModeWidgetProvider::class.java)
+            // Explicit, immutable PendingIntent to the non-exported toggle
+            // receiver: only this app's widget can trigger the toggle.
+            val toggleIntent = Intent(context, NetModeWidgetToggleReceiver::class.java)
                 .setAction(ACTION_WIDGET_TOGGLE)
             val togglePending = PendingIntent.getBroadcast(
                 context,

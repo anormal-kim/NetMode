@@ -76,18 +76,30 @@
                 android:value="true" />
         </service>
 
+        <!--
+          Standard app widget provider. It must stay exported="true" because
+          the launcher/system process delivers APPWIDGET_UPDATE (widget
+          placement and refresh). WIDGET_TOGGLE is NOT handled here: taps go
+          through an explicit immutable PendingIntent to the non-exported
+          NetModeWidgetToggleReceiver below, so other apps cannot toggle the
+          VPN.
+        -->
         <receiver
             android:name=".NetModeWidgetProvider"
             android:exported="true"
             android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.netmode.app.action.WIDGET_TOGGLE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/netmode_widget_info" />
         </receiver>
+
+        <!-- Internal widget tap handler (v0.5.8): not exported, no intent filter. -->
+        <receiver
+            android:name=".NetModeWidgetToggleReceiver"
+            android:exported="false" />
     </application>
 
 </manifest>
