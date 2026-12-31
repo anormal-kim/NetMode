@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/anormal-kim/NetMode/core"
 )
@@ -25,8 +26,8 @@ func TestRunVersion(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit code = %d, want 0", code)
 	}
-	if strings.TrimSpace(out) != "NetMode v0.5.4" {
-		t.Errorf("stdout = %q, want NetMode v0.5.4", out)
+	if strings.TrimSpace(out) != "NetMode v0.5.5" {
+		t.Errorf("stdout = %q, want NetMode v0.5.5", out)
 	}
 	if errOut != "" {
 		t.Errorf("stderr = %q, want empty", errOut)
@@ -356,6 +357,36 @@ func TestWriteStatusLineIncludesSelfCheckFields(t *testing.T) {
 	}
 	if got.Mode != "split" || !got.RandomSplit || !got.AdBlock || !got.AdBlockProbe {
 		t.Errorf("self-check fields = %+v, want split/random_split/ad_block/ad_block_probe true", got)
+	}
+	if got.AdBlockAllowlist == nil || len(got.AdBlockAllowlist) != 0 {
+		t.Errorf("ad_block_allowlist = %#v, want empty array", got.AdBlockAllowlist)
+	}
+}
+
+func TestWriteStatusLineIncludesStatsAndAllowlist(t *testing.T) {
+	var buf bytes.Buffer
+	stats := core.NewLiveStats()
+	stats.RecordQuery()
+	stats.RecordBlocked()
+	rtt := 12 * time.Millisecond
+	stats.RecordRTT(rtt)
+	writeStatusSnapshot(&buf, core.DNSStatus{RTTMs: 12}, 1, statusExtras{Mode: core.ModeDoH}, stats.Snapshot, func() []string { return []string{"example.com"} })
+	line := strings.TrimSpace(buf.String())
+	var got statusSnapshot
+	if err := json.Unmarshal([]byte(strings.TrimPrefix(line, "[NetMode] STATUS ")), &got); err != nil {
+		t.Fatalf("status JSON: %v (%q)", err, line)
+	}
+	if len(got.AdBlockAllowlist) != 1 || got.AdBlockAllowlist[0] != "example.com" {
+		t.Errorf("ad_block_allowlist = %v, want [example.com]", got.AdBlockAllowlist)
+	}
+	if got.Stats == nil || got.Stats.TotalQueries != 1 || got.Stats.BlockedAds != 1 {
+		t.Errorf("stats = %+v, want total_queries=1 blocked_ads=1", got.Stats)
+	}
+	if len(got.Stats.RTTSamplesMs) != 1 || got.Stats.RTTSamplesMs[0] != 12 {
+		t.Errorf("rtt_samples_ms = %v, want [12]", got.Stats.RTTSamplesMs)
+	}
+	if len(got.Stats.BlockedSamples) != core.StatsBlockedBuckets {
+		t.Errorf("blocked_samples len = %d, want %d", len(got.Stats.BlockedSamples), core.StatsBlockedBuckets)
 	}
 }
 

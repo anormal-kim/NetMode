@@ -211,4 +211,43 @@
     <string name="widget_status_connected">연결됨</string>
     <string name="widget_status_connecting">연결 중...</string>
     <string name="widget_status_tap_to_connect">눌러서 연결</string>
+
+    <!-- 실시간 통계 미니 그래프 & 광고 차단 허용 목록 (v0.5.5) -->
+    <string name="cd_live_stats">실시간 통계 열기</string>
+    <string name="stats_open_button">실시간 통계</string>
+    <string name="stats_dialog_title">실시간 통계</string>
+    <string name="stats_dialog_subtitle">이번 연결 한눈에 보기</string>
+    <string name="stats_kpi_total">총 DNS</string>
+    <string name="stats_kpi_blocked">차단된 광고</string>
+    <string name="stats_kpi_allowed">예외 허용</string>
+    <string name="stats_rtt_label">DNS 응답 시간(ms)</string>
+    <string name="stats_rtt_latest_fmt">%1$d ms</string>
+    <string name="stats_rtt_none">— ms</string>
+    <string name="stats_blocked_label">광고 차단 (최근 2분)</string>
+    <string name="stats_blocked_latest_fmt">%1$d개 차단</string>
+    <string name="stats_blocked_none">없음</string>
+    <string name="stats_memory_note">메모리에만 저장 · 방문 기록은 하나도 저장하지 않아요</string>
+    <string name="stats_offline">연결되지 않음 — 연결하면 실시간 통계가 쌓여요</string>
+    <string name="stats_summary_idle">DNS — · 광고 — · — ms</string>
+    <string name="stats_summary_fmt">DNS %1$d · 광고 %2$d · %3$s</string>
+    <string name="stats_summary_rtt_fmt">%1$d ms</string>
+    <string name="stats_summary_no_rtt">— ms</string>
+    <string name="stats_close">닫기</string>
+    <string name="label_adblock_allowlist">허용 사이트 (광고 차단 예외)</string>
+    <string name="help_adblock_allowlist">이 목록의 사이트는 광고 차단에서 제외돼요. 광고 차단 때문에 게임이나 페이지가 안 될 때 사이트별로 풀 수 있어요. 하위 도메인까지 함께 허용됩니다.</string>
+    <string name="allowlist_summary_none">없음</string>
+    <string name="allowlist_summary_one">1개 사이트</string>
+    <string name="allowlist_summary_count_fmt">%1$d개 사이트</string>
+    <string name="cd_adblock_allowlist">광고 차단 예외 도메인 관리</string>
+    <string name="allowlist_dialog_title">허용 사이트</string>
+    <string name="allowlist_dialog_subtitle">이 도메인들은 광고 차단을 건너뛰어요. sub.example.com 같은 하위 도메인도 허용됩니다.</string>
+    <string name="allowlist_hint">example.com</string>
+    <string name="allowlist_add">허용</string>
+    <string name="allowlist_remove_cd">%1$s 삭제</string>
+    <string name="allowlist_empty">아직 허용한 사이트가 없어요</string>
+    <string name="allowlist_count_fmt">%1$d개 허용</string>
+    <string name="allowlist_error_invalid">example.com 같은 도메인을 입력해 주세요</string>
+    <string name="allowlist_already">이미 허용된 사이트예요</string>
+    <string name="allowlist_live_note">바로 적용돼요 · 다시 연결할 필요 없음</string>
+    <string name="allowlist_done">완료</string>
 </resources>

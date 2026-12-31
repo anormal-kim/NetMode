@@ -110,6 +110,10 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
     private lateinit var tvDohUrlLabel: TextView
     private lateinit var tvDohUrlHelp: TextView
     private lateinit var switchRandomSplit: SwitchCompat
+    private lateinit var btnLiveStats: View
+    private lateinit var tvStatsSummary: TextView
+    private lateinit var btnAdBlockAllowlist: View
+    private lateinit var tvAllowlistSummary: TextView
 
     private var pendingAutoDns = true
     private var pendingRandomSplit = true
@@ -353,6 +357,10 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         tvDohUrlLabel = findViewById(R.id.tvDohUrlLabel)
         tvDohUrlHelp = findViewById(R.id.tvDohUrlHelp)
         switchRandomSplit = findViewById(R.id.switchRandomSplit)
+        btnLiveStats = findViewById(R.id.btnLiveStats)
+        tvStatsSummary = findViewById(R.id.tvStatsSummary)
+        btnAdBlockAllowlist = findViewById(R.id.btnAdBlockAllowlist)
+        tvAllowlistSummary = findViewById(R.id.tvAllowlistSummary)
     }
 
     @Suppress("DEPRECATION")
@@ -451,6 +459,15 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
             pendingAdBlock = checked
         }
         btnBypassApps.setOnClickListener { openBypassApps() }
+        btnLiveStats.setOnClickListener {
+            haptic(it)
+            hideKeyboard()
+            StatsDialog(this).show()
+        }
+        btnAdBlockAllowlist.setOnClickListener {
+            haptic(it)
+            openAllowlistDialog()
+        }
         switchAutoDns.setOnCheckedChangeListener { _, checked ->
             pendingAutoDns = checked
             applyDnsModeUi()
@@ -814,6 +831,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
 
     private fun updateTunnelStats() {
         updateAdBlockStatus()
+        updateStatsSummary()
         if (!::tvTunnelStats.isInitialized) return
         val snapshot = NetModeState.snapshot
         tvTunnelStats.text = when {
@@ -859,6 +877,50 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         } else {
             getString(R.string.adblock_status_idle)
         }
+    }
+
+    /**
+     * Compact live summary under the Protection card: total DNS queries,
+     * blocked ads and the latest DNS response time from the in-memory stats.
+     */
+    private fun updateStatsSummary() {
+        if (!::tvStatsSummary.isInitialized) return
+        val stats = LiveStatsSnapshot.read()
+        if (stats == null || !stats.running) {
+            tvStatsSummary.text = getString(R.string.stats_summary_idle)
+            return
+        }
+        val rtt = stats.rttSamplesMs.lastOrNull()
+        val rttText = if (rtt != null) {
+            getString(R.string.stats_summary_rtt_fmt, rtt)
+        } else {
+            getString(R.string.stats_summary_no_rtt)
+        }
+        tvStatsSummary.text = getString(R.string.stats_summary_fmt, stats.totalQueries, stats.blockedAds, rttText)
+    }
+
+    // ---------------------------------------------------------------------
+    // Ad-block allowlist (Allowed sites)
+    // ---------------------------------------------------------------------
+
+    /** Shows "None" or "N sites" on the Advanced options row. */
+    private fun refreshAllowlistSummary() {
+        val count = config.adBlockAllowlist.size
+        tvAllowlistSummary.text = when (count) {
+            0 -> getString(R.string.allowlist_summary_none)
+            1 -> getString(R.string.allowlist_summary_one)
+            else -> getString(R.string.allowlist_summary_count_fmt, count)
+        }
+    }
+
+    private fun openAllowlistDialog() {
+        hideKeyboard()
+        AllowlistDialog(this, config) {
+            // Changes are applied live to the running engine by the dialog, so
+            // only the summary and the Ad blocking status line need a refresh.
+            refreshAllowlistSummary()
+            updateAdBlockStatus()
+        }.show()
     }
 
     /**
@@ -938,9 +1000,12 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         advancedExpanded = false
         applyAdvancedVisibility(animate = false)
         refreshBypassSummary()
+        refreshAllowlistSummary()
         applyDnsModeUi()
         refreshMenuSelection()
         updateAdBlockStatus()
+        updateStatsSummary()
+        startStats()
 
         val sheetHeight = (rootView.height * 0.90f).toInt()
         val lp = menuSheet.layoutParams
@@ -1001,7 +1066,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
 
     private fun applyAdvancedVisibility(animate: Boolean) {
         advancedContainer.visibility = if (advancedExpanded) View.VISIBLE else View.GONE
-        if (advancedExpanded && menuOpen) startStats() else stopStats()
+        if (menuOpen) startStats() else stopStats()
         if (animate) {
             advChevron.animate().rotation(if (advancedExpanded) 180f else 0f).setDuration(180).start()
         } else {

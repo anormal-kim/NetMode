@@ -98,6 +98,21 @@ func (t *LinuxTunnel) AdBlockEnabled() bool { return t.engine.AdBlockEnabled() }
 // AdBlockProbe reports whether host is blocked right now.
 func (t *LinuxTunnel) AdBlockProbe(host string) bool { return t.engine.AdBlockProbe(host) }
 
+// StatsSnapshot returns the live in-memory statistics for the mini graph.
+func (t *LinuxTunnel) StatsSnapshot() core.StatsSnapshot { return t.engine.StatsSnapshot() }
+
+// SetAllowlist replaces the live ad-block exceptions.
+func (t *LinuxTunnel) SetAllowlist(domains []string) { t.engine.SetAllowlist(domains) }
+
+// Allowlist returns the current ad-block exceptions.
+func (t *LinuxTunnel) Allowlist() []string { return t.engine.Allowlist() }
+
+// AddAllow adds one ad-block exception domain.
+func (t *LinuxTunnel) AddAllow(domain string) bool { return t.engine.AddAllow(domain) }
+
+// RemoveAllow removes one ad-block exception domain.
+func (t *LinuxTunnel) RemoveAllow(domain string) bool { return t.engine.RemoveAllow(domain) }
+
 // HasNetAdmin reports whether this process holds CAP_NET_ADMIN.
 func HasNetAdmin() bool {
 	data, err := os.ReadFile("/proc/self/status")

@@ -86,6 +86,50 @@ class NetModeConfig(context: Context) {
         get() = normalizeLanguage(prefs.getString(KEY_APP_LANGUAGE, LANGUAGE_SYSTEM))
         set(value) = prefs.edit().putString(KEY_APP_LANGUAGE, normalizeLanguage(value)).apply()
 
+    /**
+     * Ad-block exceptions ("Allowed sites"): normalized domains that the
+     * built-in ad/tracker blocklist must never block. A subdomain of a listed
+     * domain is always allowed too. Stored on this device only.
+     */
+    var adBlockAllowlist: Set<String>
+        get() = (prefs.getStringSet(KEY_AD_BLOCK_ALLOWLIST, null) ?: emptySet())
+            .mapNotNull { normalizeAllowDomain(it) }
+            .toSortedSet()
+        set(value) = prefs.edit()
+            .putStringSet(
+                KEY_AD_BLOCK_ALLOWLIST,
+                value.mapNotNull { normalizeAllowDomain(it) }.toSortedSet()
+            )
+            .apply()
+
+    /**
+     * Adds one allowlist domain ("example.com" or "https://example.com/x").
+     * Returns true when the list changed. Entries already covered by a parent
+     * entry are ignored, and a new parent entry replaces covered children.
+     */
+    fun addAdBlockAllow(domain: String): Boolean {
+        val normalized = normalizeAllowDomain(domain) ?: return false
+        val current = adBlockAllowlist.toMutableSet()
+        if (current.any { coversAllowDomain(it, normalized) }) return false
+        current.removeAll { coversAllowDomain(normalized, it) }
+        current.add(normalized)
+        adBlockAllowlist = current
+        return true
+    }
+
+    /** Removes one allowlist domain. Returns true when an entry was removed. */
+    fun removeAdBlockAllow(domain: String): Boolean {
+        val normalized = normalizeAllowDomain(domain) ?: return false
+        val current = adBlockAllowlist.toMutableSet()
+        if (!current.remove(normalized)) return false
+        adBlockAllowlist = current
+        return true
+    }
+
+    /** True when [host] equals [parent] or is a subdomain of it. */
+    fun coversAllowDomain(parent: String, host: String): Boolean =
+        host == parent || host.endsWith(".$parent")
+
     var welcomeCompleted: Boolean
         get() = prefs.getBoolean(KEY_WELCOME_COMPLETED, false)
         set(value) = prefs.edit().putBoolean(KEY_WELCOME_COMPLETED, value).apply()
@@ -146,6 +190,7 @@ class NetModeConfig(context: Context) {
         private const val KEY_AUTO_DNS_SWITCH = "auto_dns_switch"
         private const val KEY_RANDOM_SPLIT_PATTERN = "random_split_pattern"
         private const val KEY_AD_BLOCK_ENABLED = "ad_block_enabled"
+        private const val KEY_AD_BLOCK_ALLOWLIST = "ad_block_allowlist"
 
         fun normalizeMode(raw: String?): String = when (raw?.lowercase()) {
             MODE_SPLIT -> MODE_SPLIT
@@ -181,6 +226,41 @@ class NetModeConfig(context: Context) {
             } catch (_: Exception) {
                 false
             }
+        }
+
+        private val ALLOW_LABEL = Regex("^[a-z0-9_-]{1,63}$")
+        private val IPV4_LIKE = Regex("^[0-9.]+$")
+
+        /**
+         * Mirrors core.NormalizeAllowDomain: lowercases, strips a scheme, path,
+         * port and leading "*."/"." and returns the canonical host, or null
+         * when the input is not a usable domain name.
+         */
+        fun normalizeAllowDomain(raw: String?): String? {
+            var s = raw?.trim()?.lowercase() ?: return null
+            if (s.isEmpty()) return null
+            if (s.contains("://")) {
+                s = try {
+                    URI(s).host?.lowercase() ?: return null
+                } catch (_: Exception) {
+                    return null
+                }
+            }
+            val cut = s.indexOfAny(charArrayOf('/', '?', '#'))
+            if (cut >= 0) s = s.substring(0, cut)
+            val colon = s.lastIndexOf(':')
+            if (colon >= 0 && s.indexOf(':') == colon && colon + 1 < s.length && s.substring(colon + 1).all { it.isDigit() }) {
+                s = s.substring(0, colon)
+            }
+            if (s.startsWith("*.")) s = s.substring(2)
+            s = s.trimStart('.').trim('[', ']').trimEnd('.')
+            if (s.isEmpty() || s.length > 253) return null
+            if (IPV4_LIKE.matches(s)) return null
+            if (s.contains("..")) return null
+            val labels = s.split('.')
+            if (labels.size < 2) return null
+            if (labels.any { !ALLOW_LABEL.matches(it) }) return null
+            return s
         }
     }
 }

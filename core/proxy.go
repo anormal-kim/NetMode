@@ -22,6 +22,7 @@ type Proxy struct {
 	logger    *log.Logger
 	splitOpts SplitOptions
 	blocker   *AdBlocker
+	stats     *LiveStats
 
 	mu       sync.Mutex
 	echCache map[string]ECHInfo
@@ -42,7 +43,13 @@ func NewProxy(cfg Config, logger *log.Logger) (*Proxy, error) {
 	}
 	resolver.SetSocketProtector(cfg.Protect)
 	blocker := NewAdBlocker(cfg.AdBlock)
+	if len(cfg.AdBlockAllowlist) > 0 {
+		blocker.SetAllowlist(cfg.AdBlockAllowlist)
+	}
+	stats := NewLiveStats()
+	blocker.SetStats(stats)
 	resolver.SetAdBlocker(blocker)
+	resolver.SetStats(stats)
 	if cfg.AdBlock {
 		WarmBlocklist()
 	}
@@ -52,8 +59,55 @@ func NewProxy(cfg Config, logger *log.Logger) (*Proxy, error) {
 		logger:    logger,
 		splitOpts: SplitOptions{Segments: cfg.SplitSize, Delay: cfg.SplitDelay, Randomize: cfg.RandomSplit},
 		blocker:   blocker,
+		stats:     stats,
 		echCache:  make(map[string]ECHInfo),
 	}, nil
+}
+
+// Stats returns the live in-memory statistics snapshot for the mini graph.
+// Nothing is written to disk and no visited domain is recorded.
+func (p *Proxy) Stats() StatsSnapshot {
+	if p == nil || p.stats == nil {
+		return EmptyStatsSnapshot()
+	}
+	return p.stats.Snapshot()
+}
+
+// StatsSnapshot is an alias of Stats used by the CLI live control endpoint.
+func (p *Proxy) StatsSnapshot() StatsSnapshot { return p.Stats() }
+
+// SetAllowlist replaces the user's ad-block exceptions on the live proxy.
+// Changes apply immediately to subsequent connections.
+func (p *Proxy) SetAllowlist(domains []string) {
+	if p != nil && p.blocker != nil {
+		p.blocker.SetAllowlist(domains)
+	}
+}
+
+// Allowlist returns the current ad-block exceptions (normalized, sorted).
+func (p *Proxy) Allowlist() []string {
+	if p == nil || p.blocker == nil {
+		return []string{}
+	}
+	return p.blocker.Allowlist()
+}
+
+// AddAllow adds one ad-block exception domain and reports whether the
+// allowlist changed.
+func (p *Proxy) AddAllow(domain string) bool {
+	if p == nil || p.blocker == nil {
+		return false
+	}
+	return p.blocker.AddAllow(domain)
+}
+
+// RemoveAllow removes one ad-block exception domain and reports whether an
+// entry was removed.
+func (p *Proxy) RemoveAllow(domain string) bool {
+	if p == nil || p.blocker == nil {
+		return false
+	}
+	return p.blocker.RemoveAllow(domain)
 }
 
 // BlockedCount returns how many ad/tracker hosts this proxy instance has

@@ -96,6 +96,21 @@ func (t *WindowsTunnel) AdBlockEnabled() bool { return t.engine.AdBlockEnabled()
 // AdBlockProbe reports whether host is blocked right now.
 func (t *WindowsTunnel) AdBlockProbe(host string) bool { return t.engine.AdBlockProbe(host) }
 
+// StatsSnapshot returns the live in-memory statistics for the mini graph.
+func (t *WindowsTunnel) StatsSnapshot() core.StatsSnapshot { return t.engine.StatsSnapshot() }
+
+// SetAllowlist replaces the live ad-block exceptions.
+func (t *WindowsTunnel) SetAllowlist(domains []string) { t.engine.SetAllowlist(domains) }
+
+// Allowlist returns the current ad-block exceptions.
+func (t *WindowsTunnel) Allowlist() []string { return t.engine.Allowlist() }
+
+// AddAllow adds one ad-block exception domain.
+func (t *WindowsTunnel) AddAllow(domain string) bool { return t.engine.AddAllow(domain) }
+
+// RemoveAllow removes one ad-block exception domain.
+func (t *WindowsTunnel) RemoveAllow(domain string) bool { return t.engine.RemoveAllow(domain) }
+
 // Interface returns the Wintun adapter alias in use.
 func (t *WindowsTunnel) Interface() string {
 	return t.name

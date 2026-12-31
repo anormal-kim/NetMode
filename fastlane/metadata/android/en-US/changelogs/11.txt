@@ -1,0 +1,4 @@
+NetMode v0.5.5
+• Live stats mini graph: total DNS queries, blocked ads, allowlist exceptions, a DNS response-time sparkline and a blocked-ads bar chart — kept in memory only, zero browsing history saved.
+• Ad-block allowlist (Advanced options → Allowed sites): unblock a site or game that breaks under DNS ad blocking, including its subdomains. Applies immediately without reconnecting.
+• Settings are stored on this device only.

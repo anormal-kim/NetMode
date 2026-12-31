@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Text.Json.Serialization;
 
 namespace NetMode.Models;
@@ -52,6 +53,14 @@ public sealed class AppConfig
     /// </summary>
     [JsonPropertyName("ad_block")]
     public bool AdBlock { get; set; } = true;
+
+    /// <summary>
+    /// Ad-block exceptions ("Allowed sites"): normalized domains that the
+    /// built-in blocklist must never block. Allowing example.com also allows
+    /// sub.example.com. Stored in config.json on this device only.
+    /// </summary>
+    [JsonPropertyName("ad_block_allowlist")]
+    public List<string> AdBlockAllowlist { get; set; } = new();
 
     /// <summary>
     /// Real-time DNS switching: race the built-in DoH resolvers and use the

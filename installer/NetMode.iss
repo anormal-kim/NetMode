@@ -31,7 +31,7 @@
 ; {app}; user settings in %AppData%\NetMode are left alone on purpose.
 ;
 ; Build (Inno Setup 6 required, https://jrsoftware.org/isinfo.php):
-;   iscc installer\NetMode.iss /DAppVersion=0.5.4
+;   iscc installer\NetMode.iss /DAppVersion=0.5.5
 ; Output: installer\dist\NetMode-Setup.exe
 ;
 ; CI: the windows-wpf-installer job in .github/workflows/build.yml publishes
@@ -40,7 +40,7 @@
 ; ---------------------------------------------------------------------------
 
 #ifndef AppVersion
-  #define AppVersion "0.5.4"
+  #define AppVersion "0.5.5"
 #endif
 
 #define AppName "NetMode"

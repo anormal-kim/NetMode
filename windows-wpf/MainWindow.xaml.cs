@@ -982,6 +982,78 @@ public partial class MainWindow : Window
         window.ShowDialog();
     }
 
+    // ---------------------------------------------------------------------
+    // Live stats mini graph + ad-block allowlist (v0.5.5)
+    // ---------------------------------------------------------------------
+
+    private void LiveStatsButton_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new StatsWindow(() => _lastCoreStatus)
+        {
+            Owner = this,
+        };
+        window.ShowDialog();
+    }
+
+    private void AllowlistButton_Click(object sender, RoutedEventArgs e)
+    {
+        var window = new AllowlistWindow(_config.AdBlockAllowlist, async domains =>
+        {
+            _config.AdBlockAllowlist = domains;
+            ConfigService.Save(_config);
+            RefreshAllowlistUi();
+            // Apply to the live engine without reconnecting. When not connected
+            // the saved list is picked up on the next start (--adblock-allow).
+            if (_state == ConnectionState.Connected)
+            {
+                await _core.SetAllowlistAsync(domains);
+            }
+        })
+        {
+            Owner = this,
+        };
+        window.ShowDialog();
+        RefreshAllowlistUi();
+    }
+
+    /// <summary>Refreshes the "None / N sites" summary under the allowlist button.</summary>
+    private void RefreshAllowlistUi()
+    {
+        if (!IsInitialized || AllowlistSummaryText == null)
+        {
+            return;
+        }
+
+        int count = _config.AdBlockAllowlist?.Count ?? 0;
+        AllowlistSummaryText.Text = count switch
+        {
+            0 => Localization.T("None"),
+            1 => Localization.T("1 site"),
+            _ => Localization.F("{0} sites", count),
+        };
+    }
+
+    /// <summary>Refreshes the compact live stats line next to Protection check.</summary>
+    private void UpdateStatsSummaryUi()
+    {
+        if (!IsInitialized || StatsSummaryText == null)
+        {
+            return;
+        }
+
+        CoreStats? stats = _lastCoreStatus?.Stats;
+        if (_state != ConnectionState.Connected || stats == null)
+        {
+            StatsSummaryText.Text = Localization.T("DNS — · ads — · — ms");
+            return;
+        }
+
+        string rtt = stats.RttSamplesMs.Length > 0
+            ? Localization.F("{0} ms", stats.RttSamplesMs[^1])
+            : Localization.T("— ms");
+        StatsSummaryText.Text = Localization.F("DNS {0} · ads {1} · {2}", stats.TotalQueries, stats.BlockedAds, rtt);
+    }
+
     private ProtectionCheckInput BuildProtectionCheckInput()
     {
         return new ProtectionCheckInput
@@ -1765,6 +1837,8 @@ public partial class MainWindow : Window
         ApplyDnsModeUi(_config.AutoDNS);
         UpdateLanguageUi();
         UpdateLiveDnsAndAdBlockUi();
+        RefreshAllowlistUi();
+        UpdateStatsSummaryUi();
         AdvancedPanel.Visibility = Visibility.Collapsed;
         SetAdvancedChevron(false);
         UpdateThemeUi();
@@ -2113,6 +2187,8 @@ public partial class MainWindow : Window
         UpdateThemeUi();
         UpdateLanguageUi();
         AboutVersionText.Text = UpdateService.CurrentVersion;
+        RefreshAllowlistUi();
+        UpdateStatsSummaryUi();
         if (UpdateStatusText != null && string.IsNullOrEmpty(UpdateStatusText.Text))
         {
             UpdateStatusText.Text = Localization.T("Not checked yet.");
@@ -2188,6 +2264,7 @@ public partial class MainWindow : Window
         AdBlockStatusText.Text = connected
             ? Localization.F("Blocked: {0}", _lastCoreStatus?.Blocked ?? 0)
             : Localization.T("Blocks ads and trackers while connected");
+        UpdateStatsSummaryUi();
 
         if (!autoOn)
         {

@@ -211,4 +211,43 @@
     <string name="widget_status_connected">接続済み</string>
     <string name="widget_status_connecting">接続中...</string>
     <string name="widget_status_tap_to_connect">タップで接続</string>
+
+    <!-- ライブ統計ミニグラフ＆広告ブロック許可リスト (v0.5.5) -->
+    <string name="cd_live_stats">ライブ統計を開く</string>
+    <string name="stats_open_button">ライブ統計</string>
+    <string name="stats_dialog_title">ライブ統計</string>
+    <string name="stats_dialog_subtitle">このセッションの概要</string>
+    <string name="stats_kpi_total">総DNS</string>
+    <string name="stats_kpi_blocked">ブロックした広告</string>
+    <string name="stats_kpi_allowed">例外で許可</string>
+    <string name="stats_rtt_label">DNS 応答時間 (ms)</string>
+    <string name="stats_rtt_latest_fmt">%1$d ms</string>
+    <string name="stats_rtt_none">— ms</string>
+    <string name="stats_blocked_label">ブロックした広告（直近2分）</string>
+    <string name="stats_blocked_latest_fmt">%1$d件ブロック</string>
+    <string name="stats_blocked_none">なし</string>
+    <string name="stats_memory_note">メモリ内のみ · 閲覧履歴は一切保存しません</string>
+    <string name="stats_offline">未接続 — 接続するとライブ統計が貯まります</string>
+    <string name="stats_summary_idle">DNS — · 広告 — · — ms</string>
+    <string name="stats_summary_fmt">DNS %1$d · 広告 %2$d · %3$s</string>
+    <string name="stats_summary_rtt_fmt">%1$d ms</string>
+    <string name="stats_summary_no_rtt">— ms</string>
+    <string name="stats_close">閉じる</string>
+    <string name="label_adblock_allowlist">許可するサイト（広告ブロック例外）</string>
+    <string name="help_adblock_allowlist">ここに追加したサイトは広告ブロックの対象外になります。ゲームやページが動かないときにサイトごとに解除できます。サブドメインも対象です。</string>
+    <string name="allowlist_summary_none">なし</string>
+    <string name="allowlist_summary_one">1件のサイト</string>
+    <string name="allowlist_summary_count_fmt">%1$d件のサイト</string>
+    <string name="cd_adblock_allowlist">広告ブロック例外ドメインを管理</string>
+    <string name="allowlist_dialog_title">許可するサイト</string>
+    <string name="allowlist_dialog_subtitle">これらのドメインは広告ブロックをスキップします。sub.example.com などのサブドメインも許可されます。</string>
+    <string name="allowlist_hint">example.com</string>
+    <string name="allowlist_add">許可</string>
+    <string name="allowlist_remove_cd">%1$s を削除</string>
+    <string name="allowlist_empty">許可したサイトはまだありません</string>
+    <string name="allowlist_count_fmt">%1$d件を許可</string>
+    <string name="allowlist_error_invalid">example.com のようなドメインを入力してください</string>
+    <string name="allowlist_already">すでに許可されています</string>
+    <string name="allowlist_live_note">すぐに反映 · 再接続は不要です</string>
+    <string name="allowlist_done">完了</string>
 </resources>

@@ -12,7 +12,7 @@ import (
 )
 
 // Version is the NetMode release version reported by the CLI and proxy.
-const Version = "v0.5.4"
+const Version = "v0.5.5"
 
 // Mode identifies which networking behavior the local proxy uses.
 type Mode string
@@ -99,6 +99,9 @@ type Config struct {
 	// blocking (ShadowWhisperer blocklist, Unlicense / public domain).
 	// DefaultConfig enables it; a zero Config keeps it off unless set.
 	AdBlock bool `json:"ad_block"`
+	// AdBlockAllowlist lists user exception domains that ad blocking must
+	// never block. Allowing example.com also allows sub.example.com.
+	AdBlockAllowlist []string `json:"ad_block_allowlist,omitempty"`
 
 	// Protect, when set, is called with the file descriptor of every outbound
 	// socket the proxy opens (DoH queries and upstream connections) right

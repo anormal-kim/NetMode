@@ -139,6 +139,10 @@ type DoHResolver struct {
 	// adblock is the optional built-in ad/tracker blocker for this resolver.
 	adblock atomic.Pointer[AdBlocker]
 
+	// stats, when set, receives live in-memory counters for the mini graph
+	// (query count and DoH round-trip samples).
+	stats atomic.Pointer[LiveStats]
+
 	// inflight deduplicates concurrent cold network lookups for the same
 	// (host, qtype) so parallel connections or background fill share one DoH
 	// query instead of racing duplicates.
@@ -385,6 +389,37 @@ func (r *DoHResolver) AdBlocker() *AdBlocker {
 	return r.adblock.Load()
 }
 
+// SetStats attaches an in-memory statistics collector that receives query
+// counts and DoH round-trip samples. A nil collector detaches it.
+func (r *DoHResolver) SetStats(s *LiveStats) {
+	if r == nil {
+		return
+	}
+	r.stats.Store(s)
+}
+
+// Stats returns the attached statistics collector, or nil when none is set.
+func (r *DoHResolver) Stats() *LiveStats {
+	if r == nil {
+		return nil
+	}
+	return r.stats.Load()
+}
+
+// noteQuery counts one DNS query handled by the resolver.
+func (r *DoHResolver) noteQuery() {
+	if st := r.stats.Load(); st != nil {
+		st.RecordQuery()
+	}
+}
+
+// noteRTT appends one measured DoH round-trip sample.
+func (r *DoHResolver) noteRTT(d time.Duration) {
+	if st := r.stats.Load(); st != nil {
+		st.RecordRTT(d)
+	}
+}
+
 // BlockedCount returns how many ad/tracker lookups this resolver blocked.
 func (r *DoHResolver) BlockedCount() int64 {
 	if b := r.AdBlocker(); b != nil {
@@ -428,6 +463,7 @@ func (r *DoHResolver) noteActive(server DoHServer, rtt time.Duration) {
 	if rtt < 0 {
 		rtt = 0
 	}
+	r.noteRTT(rtt)
 	r.stateMu.Lock()
 	defer r.stateMu.Unlock()
 	if r.activeKnown && r.activeURL == server.URL {
@@ -448,6 +484,7 @@ func (r *DoHResolver) noteActiveRTT(rtt time.Duration) {
 	if rtt <= 0 {
 		return
 	}
+	r.noteRTT(rtt)
 	r.stateMu.Lock()
 	defer r.stateMu.Unlock()
 	r.activeRTT = rtt
@@ -463,6 +500,7 @@ func (r *DoHResolver) noteManualRTT(rtt time.Duration) {
 	if rtt <= 0 {
 		return
 	}
+	r.noteRTT(rtt)
 	r.stateMu.Lock()
 	r.manualRTT = rtt
 	r.manualKnown = true
@@ -858,6 +896,7 @@ func (r *DoHResolver) Query(ctx context.Context, name string, qtype int) ([]DNSR
 	if name == "" {
 		return nil, fmt.Errorf("empty DNS name")
 	}
+	r.noteQuery()
 	if r.isBlockedName(name) {
 		return blockedJSONRecords(name, qtype), nil
 	}
@@ -961,6 +1000,7 @@ func (r *DoHResolver) LookupIP(ctx context.Context, host string) ([]net.IP, erro
 	if ip := net.ParseIP(host); ip != nil {
 		return []net.IP{ip}, nil
 	}
+	r.noteQuery()
 	if r.isBlockedName(host) {
 		return []net.IP{net.IPv4zero, net.IPv6zero}, nil
 	}

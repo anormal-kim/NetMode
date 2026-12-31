@@ -438,9 +438,12 @@ func (r *DoHResolver) QueryWire(ctx context.Context, query []byte) ([]byte, erro
 		return nil, errors.New("dns query is shorter than the 12-byte header")
 	}
 	key, _, keyOK := parseDNSQuestion(query)
-	if keyOK && r.isBlockedName(key.host) {
-		if resp := BlockedDNSResponse(query); resp != nil {
-			return resp, nil
+	if keyOK {
+		r.noteQuery()
+		if r.isBlockedName(key.host) {
+			if resp := BlockedDNSResponse(query); resp != nil {
+				return resp, nil
+			}
 		}
 	}
 	cache := r.dnsWireCache()

@@ -43,7 +43,7 @@ except Exception:
     sys.exit(1)
 
 APP_NAME = "NetMode"
-CURRENT_VERSION = "v0.5.4"
+CURRENT_VERSION = "v0.5.5"
 DEFAULT_DOH_URL = "https://cloudflare-dns.com/dns-query"
 RELEASES_API = "https://api.github.com/repos/anormal-kim/NetMode/releases/latest"
 RELEASES_PAGE = "https://github.com/anormal-kim/NetMode/releases"
@@ -90,6 +90,7 @@ DEFAULT_CONFIG = {
     "auto_dns": True,
     "random_split": True,
     "ad_block": True,
+    "ad_block_allowlist": [],
     "app_language": "system",
 }
 
@@ -226,6 +227,37 @@ TRANSLATIONS = {
         "The proxy engine stopped right away. Check the local port %d.": "프록시 엔진이 곧바로 중지되었습니다. 로컬 포트 %d을(를) 확인하세요.",
         "The system proxy could not be set. GNOME gsettings is required for the system proxy.": "시스템 프록시를 설정하지 못했습니다. 시스템 프록시에는 GNOME gsettings가 필요합니다.",
         "Full-device tunnel could not start; using system HTTP proxy mode.": "전체 기기 터널을 시작하지 못해 시스템 HTTP 프록시 모드를 사용합니다.",
+        # Live stats mini graph (v0.5.5)
+        "Live stats": "실시간 통계",
+        "This session at a glance": "이번 연결 한눈에 보기",
+        "Total DNS": "총 DNS",
+        "Ads Blocked": "차단된 광고",
+        "Allowed Exceptions": "예외 허용",
+        "DNS response time (ms)": "DNS 응답 시간(ms)",
+        "%d ms": "%d ms",
+        "— ms": "— ms",
+        "Ads blocked (last 2 min)": "광고 차단 (최근 2분)",
+        "%d blocked": "%d개 차단",
+        "None": "없음",
+        "Kept in memory only · zero browsing history saved": "메모리에만 저장 · 방문 기록은 하나도 저장하지 않아요",
+        "Not connected — connect to collect live stats": "연결되지 않음 — 연결하면 실시간 통계가 쌓여요",
+        "DNS — · ads — · — ms": "DNS — · 광고 — · — ms",
+        "DNS %d · ads %d · %s": "DNS %d · 광고 %d · %s",
+        # Ad-block allowlist (v0.5.5)
+        "Allowed sites": "허용 사이트",
+        "Allowed sites (ad-block exceptions)": "허용 사이트 (광고 차단 예외)",
+        "Sites here are never blocked by ad blocking, so a game or page that breaks can be fixed site by site. Subdomains are covered too.": "이 목록의 사이트는 광고 차단에서 제외돼요. 광고 차단 때문에 게임이나 페이지가 안 될 때 사이트별로 풀 수 있어요. 하위 도메인까지 함께 허용됩니다.",
+        "These domains skip ad blocking. Subdomains like sub.example.com are allowed too.": "이 도메인들은 광고 차단을 건너뛰어요. sub.example.com 같은 하위 도메인도 허용됩니다.",
+        "Allow": "허용",
+        "Remove": "삭제",
+        "Done": "완료",
+        "No allowed sites yet": "아직 허용한 사이트가 없어요",
+        "%d allowed": "%d개 허용",
+        "1 site": "1개 사이트",
+        "%d sites": "%d개 사이트",
+        "Enter a domain like example.com": "example.com 같은 도메인을 입력해 주세요",
+        "Already allowed": "이미 허용된 사이트예요",
+        "Applied right away · no reconnect needed": "바로 적용돼요 · 다시 연결할 필요 없음",
     },
     "ja": {
         "PROTECTION": "保護",
@@ -351,6 +383,37 @@ TRANSLATIONS = {
         "The proxy engine stopped right away. Check the local port %d.": "プロキシエンジンがすぐに停止しました。ローカルポート %d を確認してください。",
         "The system proxy could not be set. GNOME gsettings is required for the system proxy.": "システムプロキシを設定できませんでした。システムプロキシにはGNOME gsettingsが必要です。",
         "Full-device tunnel could not start; using system HTTP proxy mode.": "フルデバイストンネルを開始できなかったため、システムHTTPプロキシモードを使用します。",
+        # Live stats mini graph (v0.5.5)
+        "Live stats": "ライブ統計",
+        "This session at a glance": "このセッションの概要",
+        "Total DNS": "総DNS",
+        "Ads Blocked": "ブロックした広告",
+        "Allowed Exceptions": "例外で許可",
+        "DNS response time (ms)": "DNS 応答時間 (ms)",
+        "%d ms": "%d ms",
+        "— ms": "— ms",
+        "Ads blocked (last 2 min)": "ブロックした広告（直近2分）",
+        "%d blocked": "%d件ブロック",
+        "None": "なし",
+        "Kept in memory only · zero browsing history saved": "メモリ内のみ · 閲覧履歴は一切保存しません",
+        "Not connected — connect to collect live stats": "未接続 — 接続するとライブ統計が貯まります",
+        "DNS — · ads — · — ms": "DNS — · 広告 — · — ms",
+        "DNS %d · ads %d · %s": "DNS %d · 広告 %d · %s",
+        # Ad-block allowlist (v0.5.5)
+        "Allowed sites": "許可するサイト",
+        "Allowed sites (ad-block exceptions)": "許可するサイト（広告ブロック例外）",
+        "Sites here are never blocked by ad blocking, so a game or page that breaks can be fixed site by site. Subdomains are covered too.": "ここに追加したサイトは広告ブロックの対象外になります。ゲームやページが動かないときにサイトごとに解除できます。サブドメインも対象です。",
+        "These domains skip ad blocking. Subdomains like sub.example.com are allowed too.": "これらのドメインは広告ブロックをスキップします。sub.example.com などのサブドメインも許可されます。",
+        "Allow": "許可",
+        "Remove": "削除",
+        "Done": "完了",
+        "No allowed sites yet": "許可したサイトはまだありません",
+        "%d allowed": "%d件を許可",
+        "1 site": "1件のサイト",
+        "%d sites": "%d件のサイト",
+        "Enter a domain like example.com": "example.com のようなドメインを入力してください",
+        "Already allowed": "すでに許可されています",
+        "Applied right away · no reconnect needed": "すぐに反映 · 再接続は不要です",
     },
 }
 
@@ -663,6 +726,97 @@ def compare_versions(a, b):
     return 0
 
 
+# ---------------------------------------------------------------------------
+# Ad-block allowlist ("Allowed sites") helpers - mirror core.NormalizeAllowDomain
+# ---------------------------------------------------------------------------
+
+import re as _re
+
+_ALLOW_LABEL_RE = _re.compile(r"^[a-z0-9_-]{1,63}$")
+_IPV4_LIKE_RE = _re.compile(r"^[0-9.]+$")
+
+
+def normalize_allow_domain(raw):
+    """Canonical host ("example.com") or None when raw is not usable."""
+    if not isinstance(raw, str):
+        return None
+    text = raw.strip().lower()
+    if not text:
+        return None
+    if "://" in text:
+        try:
+            text = (urllib.parse.urlparse(text).hostname or "").lower()
+        except Exception:
+            return None
+        if not text:
+            return None
+    for sep in ("/", "?", "#"):
+        idx = text.find(sep)
+        if idx >= 0:
+            text = text[:idx]
+    colon = text.rfind(":")
+    if colon >= 0 and text.find(":") == colon and colon + 1 < len(text) and text[colon + 1:].isdigit():
+        text = text[:colon]
+    if text.startswith("*."):
+        text = text[2:]
+    text = text.lstrip(".").strip("[]").rstrip(".")
+    if not text or len(text) > 253 or ".." in text:
+        return None
+    if _IPV4_LIKE_RE.match(text):
+        return None
+    labels = text.split(".")
+    if len(labels) < 2:
+        return None
+    for label in labels:
+        if not _ALLOW_LABEL_RE.match(label):
+            return None
+    return text
+
+
+def allowlist_covers(parent, host):
+    return host == parent or host.endswith("." + parent)
+
+
+def normalize_allowlist(values):
+    """Normalizes, de-duplicates and drops entries covered by a parent entry."""
+    entries = set()
+    if isinstance(values, str):
+        values = values.replace(",", " ").replace(";", " ").split()
+    if isinstance(values, (list, tuple, set)):
+        for raw in values:
+            normalized = normalize_allow_domain(raw)
+            if normalized:
+                entries.add(normalized)
+    result = []
+    for domain in sorted(entries):
+        covered = False
+        current = domain
+        while True:
+            dot = current.find(".")
+            if dot < 0 or dot + 1 >= len(current) or "." not in current[dot + 1:]:
+                break
+            current = current[dot + 1:]
+            if current in entries:
+                covered = True
+                break
+        if not covered:
+            result.append(domain)
+    return result
+
+
+def allowlist_add(domains, raw):
+    """Returns (new_list, status) where status is 'added', 'dup' or 'invalid'."""
+    normalized = normalize_allow_domain(raw)
+    if not normalized:
+        return normalize_allowlist(domains), "invalid"
+    current = normalize_allowlist(domains)
+    if any(allowlist_covers(existing, normalized) for existing in current):
+        return current, "dup"
+    current = [existing for existing in current if not allowlist_covers(normalized, existing)]
+    current.append(normalized)
+    return normalize_allowlist(current), "added"
+
+
 def load_config():
     config = dict(DEFAULT_CONFIG)
     try:
@@ -685,6 +839,7 @@ def load_config():
             config["auto_dns"] = as_bool(raw.get("auto_dns", True), True)
             config["random_split"] = as_bool(raw.get("random_split", True), True)
             config["ad_block"] = as_bool(raw.get("ad_block", True), True)
+            config["ad_block_allowlist"] = normalize_allowlist(raw.get("ad_block_allowlist"))
             config["app_language"] = normalize_language(raw.get("app_language", "system"))
     except Exception:
         pass
@@ -920,6 +1075,17 @@ def css_rgba(color, alpha=None):
 def cairo_rgba(color, alpha=None):
     value = color[3] if alpha is None else alpha
     return (color[0] / 255.0, color[1] / 255.0, color[2] / 255.0, float(value))
+
+
+def cairo_rounded_rect(cr, x, y, width, height, radius):
+    """Paths a rounded rectangle (for the mini bar chart bars)."""
+    r = max(0.0, min(radius, width / 2.0, height / 2.0))
+    cr.new_sub_path()
+    cr.arc(x + width - r, y + r, r, -math.pi / 2.0, 0.0)
+    cr.arc(x + width - r, y + height - r, r, 0.0, math.pi / 2.0)
+    cr.arc(x + r, y + height - r, r, math.pi / 2.0, math.pi)
+    cr.arc(x + r, y + r, r, math.pi, 3.0 * math.pi / 2.0)
+    cr.close_path()
 
 
 def build_css(palette):
@@ -1479,6 +1645,9 @@ class NetModeWindow(Gtk.Window):
         self.core_status = None
         self.core_status_lock = threading.Lock()
         self.core_status_thread = None
+        self.control_port = None
+        self.control_token = None
+        self.stats_dialog_source = None
         self._wide = None
         self._last_layout_size = (0, 0)
         self._dns_ui_updating = False
@@ -2093,6 +2262,14 @@ class NetModeWindow(Gtk.Window):
         self.protect_button.set_margin_top(2)
         self.protect_button.connect("clicked", self.on_check_protection)
         protection_card.pack_start(self.protect_button, False, False, 0)
+        self.live_stats_button = Gtk.Button(label=T("Live stats"))
+        self.live_stats_button.get_style_context().add_class("secondary-button")
+        self.live_stats_button.set_relief(Gtk.ReliefStyle.NONE)
+        self.live_stats_button.set_margin_top(4)
+        self.live_stats_button.connect("clicked", self.open_stats_dialog)
+        protection_card.pack_start(self.live_stats_button, False, False, 0)
+        self.stats_summary_label = self.make_label(T("DNS — · ads — · — ms"), "live-note", wrap=True, max_chars=52)
+        protection_card.pack_start(self.stats_summary_label, False, False, 0)
         content.pack_start(protection_card, False, False, 0)
 
         # Appearance card
@@ -2284,6 +2461,29 @@ class NetModeWindow(Gtk.Window):
                 T(
                     "Blocks ad, tracker, malware and scam domains using NetMode's own engine and the "
                     "ShadowWhisperer blocklist (Unlicense / public domain). On by default."
+                ),
+                "card-text",
+                wrap=True,
+                max_chars=52,
+            ),
+            False,
+            False,
+            0,
+        )
+
+        # Ad-block allowlist (Allowed sites) - applies live without reconnecting
+        self.allowlist_button = Gtk.Button(label=T("Allowed sites (ad-block exceptions)"))
+        self.allowlist_button.get_style_context().add_class("secondary-button")
+        self.allowlist_button.set_relief(Gtk.ReliefStyle.NONE)
+        self.allowlist_button.connect("clicked", self.open_allowlist_dialog)
+        form.pack_start(self.allowlist_button, False, False, 0)
+        self.allowlist_summary_label = self.make_label(self.allowlist_summary_text(), "live-note", wrap=True, max_chars=52)
+        form.pack_start(self.allowlist_summary_label, False, False, 0)
+        form.pack_start(
+            self.make_label(
+                T(
+                    "Sites here are never blocked by ad blocking, so a game or page that breaks can be "
+                    "fixed site by site. Subdomains are covered too."
                 ),
                 "card-text",
                 wrap=True,
@@ -2996,6 +3196,8 @@ class NetModeWindow(Gtk.Window):
                     if connected
                     else T("Blocks ads and trackers while connected")
                 )
+            self.update_stats_summary_ui(connected, status)
+            self.refresh_allowlist_summary()
             if not getattr(self, "dns_live_label", None):
                 return
             if not self.auto_dns_on():
@@ -3030,6 +3232,382 @@ class NetModeWindow(Gtk.Window):
                     self._dns_ui_updating = False
         except Exception:
             pass
+
+    # ----- Live stats mini graph + ad-block allowlist (v0.5.5) -------------------
+
+    def update_stats_summary_ui(self, connected, status):
+        label = getattr(self, "stats_summary_label", None)
+        if label is None:
+            return
+        stats = status.get("stats") if isinstance(status, dict) else None
+        if not connected or not isinstance(stats, dict):
+            label.set_text(T("DNS — · ads — · — ms"))
+            return
+        try:
+            rtt_samples = stats.get("rtt_samples_ms") or []
+            rtt_text = (T("%d ms") % int(rtt_samples[-1])) if rtt_samples else T("— ms")
+            label.set_text(
+                T("DNS %d · ads %d · %s")
+                % (int(stats.get("total_queries", 0)), int(stats.get("blocked_ads", 0)), rtt_text)
+            )
+        except Exception:
+            label.set_text(T("DNS — · ads — · — ms"))
+
+    def allowlist_domains(self):
+        return normalize_allowlist(self.config.get("ad_block_allowlist", []))
+
+    def allowlist_summary_text(self):
+        count = len(self.allowlist_domains())
+        if count == 0:
+            return T("None")
+        if count == 1:
+            return T("1 site")
+        return T("%d sites") % count
+
+    def refresh_allowlist_summary(self):
+        label = getattr(self, "allowlist_summary_label", None)
+        if label is not None:
+            label.set_text(self.allowlist_summary_text())
+
+    def apply_allowlist_live(self, domains):
+        """Pushes the allowlist to the running engine's loopback control endpoint."""
+        port = getattr(self, "control_port", None)
+        token = getattr(self, "control_token", None)
+        if not port or not token:
+            return False
+        try:
+            payload = json.dumps({"set": list(domains)}).encode("utf-8")
+            request = urllib.request.Request(
+                "http://127.0.0.1:%d/allowlist" % int(port),
+                data=payload,
+                headers={"Content-Type": "application/json", "X-NetMode-Token": str(token)},
+                method="POST",
+            )
+            with urllib.request.urlopen(request, timeout=2) as response:
+                reply = json.loads(response.read().decode("utf-8"))
+            return bool(reply.get("ok"))
+        except Exception:
+            return False
+
+    def open_allowlist_dialog(self, button=None):
+        dialog = Gtk.Dialog(title=T("Allowed sites"), transient_for=self, modal=True)
+        dialog.set_default_size(430, -1)
+        dialog.add_button(T("Close"), Gtk.ResponseType.CLOSE)
+        area = dialog.get_content_area()
+        area.set_spacing(8)
+        area.set_border_width(18)
+
+        area.pack_start(self.make_label(T("Allowed sites"), "elevation-title"), False, False, 0)
+        area.pack_start(
+            self.make_label(
+                T("These domains skip ad blocking. Subdomains like sub.example.com are allowed too."),
+                "card-text",
+                wrap=True,
+                max_chars=52,
+            ),
+            False,
+            False,
+            0,
+        )
+
+        input_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        entry = Gtk.Entry()
+        entry.get_style_context().add_class("field")
+        entry.set_placeholder_text(T("example.com"))
+        input_row.pack_start(entry, True, True, 0)
+        add_button = Gtk.Button(label=T("Allow"))
+        add_button.get_style_context().add_class("primary-button")
+        add_button.set_relief(Gtk.ReliefStyle.NONE)
+        input_row.pack_end(add_button, False, False, 0)
+        area.pack_start(input_row, False, False, 0)
+
+        error_label = self.make_label("", "protect-fail", wrap=True, max_chars=52)
+        error_label.set_no_show_all(True)
+        area.pack_start(error_label, False, False, 0)
+
+        count_label = self.make_label("", "card-text")
+        area.pack_start(count_label, False, False, 0)
+
+        scrolled = Gtk.ScrolledWindow()
+        scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scrolled.set_propagate_natural_height(True)
+        scrolled.set_max_content_height(220)
+        list_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        scrolled.add(list_box)
+        area.pack_start(scrolled, False, False, 0)
+
+        area.pack_start(
+            self.make_label(T("Applied right away · no reconnect needed"), "live-note", wrap=True, max_chars=52),
+            False,
+            False,
+            0,
+        )
+
+        def show_error(key):
+            error_label.set_text(T(key))
+            error_label.show()
+
+        def rebuild():
+            for child in list(list_box.get_children()):
+                list_box.remove(child)
+            domains = self.allowlist_domains()
+            count_label.set_text(T("%d allowed") % len(domains))
+            if not domains:
+                empty = self.make_label(T("No allowed sites yet"), "card-text", start=False)
+                empty.set_halign(Gtk.Align.CENTER)
+                empty.set_margin_top(10)
+                empty.set_margin_bottom(10)
+                list_box.pack_start(empty, False, False, 0)
+                list_box.show_all()
+                return
+            for domain in domains:
+                row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+                row.get_style_context().add_class("protect-item")
+                row.pack_start(self.make_label(domain, "card-label"), True, True, 0)
+                remove = Gtk.Button(label="✕")
+                remove.get_style_context().add_class("secondary-button")
+                remove.set_relief(Gtk.ReliefStyle.NONE)
+                remove.set_tooltip_text(T("Remove"))
+                remove.connect("clicked", on_remove, domain)
+                row.pack_end(remove, False, False, 0)
+                list_box.pack_start(row, False, False, 0)
+            list_box.show_all()
+
+        def commit(new_list):
+            self.config["ad_block_allowlist"] = new_list
+            save_config(self.config)
+            self.apply_allowlist_live(new_list)
+            self.refresh_allowlist_summary()
+            rebuild()
+
+        def add_current(*_args):
+            new_list, status = allowlist_add(self.config.get("ad_block_allowlist", []), entry.get_text())
+            if status == "invalid":
+                show_error("Enter a domain like example.com")
+                return
+            entry.set_text("")
+            error_label.hide()
+            if status == "dup":
+                show_error("Already allowed")
+                rebuild()
+                return
+            commit(new_list)
+
+        def on_remove(_button, domain):
+            domains = [d for d in self.allowlist_domains() if d != domain]
+            error_label.hide()
+            commit(domains)
+
+        add_button.connect("clicked", add_current)
+        entry.connect("activate", add_current)
+        rebuild()
+        dialog.show_all()
+        dialog.run()
+        dialog.destroy()
+
+    def open_stats_dialog(self, button=None):
+        dialog = Gtk.Dialog(title=T("Live stats"), transient_for=self, modal=True)
+        dialog.set_default_size(430, -1)
+        dialog.add_button(T("Close"), Gtk.ResponseType.CLOSE)
+        area = dialog.get_content_area()
+        area.set_spacing(8)
+        area.set_border_width(18)
+
+        area.pack_start(self.make_label(T("Live stats"), "elevation-title"), False, False, 0)
+        subtitle = self.make_label(T("This session at a glance"), "card-text", wrap=True, max_chars=52)
+        area.pack_start(subtitle, False, False, 0)
+
+        kpi_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8, homogeneous=True)
+
+        def add_kpi(caption):
+            box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            box.get_style_context().add_class("protect-item")
+            value = Gtk.Label(label="0")
+            value.get_style_context().add_class("status-title")
+            cap = Gtk.Label(label=caption)
+            cap.get_style_context().add_class("card-text")
+            cap.set_line_wrap(True)
+            cap.set_justify(Gtk.Justification.CENTER)
+            box.pack_start(value, False, False, 0)
+            box.pack_start(cap, False, False, 0)
+            kpi_row.pack_start(box, True, True, 0)
+            return value
+
+        total_value = add_kpi(T("Total DNS"))
+        blocked_value = add_kpi(T("Ads Blocked"))
+        allowed_value = add_kpi(T("Allowed Exceptions"))
+        area.pack_start(kpi_row, False, False, 0)
+
+        rtt_header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        rtt_header.pack_start(self.make_label(T("DNS response time (ms)"), "card-label"), True, True, 0)
+        rtt_latest = self.make_label(T("— ms"), "card-text", start=False)
+        rtt_header.pack_end(rtt_latest, False, False, 0)
+        area.pack_start(rtt_header, False, False, 0)
+
+        state = {"rtt": [], "bars": []}
+
+        def draw_grid(cr, width, height, palette, pad):
+            cr.set_line_width(1.0)
+            for i in range(3):
+                y = pad + (height - 2 * pad) * i / 2.0
+                cr.set_source_rgba(*cairo_rgba(palette["chip_border"]))
+                cr.move_to(pad, y)
+                cr.line_to(width - pad, y)
+                cr.stroke()
+
+        def draw_spark(widget, cr):
+            width = widget.get_allocated_width()
+            height = widget.get_allocated_height()
+            if width <= 0 or height <= 0:
+                return False
+            palette = self.resolve_palette()
+            pad = 6.0
+            draw_grid(cr, width, height, palette, pad)
+            samples = [float(v) for v in state["rtt"]]
+            if len(samples) < 2:
+                return False
+            peak = max(max(samples), 1.0)
+            step = (width - 2.0 * pad) / (len(samples) - 1)
+
+            def point(i):
+                x = pad + step * i
+                ratio = max(0.0, min(1.0, samples[i] / peak))
+                return x, pad + (height - 2.0 * pad) * (1.0 - ratio)
+
+            cr.move_to(pad, height - pad)
+            for i in range(len(samples)):
+                cr.line_to(*point(i))
+            cr.line_to(pad + step * (len(samples) - 1), height - pad)
+            cr.close_path()
+            accent = palette["mint"]
+            grad = cairo.LinearGradient(0.0, pad, 0.0, height - pad)
+            grad.add_color_stop_rgba(0.0, accent[0] / 255.0, accent[1] / 255.0, accent[2] / 255.0, 0.38)
+            grad.add_color_stop_rgba(1.0, accent[0] / 255.0, accent[1] / 255.0, accent[2] / 255.0, 0.0)
+            cr.set_source(grad)
+            cr.fill()
+            cr.set_source_rgba(*cairo_rgba(accent))
+            cr.set_line_width(2.2)
+            cr.set_line_join(cairo.LINE_JOIN_ROUND)
+            cr.set_line_cap(cairo.LINE_CAP_ROUND)
+            for i in range(len(samples)):
+                if i == 0:
+                    cr.move_to(*point(i))
+                else:
+                    cr.line_to(*point(i))
+            cr.stroke()
+            lx, ly = point(len(samples) - 1)
+            cr.arc(lx, ly, 3.2, 0.0, 2.0 * math.pi)
+            cr.fill()
+            return False
+
+        def draw_bars(widget, cr):
+            width = widget.get_allocated_width()
+            height = widget.get_allocated_height()
+            if width <= 0 or height <= 0:
+                return False
+            palette = self.resolve_palette()
+            pad = 6.0
+            baseline = height - pad
+            cr.set_source_rgba(*cairo_rgba(palette["chip_border"]))
+            cr.set_line_width(1.0)
+            cr.move_to(pad, baseline)
+            cr.line_to(width - pad, baseline)
+            cr.stroke()
+            values = [float(v) for v in state["bars"]]
+            count = len(values)
+            if count == 0:
+                return False
+            gap = 3.0
+            bar_w = ((width - 2.0 * pad) - gap * (count - 1)) / count
+            if bar_w <= 0:
+                return False
+            peak = max(max(values), 1.0)
+            accent = palette["mint"]
+            for i in range(count):
+                x = pad + i * (bar_w + gap)
+                value = values[i]
+                if value <= 0:
+                    cr.set_source_rgba(*cairo_rgba(palette["chip_border"]))
+                    cr.rectangle(x, baseline - 1.5, bar_w, 1.5)
+                    cr.fill()
+                    continue
+                bar_h = max((height - 2.0 * pad) * value / peak, 3.0)
+                alpha = 1.0 if i == count - 1 else 150.0 / 255.0
+                cr.set_source_rgba(*cairo_rgba(accent, alpha))
+                cairo_rounded_rect(cr, x, baseline - bar_h, bar_w, bar_h, min(bar_w / 2.0, 4.0))
+                cr.fill()
+            return False
+
+        spark = Gtk.DrawingArea()
+        spark.set_size_request(-1, 76)
+        spark.connect("draw", draw_spark)
+        area.pack_start(spark, False, False, 0)
+
+        blocked_header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        blocked_header.pack_start(self.make_label(T("Ads blocked (last 2 min)"), "card-label"), True, True, 0)
+        blocked_latest = self.make_label(T("None"), "card-text", start=False)
+        blocked_header.pack_end(blocked_latest, False, False, 0)
+        area.pack_start(blocked_header, False, False, 0)
+
+        bars_widget = Gtk.DrawingArea()
+        bars_widget.set_size_request(-1, 76)
+        bars_widget.connect("draw", draw_bars)
+        area.pack_start(bars_widget, False, False, 0)
+
+        area.pack_start(
+            self.make_label(T("Kept in memory only · zero browsing history saved"), "live-note", wrap=True, max_chars=52),
+            False,
+            False,
+            0,
+        )
+
+        alive = {"v": True}
+
+        def refresh():
+            if not alive["v"]:
+                return False
+            try:
+                with self.core_status_lock:
+                    status = dict(self.core_status) if isinstance(self.core_status, dict) else None
+                stats = status.get("stats") if isinstance(status, dict) else None
+                if not isinstance(stats, dict):
+                    subtitle.set_text(T("Not connected — connect to collect live stats"))
+                    total_value.set_text("0")
+                    blocked_value.set_text("0")
+                    allowed_value.set_text("0")
+                    state["rtt"] = []
+                    state["bars"] = []
+                    rtt_latest.set_text(T("— ms"))
+                    blocked_latest.set_text(T("None"))
+                else:
+                    subtitle.set_text(T("This session at a glance"))
+                    total_value.set_text(str(int(stats.get("total_queries", 0))))
+                    blocked_value.set_text(str(int(stats.get("blocked_ads", 0))))
+                    allowed_value.set_text(str(int(stats.get("allowed_by_exception", 0))))
+                    rtt = [int(v) for v in (stats.get("rtt_samples_ms") or [])]
+                    samples = [int(v) for v in (stats.get("blocked_samples") or [])]
+                    state["rtt"] = rtt
+                    state["bars"] = samples
+                    rtt_latest.set_text((T("%d ms") % rtt[-1]) if rtt else T("— ms"))
+                    latest = samples[-1] if samples else 0
+                    blocked_latest.set_text((T("%d blocked") % latest) if latest > 0 else T("None"))
+                spark.queue_draw()
+                bars_widget.queue_draw()
+            except Exception:
+                pass
+            return True
+
+        dialog.connect("destroy", lambda *_: alive.__setitem__("v", False))
+        dialog.show_all()
+        refresh()
+        source = GLib.timeout_add(800, refresh)
+        dialog.run()
+        alive["v"] = False
+        try:
+            GLib.source_remove(source)
+        except Exception:
+            pass
+        dialog.destroy()
 
     def on_stepper_changed(self, spin, key, label, prefix, suffix):
         value = int(spin.get_value())
@@ -3151,6 +3729,8 @@ class NetModeWindow(Gtk.Window):
     def stop_core(self):
         process = self.proc
         self.proc = None
+        self.control_port = None
+        self.control_token = None
         with self.core_status_lock:
             self.core_status = None
         if process is None:
@@ -3233,6 +3813,9 @@ class NetModeWindow(Gtk.Window):
             "--adblock=" + ("true" if bool(self.config.get("ad_block", True)) else "false"),
             "--no-update-check",
         ]
+        allowlist = normalize_allowlist(self.config.get("ad_block_allowlist", []))
+        if allowlist:
+            args.extend(["--adblock-allow", ",".join(allowlist)])
         env = dict(os.environ)
         self.launching_tunnel = bool(use_tunnel)
         if use_tunnel:
@@ -3267,6 +3850,7 @@ class NetModeWindow(Gtk.Window):
         if stream is None:
             return
         prefix = "[NetMode] STATUS "
+        control_prefix = "[NetMode] CONTROL "
         try:
             for raw in iter(stream.readline, b""):
                 if self.proc is not process:
@@ -3274,6 +3858,15 @@ class NetModeWindow(Gtk.Window):
                 try:
                     line = raw.decode("utf-8", "replace").strip() if isinstance(raw, (bytes, bytearray)) else str(raw).strip()
                 except Exception:
+                    continue
+                if line.startswith(control_prefix):
+                    try:
+                        control = json.loads(line[len(control_prefix):])
+                        if isinstance(control, dict) and control.get("port") and control.get("token"):
+                            self.control_port = int(control["port"])
+                            self.control_token = str(control["token"])
+                    except Exception:
+                        pass
                     continue
                 if not line.startswith(prefix):
                     continue

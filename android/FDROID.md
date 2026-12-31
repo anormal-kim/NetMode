@@ -1,4 +1,4 @@
-# F-Droid readiness notes (NetMode Android, v0.5.4)
+# F-Droid readiness notes (NetMode Android, v0.5.5)
 
 This document is an honest checklist of what F-Droid needs from `com.netmode.app`
 today and what still has to happen before a merge request to
@@ -10,8 +10,8 @@ Android app; the Windows installer is not part of F-Droid.
 | Item | Status |
 | --- | --- |
 | License | MIT (`LICENSE` at the repository root) |
-| App ID / version | `com.netmode.app`, `versionCode 10`, `versionName 0.5.4` |
-| Fastlane metadata | `fastlane/metadata/android/en-US/` (title, short/full description, changelog `10.txt`, `images/icon.png` 512x512) |
+| App ID / version | `com.netmode.app`, `versionCode 11`, `versionName 0.5.5` |
+| Fastlane metadata | `fastlane/metadata/android/en-US/` (title, short/full description, changelog `11.txt`, `images/icon.png` 512x512) |
 | Ads / trackers / analytics | None. No ad SDK, no analytics, no crash reporter, no Firebase/Google Play services |
 | Network telemetry | None. No logs are written or uploaded; settings stay in local `SharedPreferences` |
 | Backups | Disabled (`allowBackup="false"`, backup and device-transfer rules exclude everything) |

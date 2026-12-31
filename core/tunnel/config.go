@@ -51,6 +51,9 @@ type Config struct {
 	// malware and scam domain blocking. Nil means the default (on); set it to
 	// a pointer to false to turn blocking off.
 	AdBlock *bool
+	// Allowlist lists user ad-block exception domains; allowing example.com
+	// also allows sub.example.com. Empty means no exceptions.
+	Allowlist []string
 	// Protect, when set, receives the file descriptor of every outbound
 	// socket before it connects. Returning false aborts that socket, unless
 	// BestEffortProtect is true.

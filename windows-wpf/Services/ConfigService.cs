@@ -100,6 +100,7 @@ public static class ConfigService
 
         config.ThemeMode = ThemeService.Normalize(config.ThemeMode);
         config.Language = Localization.NormalizePreference(config.Language);
+        config.AdBlockAllowlist = AdBlockAllowlist.Normalize(config.AdBlockAllowlist);
     }
 
     public static bool IsValidDoHUrl(string? raw)

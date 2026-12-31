@@ -126,3 +126,61 @@ func TestProbeHelpersWithRunningProxy(t *testing.T) {
 	}
 	ResetAndRaceDNS()
 }
+
+func TestAllowlistAndStatsHelpers(t *testing.T) {
+	Stop()
+	StopTunnel()
+
+	// Nothing running: an empty stats snapshot is still valid JSON.
+	rawStats := GetStatsJSON()
+	if !strings.Contains(rawStats, `"running":false`) || !strings.Contains(rawStats, `"total_queries":0`) {
+		t.Fatalf("GetStatsJSON without engine = %s", rawStats)
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/dns-json")
+		_, _ = w.Write([]byte(`{"Status":0,"Answer":[{"name":"example.com","type":1,"ttl":60,"data":"203.0.113.5"}]}`))
+	}))
+	defer srv.Close()
+
+	if err := Start("doh", "127.0.0.1:0", srv.URL+"/dns-query", DefaultSplitSize(), DefaultSplitDelayMs(), false, true, true, nil); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	defer Stop()
+
+	// setAdBlockAllowlist normalizes and applies live without restarting.
+	rawList := SetAdBlockAllowlist(" https://Ads.00px.com.br/x , game.net, bad entry, 10.0.0.1 ")
+	if rawList != `["ads.00px.com.br","game.net"]` {
+		t.Fatalf("SetAdBlockAllowlist = %s, want [\"ads.00px.com.br\",\"game.net\"]", rawList)
+	}
+	if got := GetAdBlockAllowlist(); got != `["ads.00px.com.br","game.net"]` {
+		t.Fatalf("GetAdBlockAllowlist = %s", got)
+	}
+	if rawAd := ProbeAdBlock("ads.00px.com.br"); !strings.Contains(rawAd, `"blocked":false`) {
+		t.Fatalf("allowlisted subdomain still blocked: %s", rawAd)
+	}
+	if rawAd := ProbeAdBlock("doubleclick.net"); !strings.Contains(rawAd, `"blocked":true`) {
+		t.Fatalf("unlisted ad domain should stay blocked: %s", rawAd)
+	}
+
+	// The running proxy's live stats reflect the allowlist exception and the
+	// DoH probe round trip.
+	_ = ProbeDNS()
+	_ = ProbeAdBlock("ads.00px.com.br")
+	rawStats = GetStatsJSON()
+	if !strings.Contains(rawStats, `"running":true`) {
+		t.Fatalf("GetStatsJSON with engine = %s, want running:true", rawStats)
+	}
+	for _, key := range []string{`"total_queries"`, `"blocked_ads"`, `"allowed_by_exception"`, `"rtt_samples_ms"`, `"blocked_samples"`, `"memory_only":true`} {
+		if !strings.Contains(rawStats, key) {
+			t.Errorf("stats JSON missing %s: %s", key, rawStats)
+		}
+	}
+	// Clearing works too.
+	if got := SetAdBlockAllowlist(""); got != `[]` {
+		t.Fatalf("cleared allowlist = %s, want []", got)
+	}
+	if got := GetAdBlockAllowlist(); got != `[]` {
+		t.Fatalf("GetAdBlockAllowlist after clear = %s, want []", got)
+	}
+}

@@ -211,4 +211,43 @@
     <string name="widget_status_connected">Connected</string>
     <string name="widget_status_connecting">Connecting...</string>
     <string name="widget_status_tap_to_connect">Tap to connect</string>
+
+    <!-- Live stats mini graph & ad-block allowlist (v0.5.5) -->
+    <string name="cd_live_stats">Open live stats</string>
+    <string name="stats_open_button">Live stats</string>
+    <string name="stats_dialog_title">Live stats</string>
+    <string name="stats_dialog_subtitle">This session at a glance</string>
+    <string name="stats_kpi_total">Total DNS</string>
+    <string name="stats_kpi_blocked">Ads Blocked</string>
+    <string name="stats_kpi_allowed">Allowed Exceptions</string>
+    <string name="stats_rtt_label">DNS response time (ms)</string>
+    <string name="stats_rtt_latest_fmt">%1$d ms</string>
+    <string name="stats_rtt_none">— ms</string>
+    <string name="stats_blocked_label">Ads blocked (last 2 min)</string>
+    <string name="stats_blocked_latest_fmt">%1$d blocked</string>
+    <string name="stats_blocked_none">None</string>
+    <string name="stats_memory_note">Kept in memory only · zero browsing history saved</string>
+    <string name="stats_offline">Not connected — connect to collect live stats</string>
+    <string name="stats_summary_idle">DNS — · ads — · — ms</string>
+    <string name="stats_summary_fmt">DNS %1$d · ads %2$d · %3$s</string>
+    <string name="stats_summary_rtt_fmt">%1$d ms</string>
+    <string name="stats_summary_no_rtt">— ms</string>
+    <string name="stats_close">Close</string>
+    <string name="label_adblock_allowlist">Allowed sites (ad-block exceptions)</string>
+    <string name="help_adblock_allowlist">Sites here are never blocked by ad blocking, so a game or page that breaks can be fixed site by site. Subdomains are covered too.</string>
+    <string name="allowlist_summary_none">None</string>
+    <string name="allowlist_summary_one">1 site</string>
+    <string name="allowlist_summary_count_fmt">%1$d sites</string>
+    <string name="cd_adblock_allowlist">Manage ad-block exception domains</string>
+    <string name="allowlist_dialog_title">Allowed sites</string>
+    <string name="allowlist_dialog_subtitle">These domains skip ad blocking. Subdomains like sub.example.com are allowed too.</string>
+    <string name="allowlist_hint">example.com</string>
+    <string name="allowlist_add">Allow</string>
+    <string name="allowlist_remove_cd">Remove %1$s</string>
+    <string name="allowlist_empty">No allowed sites yet</string>
+    <string name="allowlist_count_fmt">%1$d allowed</string>
+    <string name="allowlist_error_invalid">Enter a domain like example.com</string>
+    <string name="allowlist_already">Already allowed</string>
+    <string name="allowlist_live_note">Applied right away · no reconnect needed</string>
+    <string name="allowlist_done">Done</string>
 </resources>

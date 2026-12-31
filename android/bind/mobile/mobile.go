@@ -16,6 +16,7 @@ import (
 	"net"
 	"os"
 	"runtime/debug"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -50,6 +51,12 @@ var (
 	tunnelMu      sync.Mutex
 	tunnelEngine  *tunnel.Engine
 	tunnelRunning bool
+
+	// allowMu guards the normalized ad-block allowlist CSV remembered across
+	// engine restarts (the Kotlin side persists it in SharedPreferences and
+	// pushes it back with SetAdBlockAllowlist on launch).
+	allowMu sync.Mutex
+	allowCS string
 )
 
 // tunnelConfigJSON is the JSON configuration passed from Kotlin to
@@ -67,6 +74,8 @@ type tunnelConfigJSON struct {
 	AutoDNS     *bool `json:"auto_dns,omitempty"`
 	RandomSplit *bool `json:"random_split,omitempty"`
 	AdBlock     *bool `json:"ad_block,omitempty"`
+	// Allowlist carries the user's ad-block exception domains.
+	Allowlist []string `json:"ad_block_allowlist,omitempty"`
 }
 
 // Version returns the NetMode core version string.
@@ -130,6 +139,9 @@ func Start(mode, listen, dohURL string, splitSize, splitDelayMs int, autoDNS, ra
 	}
 	if protector != nil {
 		cfg.Protect = protector.Protect
+	}
+	if allow := currentAllowlist(); len(allow) > 0 {
+		cfg.AdBlockAllowlist = allow
 	}
 
 	p, err := core.NewProxy(cfg, nil)
@@ -240,6 +252,11 @@ func StartTunnel(fd int, cfgJson string, protector Protector) error {
 	if raw.AdBlock != nil {
 		adBlock := *raw.AdBlock
 		cfg.AdBlock = &adBlock
+	}
+	if len(raw.Allowlist) > 0 {
+		cfg.Allowlist = raw.Allowlist
+	} else if allow := currentAllowlist(); len(allow) > 0 {
+		cfg.Allowlist = allow
 	}
 	cfg.Normalize()
 	if protector != nil {
@@ -500,6 +517,116 @@ func ProbeDNS() string {
 	result.RTTMs = status.RTTMs
 	out, mErr := json.Marshal(result)
 	if mErr != nil {
+		return "{}"
+	}
+	return string(out)
+}
+
+// ---------------------------------------------------------------------------
+// Ad-block allowlist (live) and live stats (in memory only)
+// ---------------------------------------------------------------------------
+
+func currentAllowlist() []string {
+	allowMu.Lock()
+	csv := allowCS
+	allowMu.Unlock()
+	return core.ParseAllowlistCSV(csv)
+}
+
+// SetAdBlockAllowlist replaces the user's ad-block exceptions with the given
+// comma-separated domains and applies them to the running tunnel or proxy
+// immediately (no reconnect needed). Invalid entries are ignored and domains
+// are normalized (lowercase, no scheme/path). It returns the normalized
+// allowlist as a JSON array string, for example ["example.com","game.net"].
+func SetAdBlockAllowlist(csv string) string {
+	domains := core.ParseAllowlistCSV(csv)
+	allowMu.Lock()
+	allowCS = strings.Join(domains, ",")
+	allowMu.Unlock()
+
+	tunnelMu.Lock()
+	engine := tunnelEngine
+	tunnelRunning := tunnelRunning
+	tunnelMu.Unlock()
+	if tunnelRunning && engine != nil {
+		engine.SetAllowlist(domains)
+	}
+	mu.Lock()
+	p := activeProxy
+	mu.Unlock()
+	if p != nil {
+		p.SetAllowlist(domains)
+	}
+	out, err := json.Marshal(domains)
+	if err != nil || out == nil {
+		return "[]"
+	}
+	return string(out)
+}
+
+// GetAdBlockAllowlist returns the active ad-block exceptions as a JSON array
+// string. While an engine is running its live list is returned; otherwise the
+// last list applied with SetAdBlockAllowlist is returned.
+func GetAdBlockAllowlist() string {
+	tunnelMu.Lock()
+	engine := tunnelEngine
+	tunnelRunning := tunnelRunning
+	tunnelMu.Unlock()
+	if tunnelRunning && engine != nil {
+		return marshalAllowlist(engine.Allowlist())
+	}
+	mu.Lock()
+	p := activeProxy
+	mu.Unlock()
+	if p != nil {
+		return marshalAllowlist(p.Allowlist())
+	}
+	return marshalAllowlist(currentAllowlist())
+}
+
+func marshalAllowlist(domains []string) string {
+	if domains == nil {
+		domains = []string{}
+	}
+	out, err := json.Marshal(domains)
+	if err != nil {
+		return "[]"
+	}
+	return string(out)
+}
+
+// statsPayload is the JSON returned by GetStatsJSON.
+type statsPayload struct {
+	Running bool `json:"running"`
+	core.StatsSnapshot
+}
+
+// GetStatsJSON returns the live in-memory statistics for the mini stats graph
+// as JSON: total_queries, blocked_ads, allowed_by_exception, rtt_samples_ms
+// (up to 24 recent DoH round-trip samples), blocked_samples (24 recent
+// per-interval blocked counts), bucket_ms and memory_only. Nothing is stored
+// on disk or shared anywhere. Returns running=false with zeroed counters when
+// no engine is active.
+func GetStatsJSON() string {
+	tunnelMu.Lock()
+	engine := tunnelEngine
+	tunnelRunning := tunnelRunning
+	tunnelMu.Unlock()
+	mu.Lock()
+	p := activeProxy
+	mu.Unlock()
+
+	payload := statsPayload{Running: false, StatsSnapshot: core.EmptyStatsSnapshot()}
+	switch {
+	case tunnelRunning && engine != nil:
+		payload.Running = true
+		payload.StatsSnapshot = engine.StatsSnapshot()
+	case p != nil:
+		payload.Running = true
+		payload.StatsSnapshot = p.StatsSnapshot()
+	}
+	out, err := json.Marshal(payload)
+	if err != nil {
 		return "{}"
 	}
 	return string(out)

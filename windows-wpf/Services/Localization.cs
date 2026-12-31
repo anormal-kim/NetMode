@@ -45,6 +45,7 @@ public static class Localization
         "LatencyText", "ModeCurrentText", "DnsLiveStatusText",
         "AdBlockStatusText", "LangStepTitle", "LangStepSubtitle",
         "LangContinueButton", "NavHomeLabel", "NavMenuLabel",
+        "StatsSummaryText", "AllowlistSummaryText",
     };
 
     static Localization()
@@ -260,6 +261,43 @@ public static class Localization
         Add("Proxy fallback — only apps that use the proxy are covered", "프록시 대체 — 프록시를 쓰는 앱만 보호", "プロキシ代替 — プロキシ対応アプリのみ保護");
         Add("Not connected — traffic is not protected", "연결 안 됨 — 트래픽이 보호되지 않습니다", "未接続 — 通信は保護されていません");
         Add("Re-check", "다시 점검", "再チェック");
+
+        // Live stats mini graph (v0.5.5)
+        Add("Live stats", "실시간 통계", "ライブ統計");
+        Add("This session at a glance", "이번 연결 한눈에 보기", "このセッションの概要");
+        Add("Total DNS", "총 DNS", "総DNS");
+        Add("Ads Blocked", "차단된 광고", "ブロックした広告");
+        Add("Allowed Exceptions", "예외 허용", "例外で許可");
+        Add("DNS response time (ms)", "DNS 응답 시간(ms)", "DNS 応答時間 (ms)");
+        Add("{0} ms", "{0} ms", "{0} ms");
+        Add("— ms", "— ms", "— ms");
+        Add("Ads blocked (last 2 min)", "광고 차단 (최근 2분)", "ブロックした広告（直近2分）");
+        Add("{0} blocked", "{0}개 차단", "{0}件ブロック");
+        Add("None", "없음", "なし");
+        Add("Kept in memory only · zero browsing history saved", "메모리에만 저장 · 방문 기록은 하나도 저장하지 않아요", "メモリ内のみ · 閲覧履歴は一切保存しません");
+        Add("Not connected — connect to collect live stats", "연결되지 않음 — 연결하면 실시간 통계가 쌓여요", "未接続 — 接続するとライブ統計が貯まります");
+        Add("DNS — · ads — · — ms", "DNS — · 광고 — · — ms", "DNS — · 広告 — · — ms");
+        Add("DNS {0} · ads {1} · {2}", "DNS {0} · 광고 {1} · {2}", "DNS {0} · 広告 {1} · {2}");
+
+        // Ad-block allowlist (v0.5.5)
+        Add("Allowed sites", "허용 사이트", "許可するサイト");
+        Add("Allowed sites (ad-block exceptions)", "허용 사이트 (광고 차단 예외)", "許可するサイト（広告ブロック例外）");
+        Add("Sites here are never blocked by ad blocking, so a game or page that breaks can be fixed site by site. Subdomains are covered too.",
+            "이 목록의 사이트는 광고 차단에서 제외돼요. 광고 차단 때문에 게임이나 페이지가 안 될 때 사이트별로 풀 수 있어요. 하위 도메인까지 함께 허용됩니다.",
+            "ここに追加したサイトは広告ブロックの対象外になります。ゲームやページが動かないときにサイトごとに解除できます。サブドメインも対象です。");
+        Add("These domains skip ad blocking. Subdomains like sub.example.com are allowed too.",
+            "이 도메인들은 광고 차단을 건너뛰어요. sub.example.com 같은 하위 도메인도 허용됩니다.",
+            "これらのドメインは広告ブロックをスキップします。sub.example.com などのサブドメインも許可されます。");
+        Add("Allow", "허용", "許可");
+        Add("Remove", "삭제", "削除");
+        Add("No allowed sites yet", "아직 허용한 사이트가 없어요", "許可したサイトはまだありません");
+        Add("{0} allowed", "{0}개 허용", "{0}件を許可");
+        Add("1 site", "1개 사이트", "1件のサイト");
+        Add("{0} sites", "{0}개 사이트", "{0}件のサイト");
+        Add("Enter a domain like example.com", "example.com 같은 도메인을 입력해 주세요", "example.com のようなドメインを入力してください");
+        Add("Already allowed", "이미 허용된 사이트예요", "すでに許可されています");
+        Add("Applied right away · no reconnect needed", "바로 적용돼요 · 다시 연결할 필요 없음", "すぐに反映 · 再接続は不要です");
+        Add("Done", "완료", "完了");
     }
 
     private static void Add(string en, string ko, string ja)

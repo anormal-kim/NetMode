@@ -26,6 +26,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.netmode.core.mobile.Mobile
 import com.netmode.core.mobile.Protector
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.FileInputStream
 import java.net.Inet4Address
@@ -121,6 +122,15 @@ class NetModeVpnService : VpnService() {
         connectedSinceWallMs = 0L
         stopTimedOut = false
         unregisterNetworkCallback()
+
+        // Push the saved ad-block allowlist to the Go core first so both the
+        // full-device tunnel (config JSON below) and the proxy fallback pick
+        // it up on this start.
+        try {
+            Mobile.setAdBlockAllowlist(config.adBlockAllowlist.joinToString(","))
+        } catch (t: Throwable) {
+            Log.w(TAG, "Could not apply the ad-block allowlist", t)
+        }
 
         // startForeground() must be called promptly after startForegroundService().
         if (!promoteToForeground(buildNotification(mode, port, connected = false, startWallMs = 0L, fullTunnel = config.tunnelMode))) {
@@ -254,6 +264,7 @@ class NetModeVpnService : VpnService() {
         put("auto_dns", config.autoDnsSwitch)
         put("random_split", config.randomSplitPattern)
         put("ad_block", config.adBlockEnabled)
+        put("ad_block_allowlist", JSONArray(config.adBlockAllowlist.toList()))
     }.toString()
 
     /**

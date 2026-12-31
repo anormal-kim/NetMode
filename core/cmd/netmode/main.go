@@ -24,7 +24,7 @@ import (
 	"github.com/anormal-kim/NetMode/core"
 )
 
-const usageText = `NetMode v0.5.4 - mode-selectable network utility (local HTTP CONNECT proxy / full-device TUN tunnel)
+const usageText = `NetMode v0.5.5 - mode-selectable network utility (local HTTP CONNECT proxy / full-device TUN tunnel)
 
 On Windows, NetMode.exe (the desktop app) launches this proxy engine automatically.
 Run netmode from a console to use the proxy directly with the options below.
@@ -44,6 +44,7 @@ Options:
   --auto-dns               Race the built-in DoH resolvers (Cloudflare, Google, Quad9) and use the fastest (default true)
   --random-split           Vary the TLS split pattern and timing on every connection in split mode (default true)
   --adblock                Block ad, tracker, malware and scam domains with the built-in ShadowWhisperer (Unlicense) list (default true)
+  --adblock-allow string   Comma-separated ad-block exception domains (for example example.com,game.net); subdomains are allowed too
   --split-size int         Number of TCP segments for the ClientHello, 2-64 (default 2)
   --split-delay-ms int     Delay between split segments in milliseconds (default 1)
   --tunnel                 Route all device traffic through a full-device TUN tunnel (fallback: HTTP proxy)
@@ -105,6 +106,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	autoDNSFlag := fs.Bool("auto-dns", true, "")
 	randomSplitFlag := fs.Bool("random-split", true, "")
 	adBlockFlag := fs.Bool("adblock", true, "")
+	adBlockAllowFlag := fs.String("adblock-allow", "", "")
 	checkFlag := fs.String("check", "", "")
 	adBlockProbeFlag := fs.String("adblock-probe", "", "")
 	noUpdateCheckFlag := fs.Bool("no-update-check", false, "")
@@ -150,6 +152,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	cfg.AutoDNS = *autoDNSFlag
 	cfg.RandomSplit = *randomSplitFlag
 	cfg.AdBlock = *adBlockFlag
+	cfg.AdBlockAllowlist = core.ParseAllowlistCSV(*adBlockAllowFlag)
 	cfg.Normalize()
 
 	if err := cfg.Validate(); err != nil {
@@ -195,12 +198,18 @@ func run(args []string, stdout, stderr io.Writer) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	// Local loopback control endpoint so the desktop apps can apply ad-block
+	// exceptions to the running engine without dropping the connection.
+	startControlServer(ctx, p, out)
+
 	// Emit one JSON status line per second so the desktop apps can show the
 	// live winning DNS resolver and the blocked counter. The status line is
 	// local stdout only; nothing is logged or persisted.
 	startStatusEmitter(ctx, out, statusSource{
 		DNS:          func() core.DNSStatus { return p.DNSStatus() },
 		Blocked:      func() int64 { return p.BlockedCount() },
+		Stats:        p.StatsSnapshot,
+		Allowlist:    p.Allowlist,
 		Refresh:      func() { p.RefreshAutoDNS(ctx) },
 		ResetAndRace: func() { p.ResetAndRace(ctx) },
 		Extras: statusExtras{
@@ -223,15 +232,17 @@ func run(args []string, stdout, stderr io.Writer) int {
 // statusSnapshot is the JSON payload of the "[NetMode] STATUS {...}" stdout
 // line consumed by the Windows and Linux desktop apps.
 type statusSnapshot struct {
-	Auto         bool   `json:"auto"`
-	Name         string `json:"name"`
-	URL          string `json:"url"`
-	RTTMs        int64  `json:"rtt_ms"`
-	Blocked      int64  `json:"blocked"`
-	Mode         string `json:"mode"`
-	RandomSplit  bool   `json:"random_split"`
-	AdBlock      bool   `json:"ad_block"`
-	AdBlockProbe bool   `json:"ad_block_probe"`
+	Auto             bool                `json:"auto"`
+	Name             string              `json:"name"`
+	URL              string              `json:"url"`
+	RTTMs            int64               `json:"rtt_ms"`
+	Blocked          int64               `json:"blocked"`
+	Mode             string              `json:"mode"`
+	RandomSplit      bool                `json:"random_split"`
+	AdBlock          bool                `json:"ad_block"`
+	AdBlockProbe     bool                `json:"ad_block_probe"`
+	AdBlockAllowlist []string            `json:"ad_block_allowlist"`
+	Stats            *core.StatsSnapshot `json:"stats,omitempty"`
 }
 
 // statusExtras carries the self-check fields included in every status line.
@@ -246,6 +257,8 @@ type statusExtras struct {
 type statusSource struct {
 	DNS          func() core.DNSStatus
 	Blocked      func() int64
+	Stats        func() core.StatsSnapshot
+	Allowlist    func() []string
 	Refresh      func()
 	ResetAndRace func()
 	Extras       statusExtras
@@ -260,6 +273,12 @@ func embeddedAdBlockProbe() bool {
 // writeStatusLine prints one machine-readable status line. The GUI apps parse
 // the JSON after the "[NetMode] STATUS " prefix; humans can ignore it.
 func writeStatusLine(w io.Writer, dns core.DNSStatus, blocked int64, extras statusExtras) {
+	writeStatusSnapshot(w, dns, blocked, extras, nil, nil)
+}
+
+// writeStatusSnapshot is writeStatusLine plus the live stats snapshot and the
+// ad-block allowlist exposed to the desktop apps.
+func writeStatusSnapshot(w io.Writer, dns core.DNSStatus, blocked int64, extras statusExtras, stats func() core.StatsSnapshot, allowlist func() []string) {
 	adBlockOn := false
 	if extras.AdBlockOn != nil {
 		adBlockOn = extras.AdBlockOn()
@@ -268,21 +287,40 @@ func writeStatusLine(w io.Writer, dns core.DNSStatus, blocked int64, extras stat
 	if extras.AdBlockProbe != nil {
 		probe = extras.AdBlockProbe()
 	}
+	allow := []string{}
+	if allowlist != nil {
+		if list := allowlist(); list != nil {
+			allow = list
+		}
+	}
+	var snap *core.StatsSnapshot
+	if stats != nil {
+		s := stats()
+		snap = &s
+	}
 	payload, err := json.Marshal(statusSnapshot{
-		Auto:         dns.Auto,
-		Name:         dns.Name,
-		URL:          dns.URL,
-		RTTMs:        dns.RTTMs,
-		Blocked:      blocked,
-		Mode:         string(extras.Mode),
-		RandomSplit:  extras.RandomSplit,
-		AdBlock:      adBlockOn,
-		AdBlockProbe: probe,
+		Auto:             dns.Auto,
+		Name:             dns.Name,
+		URL:              dns.URL,
+		RTTMs:            dns.RTTMs,
+		Blocked:          blocked,
+		Mode:             string(extras.Mode),
+		RandomSplit:      extras.RandomSplit,
+		AdBlock:          adBlockOn,
+		AdBlockProbe:     probe,
+		AdBlockAllowlist: allow,
+		Stats:            snap,
 	})
 	if err != nil {
 		return
 	}
 	fmt.Fprintf(w, "[NetMode] STATUS %s\n", payload)
+}
+
+// statusLine writes the status line for a statusSource, forwarding its live
+// stats and allowlist callbacks.
+func statusLine(w io.Writer, dns core.DNSStatus, blocked int64, src statusSource) {
+	writeStatusSnapshot(w, dns, blocked, src.Extras, src.Stats, src.Allowlist)
 }
 
 // networkSignature summarizes the up, non-loopback interfaces and their
@@ -322,7 +360,7 @@ func networkSignature() string {
 // pooled DoH sockets and re-races immediately on the new network.
 func startStatusEmitter(ctx context.Context, w io.Writer, src statusSource) {
 	go func() {
-		writeStatusLine(w, src.DNS(), src.Blocked(), src.Extras)
+		statusLine(w, src.DNS(), src.Blocked(), src)
 		ticker := time.NewTicker(time.Second)
 		defer ticker.Stop()
 		var refreshing atomic.Bool
@@ -356,7 +394,7 @@ func startStatusEmitter(ctx context.Context, w io.Writer, src statusSource) {
 					src.Refresh()
 				}()
 			}
-			writeStatusLine(w, src.DNS(), src.Blocked(), src.Extras)
+			statusLine(w, src.DNS(), src.Blocked(), src)
 		}
 	}()
 }

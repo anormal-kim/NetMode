@@ -561,6 +561,25 @@
                                             HorizontalContentAlignment="Center"
                                             FocusVisualStyle="{x:Null}"
                                             Click="CheckProtectionButton_Click" />
+                                    <!-- Live stats mini graph (in memory only) -->
+                                    <Button x:Name="LiveStatsButton"
+                                            Content="Live stats"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            Height="40"
+                                            MinHeight="40"
+                                            Margin="0,8,0,0"
+                                            FontSize="14"
+                                            VerticalContentAlignment="Center"
+                                            HorizontalContentAlignment="Center"
+                                            FocusVisualStyle="{x:Null}"
+                                            Click="LiveStatsButton_Click" />
+                                    <TextBlock x:Name="StatsSummaryText"
+                                               Text="DNS — · ads — · — ms"
+                                               FontSize="12"
+                                               FontWeight="Bold"
+                                               Foreground="{DynamicResource MintNoteTextBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,6,0,0" />
                                 </StackPanel>
                             </Border>
 
@@ -684,7 +703,7 @@
                                             <RowDefinition Height="Auto" />
                                         </Grid.RowDefinitions>
                                         <TextBlock Grid.Row="0" Grid.Column="0" Text="Version" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource SlateBrush}" Margin="0,0,14,8" />
-                                        <TextBlock x:Name="AboutVersionText" Grid.Row="0" Grid.Column="1" Text="v0.5.4" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource NavyInkBrush}" Margin="0,0,0,8" />
+                                        <TextBlock x:Name="AboutVersionText" Grid.Row="0" Grid.Column="1" Text="v0.5.5" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource NavyInkBrush}" Margin="0,0,0,8" />
                                         <TextBlock Grid.Row="1" Grid.Column="0" Text="Privacy" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource SlateBrush}" Margin="0,0,14,0" />
                                         <TextBlock Grid.Row="1" Grid.Column="1" Text="No browsing logs are saved to disk. Only your app settings are stored, in your user config folder." FontSize="12.5" Foreground="{DynamicResource NavyInkBrush}" TextWrapping="Wrap" />
                                     </Grid>
@@ -812,6 +831,31 @@
                                                        Margin="0,4,0,0" />
                                         </StackPanel>
                                     </Border>
+
+                                    <!-- Ad-block allowlist (Allowed sites) -->
+                                    <Button x:Name="AllowlistButton"
+                                            Content="Allowed sites (ad-block exceptions)"
+                                            Style="{StaticResource SecondaryButtonStyle}"
+                                            Height="40"
+                                            MinHeight="40"
+                                            Margin="0,10,0,0"
+                                            FontSize="13.5"
+                                            VerticalContentAlignment="Center"
+                                            HorizontalContentAlignment="Center"
+                                            FocusVisualStyle="{x:Null}"
+                                            Click="AllowlistButton_Click" />
+                                    <TextBlock x:Name="AllowlistSummaryText"
+                                               Text="None"
+                                               FontSize="12"
+                                               FontWeight="Bold"
+                                               Foreground="{DynamicResource MintNoteTextBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,5,0,0" />
+                                    <TextBlock Text="Sites here are never blocked by ad blocking, so a game or page that breaks can be fixed site by site. Subdomains are covered too."
+                                               FontSize="11.5"
+                                               Foreground="{DynamicResource MutedBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,4,0,0" />
 
                                     <!-- Real-time DNS switching -->
                                     <CheckBox x:Name="AutoDnsToggle"

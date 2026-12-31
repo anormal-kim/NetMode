@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Net;
+using System.Net.Http;
 using System.Net.NetworkInformation;
 using System.Text;
 using System.Text.Json;
@@ -13,6 +15,16 @@ namespace NetMode.Services;
 
 public sealed record CoreStartResult(bool Ok, string? Error);
 
+/// <summary>In-memory live statistics snapshot emitted by netmode-core.</summary>
+public sealed record CoreStats(
+    long TotalQueries,
+    long BlockedAds,
+    long AllowedByException,
+    long[] RttSamplesMs,
+    long[] BlockedSamples,
+    long BucketMs,
+    bool MemoryOnly);
+
 /// <summary>Live engine status emitted once per second by netmode-core.</summary>
 public sealed record CoreStatus(
     bool Auto,
@@ -23,7 +35,20 @@ public sealed record CoreStatus(
     string Mode = "",
     bool RandomSplit = false,
     bool AdBlock = false,
-    bool AdBlockProbe = false);
+    bool AdBlockProbe = false,
+    string[]? AdBlockAllowlist = null,
+    CoreStats? Stats = null);
+
+internal sealed class CoreStatsPayload
+{
+    [JsonPropertyName("total_queries")] public long TotalQueries { get; set; }
+    [JsonPropertyName("blocked_ads")] public long BlockedAds { get; set; }
+    [JsonPropertyName("allowed_by_exception")] public long AllowedByException { get; set; }
+    [JsonPropertyName("rtt_samples_ms")] public long[]? RttSamplesMs { get; set; }
+    [JsonPropertyName("blocked_samples")] public long[]? BlockedSamples { get; set; }
+    [JsonPropertyName("bucket_ms")] public long BucketMs { get; set; }
+    [JsonPropertyName("memory_only")] public bool MemoryOnly { get; set; }
+}
 
 internal sealed class CoreStatusPayload
 {
@@ -36,6 +61,20 @@ internal sealed class CoreStatusPayload
     [JsonPropertyName("random_split")] public bool RandomSplit { get; set; }
     [JsonPropertyName("ad_block")] public bool AdBlock { get; set; }
     [JsonPropertyName("ad_block_probe")] public bool AdBlockProbe { get; set; }
+    [JsonPropertyName("ad_block_allowlist")] public string[]? AdBlockAllowlist { get; set; }
+    [JsonPropertyName("stats")] public CoreStatsPayload? Stats { get; set; }
+}
+
+internal sealed class CoreControlPayload
+{
+    [JsonPropertyName("port")] public int Port { get; set; }
+    [JsonPropertyName("token")] public string? Token { get; set; }
+}
+
+internal sealed class CoreAllowlistResponse
+{
+    [JsonPropertyName("ok")] public bool Ok { get; set; }
+    [JsonPropertyName("allowlist")] public string[]? Allowlist { get; set; }
 }
 
 /// <summary>
@@ -48,9 +87,73 @@ public sealed class CoreProcessService : IDisposable
     private readonly StringBuilder _log = new();
     private Process? _process;
     private const string StatusPrefix = "[NetMode] STATUS ";
+    private const string ControlPrefix = "[NetMode] CONTROL ";
+    private const string ControlTokenHeader = "X-NetMode-Token";
+    private static readonly HttpClient ControlHttp = new() { Timeout = TimeSpan.FromSeconds(3) };
+    private int _controlPort;
+    private string? _controlToken;
 
     /// <summary>Raised on a background thread whenever the engine prints a status line.</summary>
     public event Action<CoreStatus>? StatusUpdated;
+
+    /// <summary>True once the engine printed its loopback control endpoint.</summary>
+    public bool HasControl
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _controlPort > 0 && !string.IsNullOrEmpty(_controlToken);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Applies the ad-block exception list to the running engine through its
+    /// authenticated loopback control endpoint, without dropping the
+    /// connection. Returns true when the engine confirmed the new list.
+    /// </summary>
+    public async System.Threading.Tasks.Task<bool> SetAllowlistAsync(IReadOnlyList<string> domains)
+    {
+        int port;
+        string? token;
+        lock (_gate)
+        {
+            port = _controlPort;
+            token = _controlToken;
+        }
+
+        if (port <= 0 || string.IsNullOrEmpty(token))
+        {
+            return false;
+        }
+
+        try
+        {
+            var body = new
+            {
+                set = domains,
+            };
+            using var request = new HttpRequestMessage(HttpMethod.Post, "http://127.0.0.1:" + port + "/allowlist")
+            {
+                Content = new StringContent(JsonSerializer.Serialize(body), Encoding.UTF8, "application/json"),
+            };
+            request.Headers.TryAddWithoutValidation(ControlTokenHeader, token);
+            using HttpResponseMessage response = await ControlHttp.SendAsync(request).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                return false;
+            }
+
+            string raw = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+            CoreAllowlistResponse? parsed = JsonSerializer.Deserialize<CoreAllowlistResponse>(raw);
+            return parsed?.Ok == true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
 
     public static string CoreExePath => Path.Combine(AppContext.BaseDirectory, "netmode-core.exe");
 
@@ -118,6 +221,8 @@ public sealed class CoreProcessService : IDisposable
         lock (_gate)
         {
             _log.Clear();
+            _controlPort = 0;
+            _controlToken = null;
         }
 
         string exe = CoreExePath;
@@ -156,6 +261,12 @@ public sealed class CoreProcessService : IDisposable
             startInfo.ArgumentList.Add("--auto-dns=" + (config.AutoDNS ? "true" : "false"));
             startInfo.ArgumentList.Add("--random-split=" + (config.RandomSplit ? "true" : "false"));
             startInfo.ArgumentList.Add("--adblock=" + (config.AdBlock ? "true" : "false"));
+            if (config.AdBlockAllowlist.Count > 0)
+            {
+                startInfo.ArgumentList.Add("--adblock-allow");
+                startInfo.ArgumentList.Add(string.Join(",", config.AdBlockAllowlist));
+            }
+
             startInfo.ArgumentList.Add("--no-update-check");
             if (tunnel)
             {
@@ -275,6 +386,8 @@ public sealed class CoreProcessService : IDisposable
         {
             process = _process;
             _process = null;
+            _controlPort = 0;
+            _controlToken = null;
         }
 
         if (process == null)
@@ -327,6 +440,28 @@ public sealed class CoreProcessService : IDisposable
 
     private void AppendLog(string line)
     {
+        if (line.StartsWith(ControlPrefix, StringComparison.Ordinal))
+        {
+            try
+            {
+                CoreControlPayload? control = JsonSerializer.Deserialize<CoreControlPayload>(line[ControlPrefix.Length..]);
+                if (control != null && control.Port > 0 && !string.IsNullOrEmpty(control.Token))
+                {
+                    lock (_gate)
+                    {
+                        _controlPort = control.Port;
+                        _controlToken = control.Token;
+                    }
+                }
+            }
+            catch
+            {
+                // A malformed control line must never break the log stream.
+            }
+
+            return;
+        }
+
         if (line.StartsWith(StatusPrefix, StringComparison.Ordinal))
         {
             try
@@ -334,6 +469,19 @@ public sealed class CoreProcessService : IDisposable
                 CoreStatusPayload? payload = JsonSerializer.Deserialize<CoreStatusPayload>(line[StatusPrefix.Length..]);
                 if (payload != null)
                 {
+                    CoreStats? stats = null;
+                    if (payload.Stats != null)
+                    {
+                        stats = new CoreStats(
+                            payload.Stats.TotalQueries,
+                            payload.Stats.BlockedAds,
+                            payload.Stats.AllowedByException,
+                            payload.Stats.RttSamplesMs ?? Array.Empty<long>(),
+                            payload.Stats.BlockedSamples ?? Array.Empty<long>(),
+                            payload.Stats.BucketMs,
+                            payload.Stats.MemoryOnly);
+                    }
+
                     StatusUpdated?.Invoke(new CoreStatus(
                         payload.Auto,
                         payload.Name ?? string.Empty,
@@ -343,7 +491,9 @@ public sealed class CoreProcessService : IDisposable
                         payload.Mode ?? string.Empty,
                         payload.RandomSplit,
                         payload.AdBlock,
-                        payload.AdBlockProbe));
+                        payload.AdBlockProbe,
+                        payload.AdBlockAllowlist ?? Array.Empty<string>(),
+                        stats));
                 }
             }
             catch

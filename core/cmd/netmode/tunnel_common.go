@@ -17,6 +17,9 @@ func tunnelConfigFrom(cfg core.Config) tunnel.Config {
 	tcfg.RandomSplit = cfg.RandomSplit
 	adBlock := cfg.AdBlock
 	tcfg.AdBlock = &adBlock
+	if len(cfg.AdBlockAllowlist) > 0 {
+		tcfg.Allowlist = append([]string(nil), cfg.AdBlockAllowlist...)
+	}
 	return tcfg
 }
 

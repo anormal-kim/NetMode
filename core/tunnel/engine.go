@@ -65,6 +65,7 @@ type Engine struct {
 	dnsAddr     netip.Addr
 	resolver    *core.DoHResolver
 	blocker     *core.AdBlocker
+	stats       *core.LiveStats
 	dialContext dialContextFunc
 	udpDial     dialContextFunc
 
@@ -125,11 +126,18 @@ func New(cfg Config) (*Engine, error) {
 	}
 	resolver.SetSocketProtector(e.cfg.Protect)
 	blocker := core.NewAdBlocker(cfg.AdBlockEnabled())
+	if len(cfg.Allowlist) > 0 {
+		blocker.SetAllowlist(cfg.Allowlist)
+	}
+	stats := core.NewLiveStats()
+	blocker.SetStats(stats)
 	resolver.SetAdBlocker(blocker)
+	resolver.SetStats(stats)
 	if blocker.Enabled() {
 		core.WarmBlocklist()
 	}
 	e.blocker = blocker
+	e.stats = stats
 	tcpDialer := &net.Dialer{
 		Timeout:   10 * time.Second,
 		KeepAlive: 30 * time.Second,
@@ -311,6 +319,50 @@ func (e *Engine) AdBlockEnabled() bool {
 // covered by the embedded list) without changing the blocked counter.
 func (e *Engine) AdBlockProbe(host string) bool {
 	return e != nil && e.blocker != nil && e.blocker.Match(host)
+}
+
+// StatsSnapshot returns the live in-memory statistics snapshot for the mini
+// graph (query counts, blocked ads, allowlist bypasses, RTT samples and
+// blocked-ads bars). Nothing is written to disk or keeps domain names.
+func (e *Engine) StatsSnapshot() core.StatsSnapshot {
+	if e == nil || e.stats == nil {
+		return core.EmptyStatsSnapshot()
+	}
+	return e.stats.Snapshot()
+}
+
+// SetAllowlist replaces the user's ad-block exceptions on the live tunnel.
+// Changes apply immediately to subsequent DNS queries.
+func (e *Engine) SetAllowlist(domains []string) {
+	if e != nil && e.blocker != nil {
+		e.blocker.SetAllowlist(domains)
+	}
+}
+
+// Allowlist returns the current ad-block exceptions (normalized, sorted).
+func (e *Engine) Allowlist() []string {
+	if e == nil || e.blocker == nil {
+		return []string{}
+	}
+	return e.blocker.Allowlist()
+}
+
+// AddAllow adds one ad-block exception domain and reports whether the
+// allowlist changed.
+func (e *Engine) AddAllow(domain string) bool {
+	if e == nil || e.blocker == nil {
+		return false
+	}
+	return e.blocker.AddAllow(domain)
+}
+
+// RemoveAllow removes one ad-block exception domain and reports whether an
+// entry was removed.
+func (e *Engine) RemoveAllow(domain string) bool {
+	if e == nil || e.blocker == nil {
+		return false
+	}
+	return e.blocker.RemoveAllow(domain)
 }
 
 // noteError keeps the most recent short error for in-memory diagnostics.
@@ -496,6 +548,9 @@ func (e *Engine) writeLoop(ctx context.Context, link *channel.Endpoint) {
 
 func (e *Engine) answerDNSQuery(q udpDNSPacket, query []byte) {
 	if resp, blocked := e.blockedDNSResponse(query); blocked {
+		if e.stats != nil {
+			e.stats.RecordQuery()
+		}
 		e.writeDevice(buildUDPDNSPacket(q, resp))
 		return
 	}
@@ -524,13 +579,14 @@ func (e *Engine) answerDNSQuery(q udpDNSPacket, query []byte) {
 
 // blockedDNSResponse returns the synthetic sinkhole DNS response when the
 // queried name is on the ad/tracker blocklist. It also bumps the blocked
-// counter once per query.
+// counter once per query. Names on the user's allowlist skip this fast path
+// without being counted twice: the resolver applies (and counts) the bypass.
 func (e *Engine) blockedDNSResponse(query []byte) ([]byte, bool) {
 	if e.blocker == nil {
 		return nil, false
 	}
 	host, _, ok := core.DNSQuestionName(query)
-	if !ok || !e.blocker.ShouldBlock(host) {
+	if !ok || e.blocker.Allowlisted(host) || !e.blocker.ShouldBlock(host) {
 		return nil, false
 	}
 	resp := core.BlockedDNSResponse(query)
@@ -682,6 +738,9 @@ func (e *Engine) serveTCPDNS(client *gonet.TCPConn) {
 		}
 		e.dnsQueries.Add(1)
 		if resp, blocked := e.blockedDNSResponse(query); blocked {
+			if e.stats != nil {
+				e.stats.RecordQuery()
+			}
 			if len(resp) > 65535 {
 				return
 			}
