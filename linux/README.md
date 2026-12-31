@@ -30,21 +30,21 @@ logs, no telemetry, no telemetry endpoints.
 ## Build
 
 ```bash
-./linux/build-deb.sh            # netmode_0.4.3_amd64.deb + netmode_0.4.3_arm64.deb
+./linux/build-deb.sh            # netmode_0.4.4_amd64.deb + netmode_0.4.4_arm64.deb
 ./linux/build-deb.sh amd64      # one architecture only
 ```
 
 Output goes to `linux/dist/`. Inspect a package with:
 
 ```bash
-dpkg-deb --info linux/dist/netmode_0.4.3_amd64.deb
-dpkg-deb --contents linux/dist/netmode_0.4.3_amd64.deb
+dpkg-deb --info linux/dist/netmode_0.4.4_amd64.deb
+dpkg-deb --contents linux/dist/netmode_0.4.4_amd64.deb
 ```
 
 ## Install
 
 ```bash
-sudo dpkg -i netmode_0.4.3_amd64.deb     # or arm64 on ARM machines
+sudo dpkg -i netmode_0.4.4_amd64.deb     # or arm64 on ARM machines
 netmode --version
 ```
 

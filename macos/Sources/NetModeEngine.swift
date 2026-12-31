@@ -258,7 +258,7 @@ struct UpdateInfo: Equatable {
 }
 
 enum UpdateService {
-    static let currentVersion = "v0.4.3"
+    static let currentVersion = "v0.4.4"
     static let releasesPage = "https://github.com/anormal-kim/NetMode/releases"
     static let apiURL = URL(string: "https://api.github.com/repos/anormal-kim/NetMode/releases/latest")!
 

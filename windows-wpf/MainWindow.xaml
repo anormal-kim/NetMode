@@ -643,7 +643,7 @@
                                             <RowDefinition Height="Auto" />
                                         </Grid.RowDefinitions>
                                         <TextBlock Grid.Row="0" Grid.Column="0" Text="Version" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource SlateBrush}" Margin="0,0,14,8" />
-                                        <TextBlock x:Name="AboutVersionText" Grid.Row="0" Grid.Column="1" Text="v0.4.3" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource NavyInkBrush}" Margin="0,0,0,8" />
+                                        <TextBlock x:Name="AboutVersionText" Grid.Row="0" Grid.Column="1" Text="v0.4.4" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource NavyInkBrush}" Margin="0,0,0,8" />
                                         <TextBlock Grid.Row="1" Grid.Column="0" Text="Privacy" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource SlateBrush}" Margin="0,0,14,0" />
                                         <TextBlock Grid.Row="1" Grid.Column="1" Text="No browsing logs are saved to disk. Only your app settings are stored, in your user config folder." FontSize="12.5" Foreground="{DynamicResource NavyInkBrush}" TextWrapping="Wrap" />
                                     </Grid>

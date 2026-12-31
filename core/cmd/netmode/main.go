@@ -19,7 +19,7 @@ import (
 	"github.com/anormal-kim/NetMode/core"
 )
 
-const usageText = `NetMode v0.4.3 - mode-selectable network utility (local HTTP CONNECT proxy)
+const usageText = `NetMode v0.4.4 - mode-selectable network utility (local HTTP CONNECT proxy)
 
 On Windows, NetMode.exe (the desktop app) launches this proxy engine automatically.
 Run netmode from a console to use the proxy directly with the options below.
