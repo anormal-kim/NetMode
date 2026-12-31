@@ -38,12 +38,21 @@ const (
 	readPacketBufferLen = 65535
 )
 
-// Stats reports in-memory tunnel counters. Nothing is logged or persisted.
+// Stats reports in-memory tunnel counters and the most recent short error.
+// Nothing is logged or persisted.
 type Stats struct {
-	DNSQueries uint64 `json:"dns_queries"`
-	TCPFlows   uint64 `json:"tcp_flows"`
-	UDPFlows   uint64 `json:"udp_flows"`
+	DNSQueries     uint64 `json:"dns_queries"`
+	TCPFlows       uint64 `json:"tcp_flows"`
+	UDPFlows       uint64 `json:"udp_flows"`
+	ReadPackets    uint64 `json:"read_packets"`
+	WritePackets   uint64 `json:"write_packets"`
+	TCPDialErrors  uint64 `json:"tcp_dial_errors"`
+	ProtectRejects uint64 `json:"protect_rejects"`
+	LastError      string `json:"last_error"`
 }
+
+// maxLastErrorLen bounds the in-memory last_error diagnostic string.
+const maxLastErrorLen = 140
 
 type dialContextFunc func(ctx context.Context, network, address string) (net.Conn, error)
 
@@ -68,9 +77,16 @@ type Engine struct {
 
 	writeMu sync.Mutex
 
-	dnsQueries atomic.Uint64
-	tcpFlows   atomic.Uint64
-	udpFlows   atomic.Uint64
+	dnsQueries     atomic.Uint64
+	tcpFlows       atomic.Uint64
+	udpFlows       atomic.Uint64
+	readPackets    atomic.Uint64
+	writePackets   atomic.Uint64
+	tcpDialErrors  atomic.Uint64
+	protectRejects atomic.Uint64
+
+	errMu     sync.Mutex
+	lastError string
 }
 
 // New validates cfg and builds an Engine. Call Start with a Device to run it.
@@ -79,9 +95,23 @@ func New(cfg Config) (*Engine, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
-	control := core.ProtectControl(cfg.Protect)
+	e := &Engine{cfg: cfg}
+	bestEffortProtect := cfg.BestEffortProtect
+	if protect := cfg.Protect; protect != nil {
+		// Wrap the callback so every refusal is counted and recorded for the
+		// in-memory diagnostics instead of failing silently.
+		e.cfg.Protect = func(fd int) bool {
+			if protect(fd) {
+				return true
+			}
+			e.protectRejects.Add(1)
+			e.noteError("protect(fd) refused an outbound socket")
+			return bestEffortProtect
+		}
+	}
+	control := core.ProtectControl(e.cfg.Protect)
 	resolver := core.NewDoHResolver(cfg.DoHURL)
-	resolver.SetSocketProtector(cfg.Protect)
+	resolver.SetSocketProtector(e.cfg.Protect)
 	tcpDialer := &net.Dialer{
 		Timeout:   10 * time.Second,
 		KeepAlive: 30 * time.Second,
@@ -91,12 +121,10 @@ func New(cfg Config) (*Engine, error) {
 		Timeout: 10 * time.Second,
 		Control: control,
 	}
-	return &Engine{
-		cfg:         cfg,
-		resolver:    resolver,
-		dialContext: tcpDialer.DialContext,
-		udpDial:     udpDialer.DialContext,
-	}, nil
+	e.resolver = resolver
+	e.dialContext = tcpDialer.DialContext
+	e.udpDial = udpDialer.DialContext
+	return e, nil
 }
 
 // Start builds the netstack and begins forwarding packets between dev and
@@ -184,13 +212,43 @@ func (e *Engine) Stop() error {
 	return nil
 }
 
-// Stats returns a snapshot of the in-memory counters.
+// Stats returns a snapshot of the in-memory counters and the last error.
 func (e *Engine) Stats() Stats {
 	return Stats{
-		DNSQueries: e.dnsQueries.Load(),
-		TCPFlows:   e.tcpFlows.Load(),
-		UDPFlows:   e.udpFlows.Load(),
+		DNSQueries:     e.dnsQueries.Load(),
+		TCPFlows:       e.tcpFlows.Load(),
+		UDPFlows:       e.udpFlows.Load(),
+		ReadPackets:    e.readPackets.Load(),
+		WritePackets:   e.writePackets.Load(),
+		TCPDialErrors:  e.tcpDialErrors.Load(),
+		ProtectRejects: e.protectRejects.Load(),
+		LastError:      e.lastErrorString(),
 	}
+}
+
+// noteError keeps the most recent short error for in-memory diagnostics.
+func (e *Engine) noteError(format string, args ...any) {
+	msg := fmt.Sprintf(format, args...)
+	if len(msg) > maxLastErrorLen {
+		msg = msg[:maxLastErrorLen]
+	}
+	e.errMu.Lock()
+	e.lastError = msg
+	e.errMu.Unlock()
+}
+
+func (e *Engine) lastErrorString() string {
+	e.errMu.Lock()
+	defer e.errMu.Unlock()
+	return e.lastError
+}
+
+// stoppingNow reports whether Stop has begun, so teardown errors caused by
+// closing the device are not recorded as failures.
+func (e *Engine) stoppingNow() bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return e.stopping
 }
 
 func (e *Engine) buildStack() (*stack.Stack, *channel.Endpoint, error) {
@@ -281,8 +339,15 @@ func (e *Engine) writeDevice(pkt []byte) {
 		return
 	}
 	e.writeMu.Lock()
-	_, _ = dev.WritePacket(pkt)
+	_, err := dev.WritePacket(pkt)
 	e.writeMu.Unlock()
+	if err != nil {
+		if !e.stoppingNow() {
+			e.noteError("write TUN: %v", err)
+		}
+		return
+	}
+	e.writePackets.Add(1)
 }
 
 // readLoop reads packets from the TUN device, intercepts UDP/53 DNS in
@@ -292,11 +357,15 @@ func (e *Engine) readLoop(dev Device) {
 	for {
 		n, err := dev.ReadPacket(buf)
 		if err != nil {
+			if !e.stoppingNow() {
+				e.noteError("read TUN: %v", err)
+			}
 			return
 		}
 		if n <= 0 {
 			continue
 		}
+		e.readPackets.Add(1)
 		pkt := buf[:n]
 		if q, ok := parseUDPDNSPacket(pkt); ok {
 			query := append([]byte(nil), q.payload...)
@@ -341,6 +410,9 @@ func (e *Engine) writeLoop(ctx context.Context, link *channel.Endpoint) {
 func (e *Engine) answerDNSQuery(q udpDNSPacket, query []byte) {
 	resp, err := e.resolver.QueryWire(e.ctx, query)
 	if err != nil || len(resp) == 0 {
+		if err != nil {
+			e.noteError("dns: %v", err)
+		}
 		resp = servfailResponse(query)
 		if len(resp) == 0 {
 			return
@@ -368,6 +440,7 @@ func (e *Engine) handleTCP(r *tcp.ForwarderRequest) {
 	var wq waiter.Queue
 	ep, terr := r.CreateEndpoint(&wq)
 	if terr != nil {
+		e.noteError("tcp endpoint: %v", terr)
 		r.Complete(true)
 		return
 	}
@@ -396,6 +469,8 @@ func (e *Engine) serveTCP(client *gonet.TCPConn, id stack.TransportEndpointID, a
 	dst := net.JoinHostPort(id.LocalAddress.String(), strconv.Itoa(int(id.LocalPort)))
 	upstream, err := e.dialContext(e.ctx, "tcp", dst)
 	if err != nil {
+		e.noteError("tcp dial %s: %v", dst, err)
+		e.tcpDialErrors.Add(1)
 		return
 	}
 	untrackUpstream := e.trackCloser(upstream)
@@ -450,6 +525,9 @@ func (e *Engine) serveTCPDNS(client *gonet.TCPConn) {
 		e.dnsQueries.Add(1)
 		resp, err := e.resolver.QueryWire(e.ctx, query)
 		if err != nil || len(resp) == 0 {
+			if err != nil {
+				e.noteError("dns: %v", err)
+			}
 			resp = servfailResponse(query)
 		}
 		if len(resp) == 0 || len(resp) > 65535 {
@@ -555,6 +633,7 @@ func (e *Engine) serveUDP(client *gonet.UDPConn, id stack.TransportEndpointID) {
 	dst := net.JoinHostPort(id.LocalAddress.String(), strconv.Itoa(int(id.LocalPort)))
 	hostConn, err := e.udpDial(e.ctx, "udp", dst)
 	if err != nil {
+		e.noteError("udp dial %s: %v", dst, err)
 		_ = client.Close()
 		untrackClient()
 		return

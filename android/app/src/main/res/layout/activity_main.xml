@@ -933,6 +933,15 @@
                             android:textSize="12.5sp" />
 
                         <TextView
+                            android:id="@+id/tvTunnelStats"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:text="@string/tunnel_stats_idle"
+                            android:textColor="@color/muted"
+                            android:textSize="12.5sp" />
+
+                        <TextView
                             android:id="@+id/btnSave"
                             android:layout_width="match_parent"
                             android:layout_height="48dp"

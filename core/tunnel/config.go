@@ -37,8 +37,15 @@ type Config struct {
 	SplitSize  int
 	SplitDelay time.Duration
 	// Protect, when set, receives the file descriptor of every outbound
-	// socket before it connects. Returning false aborts that socket.
+	// socket before it connects. Returning false aborts that socket, unless
+	// BestEffortProtect is true.
 	Protect func(fd int) bool
+	// BestEffortProtect makes a refused Protect callback non-fatal: the
+	// refusal is counted in Stats.ProtectRejects and recorded in
+	// Stats.LastError, but the dial still proceeds. Android sets this because
+	// the app is excluded from its own VPN with addDisallowedApplication, so
+	// VpnService.protect is only a redundant safety net there.
+	BestEffortProtect bool
 	// MTU is the TUN interface MTU (default 1500).
 	MTU int
 	// DNSAddress is the tunnel-internal DNS server address advertised to the

@@ -138,3 +138,26 @@ func TestDoHResolverErrors(t *testing.T) {
 		t.Error("invalid DoH URL should fail")
 	}
 }
+
+func TestDoHBootstrapAddress(t *testing.T) {
+	cases := []struct {
+		addr string
+		want string
+		ok   bool
+	}{
+		{"cloudflare-dns.com:443", "1.1.1.1:443", true},
+		{"CLOUDFLARE-DNS.COM:443", "1.1.1.1:443", true},
+		{"dns.google:443", "8.8.8.8:443", true},
+		{"dns.quad9.net:443", "9.9.9.9:443", true},
+		{"one.one.one.one:443", "1.1.1.1:443", true},
+		{"1.1.1.1:443", "", false},
+		{"example.com:443", "", false},
+		{"dns.google", "", false},
+	}
+	for _, tc := range cases {
+		got, ok := dohBootstrapAddress(tc.addr)
+		if ok != tc.ok || got != tc.want {
+			t.Errorf("dohBootstrapAddress(%q) = (%q, %v), want (%q, %v)", tc.addr, got, ok, tc.want, tc.ok)
+		}
+	}
+}

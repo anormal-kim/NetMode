@@ -54,6 +54,7 @@ class NetModeVpnService : VpnService() {
     private val engineWorker = Executors.newSingleThreadExecutor()
     private var connectedSinceWallMs = 0L
     private var lastRepostWallMs = 0L
+    private var stopTimedOut = false
 
     override fun onCreate() {
         super.onCreate()
@@ -62,9 +63,23 @@ class NetModeVpnService : VpnService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_START -> startTunnel()
-            ACTION_STOP -> stopTunnel(message = null)
-            ACTION_REPOST -> repostNotification()
+            ACTION_START -> {
+                startTunnel()
+                // START_STICKY asks Android to keep the foreground service
+                // (tunnel + notification) alive through task removal and
+                // memory pressure while the engine is actually running.
+                return if (engineRunning) START_STICKY else START_NOT_STICKY
+            }
+            ACTION_STOP -> {
+                stopTunnel(message = null)
+                return START_NOT_STICKY
+            }
+            ACTION_REPOST -> {
+                repostNotification()
+                return if (engineRunning || stopTimedOut) START_STICKY else START_NOT_STICKY
+            }
+            // A null action means the OS restarted the service after the
+            // process was killed; the old TUN descriptor is gone with it.
             else -> stopSelf()
         }
         return START_NOT_STICKY
@@ -81,6 +96,7 @@ class NetModeVpnService : VpnService() {
         val mode = config.mode
         val port = config.proxyPort
         connectedSinceWallMs = 0L
+        stopTimedOut = false
 
         // startForeground() must be called promptly after startForegroundService().
         if (!promoteToForeground(buildNotification(mode, port, connected = false, startWallMs = 0L, fullTunnel = config.tunnelMode))) {
@@ -112,7 +128,20 @@ class NetModeVpnService : VpnService() {
 
         // Changing settings or the mode while connected restarts in place.
         if (tun != null || engineRunning || Mobile.isRunning() || Mobile.isTunnelRunning()) {
-            stopEngineBlocking()
+            if (!stopEngineBlocking()) {
+                Log.e(TAG, "Previous engine did not stop within ${STOP_TIMEOUT_SECONDS}s; aborting restart")
+                stopTimedOut = true
+                updateState(
+                    NetModeState.Snapshot(
+                        phase = NetModeState.Phase.ERROR,
+                        mode = mode,
+                        port = port,
+                        message = getString(R.string.error_stop_timeout)
+                    )
+                )
+                notify(buildStopTimeoutNotification())
+                return
+            }
             closeTunnel()
         }
 
@@ -145,7 +174,10 @@ class NetModeVpnService : VpnService() {
             .addDnsServer(VPN_TUN_DNS)
             .setMtu(VPN_TUN_MTU)
             .setMetered(false)
-            .setBlocking(true)
+            // Keep the Android default (non-blocking): the Go engine puts the
+            // descriptor into the runtime poller, so stopping the engine can
+            // interrupt the blocked read and close the TUN. A blocking TUN read
+            // makes Engine.Stop() (and so the VPN itself) hang forever.
 
         setConfigureIntent(builder)
 
@@ -299,10 +331,15 @@ class NetModeVpnService : VpnService() {
      * is genuinely still connected, guarded against tight loops.
      */
     private fun repostNotification() {
-        if (connectedSinceWallMs <= 0L || !engineRunning) return
+        val connected = engineRunning && connectedSinceWallMs > 0L
+        if (!connected && !stopTimedOut) return
         val now = System.currentTimeMillis()
         if (now - lastRepostWallMs < REPOST_MIN_INTERVAL_MS) return
         lastRepostWallMs = now
+        if (!connected && stopTimedOut) {
+            notify(buildStopTimeoutNotification())
+            return
+        }
         val config = NetModeConfig(this)
         notify(
             buildNotification(
@@ -317,8 +354,22 @@ class NetModeVpnService : VpnService() {
 
     private fun fail(message: String, mode: String, port: Int) {
         connectedSinceWallMs = 0L
-        stopEngineBlocking()
+        val stopped = stopEngineBlocking()
         closeTunnel()
+        if (!stopped) {
+            Log.e(TAG, "Engine stop timed out after ${STOP_TIMEOUT_SECONDS}s while reporting a failure")
+            stopTimedOut = true
+            updateState(
+                NetModeState.Snapshot(
+                    phase = NetModeState.Phase.ERROR,
+                    mode = mode,
+                    port = port,
+                    message = "$message ${getString(R.string.error_stop_timeout)}"
+                )
+            )
+            notify(buildStopTimeoutNotification())
+            return
+        }
         updateState(
             NetModeState.Snapshot(
                 phase = NetModeState.Phase.ERROR,
@@ -331,12 +382,34 @@ class NetModeVpnService : VpnService() {
         stopSelf()
     }
 
-    private fun stopTunnel(message: String?) {
+    /**
+     * Disconnects the tunnel and stops the engine. Returns true when the
+     * engine actually stopped within the timeout and the notification and
+     * service were torn down cleanly.
+     */
+    private fun stopTunnel(message: String?): Boolean {
         connectedSinceWallMs = 0L
-        stopEngineBlocking()
+        val stopped = stopEngineBlocking()
         closeTunnel()
-        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         val config = NetModeConfig(this)
+        if (!stopped) {
+            // Never show DISCONNECTED while the Go engine is still inside
+            // Stop(): the TUN descriptor and VPN interface may still be alive.
+            Log.e(TAG, "Engine stop timed out after ${STOP_TIMEOUT_SECONDS}s")
+            stopTimedOut = true
+            updateState(
+                NetModeState.Snapshot(
+                    phase = NetModeState.Phase.ERROR,
+                    mode = config.mode,
+                    port = config.proxyPort,
+                    message = getString(R.string.error_stop_timeout)
+                )
+            )
+            notify(buildStopTimeoutNotification())
+            return false
+        }
+        stopTimedOut = false
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         updateState(
             NetModeState.Snapshot(
                 phase = if (message != null) NetModeState.Phase.ERROR else NetModeState.Phase.DISCONNECTED,
@@ -346,13 +419,17 @@ class NetModeVpnService : VpnService() {
             )
         )
         stopSelf()
+        return true
     }
 
-    /** Stops the Go proxy and/or tunnel engine on a worker thread and waits briefly. */
-    private fun stopEngineBlocking() {
+    /**
+     * Stops the Go proxy and/or tunnel engine on a worker thread and waits
+     * briefly. Returns true only when the engine confirmed it stopped.
+     */
+    private fun stopEngineBlocking(): Boolean {
         engineRunning = false
         val latch = CountDownLatch(1)
-        try {
+        return try {
             engineWorker.execute {
                 try {
                     Mobile.stop()
@@ -370,6 +447,7 @@ class NetModeVpnService : VpnService() {
             latch.await(STOP_TIMEOUT_SECONDS, TimeUnit.SECONDS)
         } catch (t: Throwable) {
             Log.w(TAG, "Engine stop wait failed", t)
+            false
         }
     }
 
@@ -422,9 +500,14 @@ class NetModeVpnService : VpnService() {
         super.onRevoke()
     }
 
-    /** Swiping the app away from Recents stops the VPN and the engine cleanly. */
+    /**
+     * Swiping the app away from Recents only removes the activity task. The
+     * service is declared with stopWithTask="false" and returns START_STICKY,
+     * so the tunnel and its persistent foreground notification keep running
+     * until the user taps Disconnect or Android revokes the VPN.
+     */
     override fun onTaskRemoved(rootIntent: Intent?) {
-        stopTunnel(message = null)
+        Log.i(TAG, "Task removed; keeping the VPN service and notification alive")
         super.onTaskRemoved(rootIntent)
     }
 
@@ -526,6 +609,52 @@ class NetModeVpnService : VpnService() {
     private fun notify(notification: Notification) {
         val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.notify(NOTIFICATION_ID, notification)
+    }
+
+    /**
+     * Honest persistent notification shown when the Go engine did not stop
+     * within the timeout. It stays ongoing and uncleareable, and tapping
+     * Disconnect retries the stop.
+     */
+    private fun buildStopTimeoutNotification(): Notification {
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val contentIntent = PendingIntent.getActivity(
+            this,
+            1,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val stopIntent = PendingIntent.getService(
+            this,
+            2,
+            Intent(this, NetModeVpnService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val repostIntent = PendingIntent.getService(
+            this,
+            4,
+            Intent(this, NetModeVpnService::class.java).setAction(ACTION_REPOST),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_netmode)
+            .setColor(0xFF102A7C.toInt())
+            .setContentTitle(getString(R.string.notif_title_stop_timeout))
+            .setContentText(getString(R.string.notif_text_stop_timeout))
+            .setContentIntent(contentIntent)
+            .setOngoing(true)
+            .setAutoCancel(false)
+            .setDeleteIntent(repostIntent)
+            .setOnlyAlertOnce(true)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .addAction(0, getString(R.string.notif_action_disconnect), stopIntent)
+        val notification = builder.build()
+        notification.flags = notification.flags or Notification.FLAG_NO_CLEAR or Notification.FLAG_ONGOING_EVENT
+        return notification
     }
 
     companion object {

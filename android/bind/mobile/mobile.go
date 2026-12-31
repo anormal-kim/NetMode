@@ -16,6 +16,7 @@ import (
 	"net"
 	"os"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/anormal-kim/NetMode/core"
@@ -159,6 +160,13 @@ func StartTunnel(fd int, cfgJson string, protector Protector) error {
 	if fd < 0 {
 		return errors.New("invalid TUN file descriptor")
 	}
+	// Put the descriptor into non-blocking mode so Go's runtime poller owns
+	// it. os.File.Close() can then interrupt the read blocked in readLoop;
+	// with a blocking descriptor Engine.Stop() (and with it the JNI call
+	// holding tunnelMu, and the open TUN that keeps the VPN interface alive)
+	// would hang forever.
+	_ = syscall.SetNonblock(fd, true)
+
 	// The engine takes ownership of fd immediately so every error path below
 	// closes the descriptor before returning to Kotlin.
 	file := os.NewFile(uintptr(fd), "netmode-tun")
@@ -203,6 +211,11 @@ func StartTunnel(fd int, cfgJson string, protector Protector) error {
 	if protector != nil {
 		cfg.Protect = protector.Protect
 	}
+	// The app is excluded from its own VPN with addDisallowedApplication, so
+	// VpnService.protect is only a redundant safety net here: a false return
+	// is counted in tunnelStats().protect_rejects and last_error, but it
+	// must never abort every outbound dial.
+	cfg.BestEffortProtect = true
 	if err := cfg.Validate(); err != nil {
 		_ = file.Close()
 		return err
@@ -256,7 +269,9 @@ func IsTunnelRunning() bool {
 }
 
 // TunnelStats returns the in-memory tunnel counters as a JSON object with
-// dns_queries, tcp_flows and udp_flows. Nothing is logged or persisted.
+// dns_queries, tcp_flows, udp_flows, read_packets, write_packets,
+// tcp_dial_errors, protect_rejects and last_error. Nothing is logged or
+// persisted.
 func TunnelStats() string {
 	tunnelMu.Lock()
 	engine := tunnelEngine
@@ -268,7 +283,7 @@ func TunnelStats() string {
 	}
 	out, err := json.Marshal(stats)
 	if err != nil {
-		return `{"dns_queries":0,"tcp_flows":0,"udp_flows":0}`
+		return "{}"
 	}
 	return string(out)
 }

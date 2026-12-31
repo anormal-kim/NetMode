@@ -37,6 +37,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import com.netmode.core.mobile.Mobile
+import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.Proxy
@@ -86,6 +87,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
     private lateinit var tvVersion: TextView
     private lateinit var switchAutoUpdate: SwitchCompat
     private lateinit var switchTunnelMode: SwitchCompat
+    private lateinit var tvTunnelStats: TextView
 
     private var menuOpen = false
     private var autoUpdatePromptShown = false
@@ -107,6 +109,14 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         override fun run() {
             updateTimer()
             if (timerRunning) main.postDelayed(this, 500)
+        }
+    }
+
+    private var statsRunning = false
+    private val statsTick = object : Runnable {
+        override fun run() {
+            updateTunnelStats()
+            if (statsRunning) main.postDelayed(this, STATS_INTERVAL_MS)
         }
     }
 
@@ -218,11 +228,13 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         NetModeState.removeListener(this)
         stopTimer()
         stopLatency()
+        stopStats()
     }
 
     override fun onDestroy() {
         stopTimer()
         stopLatency()
+        stopStats()
         main.removeCallbacks(timerTick)
         latencyExecutor.shutdownNow()
         super.onDestroy()
@@ -266,6 +278,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         tvVersion = findViewById(R.id.tvVersion)
         switchAutoUpdate = findViewById(R.id.switchAutoUpdate)
         switchTunnelMode = findViewById(R.id.switchTunnelMode)
+        tvTunnelStats = findViewById(R.id.tvTunnelStats)
     }
 
     @Suppress("DEPRECATION")
@@ -581,6 +594,54 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         }
     }
 
+    // ---------------------------------------------------------------------
+    // Tunnel diagnostics (in-memory counters from the Go engine)
+    // ---------------------------------------------------------------------
+
+    private fun startStats() {
+        if (statsRunning) return
+        statsRunning = true
+        main.removeCallbacks(statsTick)
+        main.post(statsTick)
+    }
+
+    private fun stopStats() {
+        statsRunning = false
+        main.removeCallbacks(statsTick)
+    }
+
+    private fun updateTunnelStats() {
+        if (!::tvTunnelStats.isInitialized) return
+        val snapshot = NetModeState.snapshot
+        tvTunnelStats.text = when {
+            snapshot.phase != NetModeState.Phase.CONNECTED -> getString(R.string.tunnel_stats_idle)
+            !snapshot.fullTunnel -> getString(R.string.tunnel_stats_proxy)
+            else -> {
+                val stats = try {
+                    JSONObject(Mobile.tunnelStats())
+                } catch (_: Throwable) {
+                    null
+                }
+                val counters = getString(
+                    R.string.tunnel_stats_fmt,
+                    stats?.optInt("read_packets", 0) ?: 0,
+                    stats?.optInt("write_packets", 0) ?: 0,
+                    stats?.optInt("dns_queries", 0) ?: 0,
+                    stats?.optInt("tcp_flows", 0) ?: 0,
+                    stats?.optInt("udp_flows", 0) ?: 0,
+                    stats?.optInt("tcp_dial_errors", 0) ?: 0,
+                    stats?.optInt("protect_rejects", 0) ?: 0
+                )
+                val lastError = stats?.optString("last_error", "")?.trim().orEmpty()
+                if (lastError.isEmpty()) {
+                    counters
+                } else {
+                    counters + "\n" + getString(R.string.tunnel_stats_error_fmt, lastError)
+                }
+            }
+        }
+    }
+
     /**
      * Measures one round trip through 127.0.0.1:<port> (the active NetMode
      * proxy) to a lightweight 204 endpoint. Returns milliseconds or null.
@@ -669,6 +730,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
     private fun closeMenu() {
         if (!menuOpen) return
         menuOpen = false
+        stopStats()
         hideKeyboard()
         menuSheet.animate()
             .translationY(menuSheet.height.toFloat())
@@ -711,6 +773,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
 
     private fun applyAdvancedVisibility(animate: Boolean) {
         advancedContainer.visibility = if (advancedExpanded) View.VISIBLE else View.GONE
+        if (advancedExpanded && menuOpen) startStats() else stopStats()
         if (animate) {
             advChevron.animate().rotation(if (advancedExpanded) 180f else 0f).setDuration(180).start()
         } else {
@@ -863,6 +926,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         const val EXTRA_CONNECT = "com.netmode.app.extra.CONNECT"
         private const val LATENCY_PROBE_URL = "https://cp.cloudflare.com/generate_204"
         private const val LATENCY_INTERVAL_MS = 20_000L
+        private const val STATS_INTERVAL_MS = 1_000L
         private const val AUTO_UPDATE_DELAY_MS = 1_500L
         private const val LATENCY_TIMEOUT_MS = 4_000
     }

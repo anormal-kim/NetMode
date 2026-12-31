@@ -106,6 +106,11 @@ func newDoHTransport(protect func(fd int) bool) *http.Transport {
 	dialContext := func(ctx context.Context, network, addr string) (net.Conn, error) {
 		conn, err := dialer.DialContext(ctx, network, addr)
 		if err != nil {
+			if alt, ok := dohBootstrapAddress(addr); ok {
+				conn, err = dialer.DialContext(ctx, network, alt)
+			}
+		}
+		if err != nil {
 			return nil, err
 		}
 		if tc, ok := conn.(*net.TCPConn); ok {
@@ -124,6 +129,31 @@ func newDoHTransport(protect func(fd int) bool) *http.Transport {
 		TLSHandshakeTimeout:   10 * time.Second,
 		ExpectContinueTimeout: time.Second,
 	}
+}
+
+// dohBootstrapIPs maps the built-in DoH endpoints' host names to their
+// anycast IP addresses. They are only used when the system resolver (or the
+// first dial) fails, for example while a full-device tunnel owns the device's
+// DNS. TLS still verifies the certificate against the original host name.
+var dohBootstrapIPs = map[string][]string{
+	"cloudflare-dns.com": {"1.1.1.1", "1.0.0.1"},
+	"one.one.one.one":    {"1.1.1.1", "1.0.0.1"},
+	"dns.google":         {"8.8.8.8", "8.8.4.4"},
+	"dns.quad9.net":      {"9.9.9.9", "149.112.112.112"},
+}
+
+// dohBootstrapAddress returns host:port with the host replaced by a known
+// anycast IP when addr's host is a bootstrap-able DoH host name.
+func dohBootstrapAddress(addr string) (string, bool) {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil || net.ParseIP(host) != nil {
+		return "", false
+	}
+	ips, ok := dohBootstrapIPs[strings.ToLower(host)]
+	if !ok || len(ips) == 0 {
+		return "", false
+	}
+	return net.JoinHostPort(ips[0], port), true
 }
 
 // SetSocketProtector replaces the resolver's HTTP client with one whose

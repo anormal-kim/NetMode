@@ -70,6 +70,11 @@
     <string name="note_loopback">Loopback only — the proxy listens on 127.0.0.1 and is never exposed to your local network.</string>
     <string name="note_android_scope">Full-device tunnel routes all apps, games and QUIC through NetMode\'s userspace TUN engine, with DNS 10.0.0.2 answered by the cached DoH resolver (no ISP DNS leaks). Turn the switch off to use the system HTTP proxy fallback, where only proxy-aware apps are covered.</string>
     <string name="btn_save">Save changes</string>
+    <string name="tunnel_stats_idle">Tunnel activity · idle</string>
+    <string name="tunnel_stats_proxy">Tunnel activity · proxy mode (no TUN counters)</string>
+    <string name="tunnel_stats_fmt">Tunnel · rx %1$d · tx %2$d · dns %3$d · tcp %4$d · udp %5$d · dial err %6$d · protect rej %7$d</string>
+    <string name="tunnel_stats_error_fmt">Last error · %1$s</string>
+    <string name="error_stop_timeout">The tunnel engine did not stop in time. Tap Disconnect to try again.</string>
 
     <string name="section_updates">UPDATES</string>
     <string name="label_update_check">GitHub release check</string>
@@ -116,6 +121,8 @@
     <string name="notif_text_fmt">%1$s · VPN HTTP proxy 127.0.0.1:%2$d</string>
     <string name="notif_text_tunnel_fmt">%1$s · Full-device tunnel</string>
     <string name="notif_action_disconnect">Disconnect</string>
+    <string name="notif_title_stop_timeout">NetMode · Disconnect timed out</string>
+    <string name="notif_text_stop_timeout">The tunnel engine is still stopping. Tap Disconnect to retry.</string>
 
     <!-- Quick Settings tile -->
     <string name="tile_label_connected_fmt">Connected · %1$s</string>
