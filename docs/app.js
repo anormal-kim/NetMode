@@ -1,10 +1,13 @@
 /* ==========================================================================
-   NetMode — official site script
-   - Live GitHub Releases lookup for platform assets (NetMode-Setup.exe,
-     NetMode.apk, and the Linux .deb packages) with a
-     static v0.5.7 fallback and /releases/latest links
+   NetMode — official site script (v0.5.8 redesign)
+   - Korean / English switch: defaults to the browser language, remembers the
+     choice in localStorage (no cookies, no trackers)
+   - Visitor OS detection: highlights the matching download card and points the
+     hero button at the right asset
+   - Live GitHub Releases lookup for platform assets with a static v0.5.8
+     fallback
    - Copyable SHA-256 checksums, one per asset
-   - Header scroll state, scroll-spy, and scroll reveal
+   - Header scroll state
    No dependencies. No trackers. No cookies.
    ========================================================================== */
 
@@ -14,31 +17,32 @@
   const REPO = 'anormal-kim/NetMode';
   const API_URL = `https://api.github.com/repos/${REPO}/releases/latest`;
   const RELEASES_URL = `https://github.com/${REPO}/releases/latest`;
+  const LANG_KEY = 'netmode-lang';
 
   // Static fallback so the page works offline and when the API is rate-limited.
   const FALLBACK = {
-    version: 'v0.5.7',
-    name: 'NetMode v0.5.7',
-    publishedAt: '2026-12-31T11:42:38Z',
+    version: 'v0.5.8',
+    name: 'NetMode v0.5.8',
+    publishedAt: '2026-12-31T12:33:06Z',
     windows: {
-      size: 52769027,
-      sha256: '7ff82040d4e6941b3f7bb61bad6db40317d982cfe3aef2fc46f57187c7d8d015',
-      url: `https://github.com/${REPO}/releases/download/v0.5.7/NetMode-Setup.exe`,
+      size: 52772508,
+      sha256: '9fd0b3d4479484943317eb601f354104e1b878c1c25496bd305f39ae6ff2eca1',
+      url: `https://github.com/${REPO}/releases/download/v0.5.8/NetMode-Setup.exe`,
     },
     android: {
-      size: 26884028,
-      sha256: 'a03e42f4ff6241be17a37db95db2e43f49bdbc620b3d8e0a66f6bda1efffaea0',
-      url: `https://github.com/${REPO}/releases/download/v0.5.7/NetMode.apk`,
+      size: 26946200,
+      sha256: '43844a972b5170c8b73597a00b5c39a2edf0a941d619457735aebc7bbcbed878',
+      url: `https://github.com/${REPO}/releases/download/v0.5.8/NetMode.apk`,
     },
     'linux-amd64': {
-      size: 5095340,
-      sha256: '808d9963267f12540acb23a2a2f2593aa39a5ec0e8714a8377110e1ef6357592',
-      url: `https://github.com/${REPO}/releases/download/v0.5.7/netmode_0.5.7_amd64.deb`,
+      size: 5093792,
+      sha256: 'bd1264e4d2af2d34f215f8da74fc3339949e035b5dfba838c56c144b6d574a78',
+      url: `https://github.com/${REPO}/releases/download/v0.5.8/netmode_0.5.8_amd64.deb`,
     },
     'linux-arm64': {
-      size: 4663432,
-      sha256: '9fee19862754ee61205f990ead6344bfa31bf32a9e2cf936294366ed2cea9cc7',
-      url: `https://github.com/${REPO}/releases/download/v0.5.7/netmode_0.5.7_arm64.deb`,
+      size: 4662548,
+      sha256: 'ca10f948147fb69d250e1fad840a14c984b58b075f3b345f0c25a93294cf4665',
+      url: `https://github.com/${REPO}/releases/download/v0.5.8/netmode_0.5.8_arm64.deb`,
     },
   };
 
@@ -56,6 +60,81 @@
     'linux-arm64': 'netmode arm64 .deb',
   };
 
+  const PAGE_META = {
+    home: {
+      ko: {
+        title: 'NetMode — 광고와 추적을 막고, DNS를 암호화해요',
+        description: 'NetMode는 광고와 추적기를 막고 DNS를 암호화하는 무료 오픈소스 앱이에요. Windows, Android, Linux에서 계정 없이 버튼 하나로 시작하세요.',
+      },
+      en: {
+        title: 'NetMode — Block ads and trackers. Encrypt your DNS.',
+        description: 'NetMode is a free, open-source app that blocks ads and trackers and encrypts your DNS. Start with one button — no account needed — on Windows, Android and Linux.',
+      },
+    },
+    changelog: {
+      ko: {
+        title: '변경 내역 — NetMode',
+        description: 'NetMode의 버전별 변경 내역과 릴리스 노트.',
+      },
+      en: {
+        title: 'Changelog — NetMode',
+        description: 'Version history and release notes for NetMode.',
+      },
+    },
+  };
+
+  const SMART_LABELS = {
+    ko: {
+      windows: 'Windows용 다운로드',
+      android: 'Android용 다운로드',
+      linux: 'Linux용 .deb 다운로드',
+      none: '내 기기에 맞게 다운로드',
+    },
+    en: {
+      windows: 'Download for Windows',
+      android: 'Download for Android',
+      linux: 'Download for Linux (.deb)',
+      none: 'Download for your device',
+    },
+  };
+
+  const HINTS = {
+    ko: {
+      windows: 'Windows 기기로 접속하셨어요 — 아래 Windows 버튼을 눌러 주세요.',
+      android: 'Android 기기로 접속하셨어요 — 아래 Android 버튼을 눌러 주세요.',
+      linux: 'Linux 기기로 접속하셨어요 — 아래 Linux 버튼을 눌러 주세요.',
+    },
+    en: {
+      windows: "You're on Windows — use the Windows button below.",
+      android: "You're on Android — use the Android button below.",
+      linux: "You're on Linux — use the Linux button below.",
+    },
+  };
+
+  const COPY_TEXT = {
+    ko: {
+      copy: '복사',
+      copied: '복사됨!',
+      failed: 'Ctrl+C',
+      aria: 'SHA-256 복사:',
+      liveOk: (name) => `${name}의 SHA-256 해시를 복사했어요.`,
+      liveFail: '복사하지 못했어요. 해시를 직접 선택해서 복사해 주세요.',
+      none: '아직 게시된 해시가 없어요',
+    },
+    en: {
+      copy: 'Copy',
+      copied: 'Copied!',
+      failed: 'Ctrl+C',
+      aria: 'Copy SHA-256 of',
+      liveOk: (name) => `SHA-256 checksum of ${name} copied to clipboard.`,
+      liveFail: 'Copy failed. Select the checksum and copy it manually.',
+      none: 'No checksum published yet',
+    },
+  };
+
+  let lang = 'en';
+  let os = '';
+
   const release = {
     version: FALLBACK.version,
     name: FALLBACK.name,
@@ -69,9 +148,122 @@
   const $ = (sel, root = document) => root.querySelector(sel);
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 
-  const reduceMotion = window.matchMedia
-    ? window.matchMedia('(prefers-reduced-motion: reduce)')
-    : { matches: false };
+  /* ------------------------------------------------------------------
+     Language (Korean / English)
+     ------------------------------------------------------------------ */
+
+  function readStoredLang() {
+    try {
+      const value = localStorage.getItem(LANG_KEY);
+      return value === 'ko' || value === 'en' ? value : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function detectLang() {
+    const stored = readStoredLang();
+    if (stored) return stored;
+    const nav = String(navigator.language || '').toLowerCase();
+    return nav.indexOf('ko') === 0 ? 'ko' : 'en';
+  }
+
+  function setMeta(attr, key, value) {
+    const el = document.head.querySelector(`meta[${attr}="${key}"]`);
+    if (el) el.setAttribute('content', value);
+  }
+
+  function applyLang(next) {
+    lang = next === 'ko' ? 'ko' : 'en';
+    document.documentElement.dataset.lang = lang;
+    document.documentElement.lang = lang;
+
+    $$('[data-lang-btn]').forEach((btn) => {
+      btn.setAttribute('aria-pressed', btn.getAttribute('data-lang-btn') === lang ? 'true' : 'false');
+    });
+
+    const page = document.body.dataset.page || 'home';
+    const meta = PAGE_META[page] && PAGE_META[page][lang];
+    if (meta) {
+      document.title = meta.title;
+      setMeta('name', 'description', meta.description);
+      setMeta('property', 'og:title', meta.title);
+      setMeta('property', 'og:description', meta.description);
+      setMeta('name', 'twitter:title', meta.title);
+      setMeta('name', 'twitter:description', meta.description);
+    }
+
+    $$('img[data-alt-ko]').forEach((img) => {
+      img.alt = lang === 'ko' ? img.getAttribute('data-alt-ko') : img.getAttribute('data-alt-en');
+    });
+
+    updateSmartDownload();
+    updateDetectedHint();
+    updateCopyLabels();
+  }
+
+  function initLangToggle() {
+    $$('[data-lang-btn]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = btn.getAttribute('data-lang-btn');
+        applyLang(next);
+        try { localStorage.setItem(LANG_KEY, lang); } catch (_) { /* private mode */ }
+      });
+    });
+  }
+
+  /* ------------------------------------------------------------------
+     Visitor OS detection
+     ------------------------------------------------------------------ */
+
+  function detectOS() {
+    const ua = String(navigator.userAgent || '');
+    const uaData = navigator.userAgentData;
+    const platform = String((uaData && uaData.platform) || navigator.platform || '');
+    if (/android/i.test(ua)) return 'android';
+    if (/windows|win32|win64|wow64/i.test(ua) || /^win/i.test(platform)) return 'windows';
+    if (/linux|x11/i.test(ua) || /linux/i.test(platform)) return 'linux';
+    return '';
+  }
+
+  function applyOS(next) {
+    os = next || '';
+    document.documentElement.dataset.visitorOs = os;
+    $$('.dl-card[data-os]').forEach((card) => {
+      card.classList.toggle('is-detected', card.getAttribute('data-os') === os);
+    });
+    updateSmartDownload();
+    updateDetectedHint();
+  }
+
+  function updateSmartDownload() {
+    const btn = $('#smart-download');
+    if (!btn) return;
+    const label = $('[data-smart-label]', btn);
+    const target = os === 'windows' ? 'windows' : os === 'android' ? 'android' : os === 'linux' ? 'linux-amd64' : '';
+    if (target && release[target] && release[target].url) {
+      btn.setAttribute('href', release[target].url);
+      btn.dataset.target = target;
+      if (label) label.textContent = SMART_LABELS[lang][os];
+    } else {
+      btn.setAttribute('href', '#download');
+      delete btn.dataset.target;
+      if (label) label.textContent = SMART_LABELS[lang].none;
+    }
+  }
+
+  function updateDetectedHint() {
+    const hint = $('[data-detected-hint]');
+    if (!hint) return;
+    const text = HINTS[lang][os];
+    if (text) {
+      hint.textContent = text;
+      hint.hidden = false;
+    } else {
+      hint.textContent = '';
+      hint.hidden = true;
+    }
+  }
 
   /* ------------------------------------------------------------------
      GitHub Releases integration
@@ -168,12 +360,6 @@
     });
     $$(`[data-copy="${platform}"]`).forEach((btn) => {
       btn.disabled = !hasSha;
-      btn.setAttribute(
-        'aria-label',
-        hasSha
-          ? `Copy SHA-256 checksum of ${ASSET_NAMES[platform]} (${data.version || release.version})`
-          : 'No checksum published yet'
-      );
     });
   }
 
@@ -188,56 +374,9 @@
       if (rel[platform]) release[platform] = { ...rel[platform] };
       applyPlatform(platform, rel[platform] || null);
     });
-  }
 
-  function prependReleaseNote(rel) {
-    const list = $('#release-list');
-    if (!list || compareVersions(rel.version, FALLBACK.version) <= 0) return;
-    if ($(`[data-release="${rel.version}"]`, list)) return;
-
-    $$('[data-latest-badge]', list).forEach((badge) => badge.remove());
-
-    const article = document.createElement('article');
-    article.className = 'release in';
-    article.dataset.release = rel.version;
-
-    const meta = document.createElement('div');
-    meta.className = 'release-meta';
-    const tag = document.createElement('span');
-    tag.className = 'release-tag';
-    tag.textContent = rel.version;
-    const badge = document.createElement('span');
-    badge.className = 'release-badge';
-    badge.textContent = 'Latest';
-    meta.append(tag, badge);
-    if (rel.publishedAt) {
-      const date = new Date(rel.publishedAt);
-      if (!Number.isNaN(date.getTime())) {
-        const time = document.createElement('time');
-        const iso = date.toISOString().slice(0, 10);
-        time.dateTime = iso;
-        time.textContent = iso;
-        meta.append(time);
-      }
-    }
-
-    const body = document.createElement('div');
-    body.className = 'release-body';
-    const heading = document.createElement('h3');
-    heading.textContent = rel.name.replace(/^NetMode\s+/i, '') || rel.version;
-    const text = document.createElement('p');
-    text.textContent = 'New release published on GitHub. See the release notes for details.';
-    body.append(heading, text);
-
-    const link = document.createElement('a');
-    link.className = 'release-link';
-    link.href = `https://github.com/${REPO}/releases/tag/${encodeURIComponent(rel.version)}`;
-    link.target = '_blank';
-    link.rel = 'noopener';
-    link.textContent = 'Release notes';
-
-    article.append(meta, body, link);
-    list.prepend(article);
+    updateSmartDownload();
+    updateCopyLabels();
   }
 
   async function loadLatestRelease() {
@@ -253,12 +392,9 @@
       if (!res.ok) return;
       const rel = normalizeRelease(await res.json());
       if (!rel) return;
-      if (compareVersions(rel.version, FALLBACK.version) >= 0) {
-        applyRelease(rel);
-        prependReleaseNote(rel);
-      }
+      if (compareVersions(rel.version, FALLBACK.version) >= 0) applyRelease(rel);
     } catch (_) {
-      /* Offline or rate-limited — the static v0.5.7 fallback stays in place. */
+      /* Offline or rate-limited — the static v0.5.8 fallback stays in place. */
     } finally {
       clearTimeout(timer);
     }
@@ -293,27 +429,35 @@
     }
   }
 
+  function updateCopyLabels() {
+    const ct = COPY_TEXT[lang];
+    $$('[data-copy]').forEach((btn) => {
+      const platform = btn.getAttribute('data-copy');
+      const label = $('.copy-label', btn);
+      if (label && !btn.classList.contains('copied')) label.textContent = ct.copy;
+      const hasSha = Boolean(release[platform] && release[platform].sha256);
+      btn.setAttribute('aria-label', hasSha ? `${ct.aria} ${ASSET_NAMES[platform]}` : ct.none);
+    });
+  }
+
   function initCopy() {
     const live = $('#copy-live');
     $$('[data-copy]').forEach((btn) => {
       const platform = btn.getAttribute('data-copy');
-      let resetTimer = 0;
       const label = $('.copy-label', btn);
+      let resetTimer = 0;
       btn.addEventListener('click', async () => {
         const entry = release[platform];
         if (!entry || !entry.sha256) return;
+        const ct = COPY_TEXT[lang];
         const ok = await copyText(entry.sha256);
         btn.classList.toggle('copied', ok);
-        if (label) label.textContent = ok ? 'Copied!' : 'Ctrl+C';
-        if (live) {
-          live.textContent = ok
-            ? `SHA-256 checksum of ${ASSET_NAMES[platform]} copied to clipboard.`
-            : 'Copy failed. Select the checksum and copy it manually.';
-        }
+        if (label) label.textContent = ok ? ct.copied : ct.failed;
+        if (live) live.textContent = ok ? ct.liveOk(ASSET_NAMES[platform]) : ct.liveFail;
         clearTimeout(resetTimer);
         resetTimer = setTimeout(() => {
           btn.classList.remove('copied');
-          if (label) label.textContent = 'Copy';
+          if (label) label.textContent = COPY_TEXT[lang].copy;
           if (live) live.textContent = '';
         }, 1800);
       });
@@ -321,7 +465,7 @@
   }
 
   /* ------------------------------------------------------------------
-     Header state, scroll-spy, reveal
+     Header state
      ------------------------------------------------------------------ */
 
   function initHeader() {
@@ -332,69 +476,14 @@
     window.addEventListener('scroll', onScroll, { passive: true });
   }
 
-  function initScrollSpy() {
-    const links = $$('.nav a[data-nav]');
-    if (!links.length) return;
-    const pairs = links
-      .map((link) => ({ link, section: document.getElementById(link.dataset.nav) }))
-      .filter((p) => p.section);
-    if (!pairs.length) return;
-
-    let ticking = false;
-    const update = () => {
-      ticking = false;
-      const probe = window.scrollY + window.innerHeight * 0.35;
-      let current = null;
-      let bestTop = -Infinity;
-      pairs.forEach((p) => {
-        const top = p.section.getBoundingClientRect().top + window.scrollY;
-        if (top <= probe && top > bestTop) {
-          bestTop = top;
-          current = p;
-        }
-      });
-      pairs.forEach((p) => {
-        const on = current === p;
-        p.link.classList.toggle('active', on);
-        if (on) p.link.setAttribute('aria-current', 'location');
-        else p.link.removeAttribute('aria-current');
-      });
-    };
-    const onScroll = () => {
-      if (ticking) return;
-      ticking = true;
-      requestAnimationFrame(update);
-    };
-    update();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
-  }
-
-  function initReveal() {
-    const items = $$('.reveal');
-    if (!items.length) return;
-    if (reduceMotion.matches || !('IntersectionObserver' in window)) {
-      items.forEach((el) => el.classList.add('in'));
-      document.documentElement.classList.remove('js-animate');
-      return;
-    }
-    const io = new IntersectionObserver((entries, observer) => {
-      entries.forEach((entry) => {
-        if (!entry.isIntersecting) return;
-        entry.target.classList.add('in');
-        observer.unobserve(entry.target);
-      });
-    }, { rootMargin: '0px 0px -6% 0px', threshold: 0.08 });
-    items.forEach((el) => io.observe(el));
-  }
-
   /* ------------------------------------------------------------------
      Boot
      ------------------------------------------------------------------ */
 
   initCopy();
   initHeader();
-  initScrollSpy();
-  initReveal();
+  initLangToggle();
+  applyLang(detectLang());
+  applyOS(detectOS());
   loadLatestRelease();
 })();

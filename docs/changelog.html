@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="ko" data-lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>변경 내역 — NetMode</title>
+  <meta name="description" content="NetMode의 버전별 변경 내역과 릴리스 노트.">
+  <meta name="theme-color" content="#A8D6FF">
+  <meta name="color-scheme" content="light">
+  <link rel="canonical" href="https://netmode.dpdns.org/changelog.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="NetMode">
+  <meta property="og:title" content="변경 내역 — NetMode">
+  <meta property="og:description" content="NetMode의 버전별 변경 내역과 릴리스 노트.">
+  <meta property="og:url" content="https://netmode.dpdns.org/changelog.html">
+  <meta property="og:image" content="https://netmode.dpdns.org/assets/og-card.png">
+  <link rel="icon" href="assets/NetMode.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+  <link rel="preload" href="assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-page="changelog">
+  <a class="skip-link" href="#main"><span class="t-ko">본문으로 건너뛰기</span><span class="t-en">Skip to content</span></a>
+
+  <header class="site-header" id="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html" aria-label="NetMode">
+        <img class="brand-icon" src="assets/icon-256.png" alt="" width="36" height="36">
+        <span class="brand-word">NET. <span>Mode</span></span>
+      </a>
+
+      <nav class="nav" aria-label="Primary">
+        <a href="index.html"><span class="t-ko">홈</span><span class="t-en">Home</span></a>
+        <a href="index.html#features"><span class="t-ko">기능</span><span class="t-en">Features</span></a>
+        <a href="index.html#download"><span class="t-ko">다운로드</span><span class="t-en">Download</span></a>
+        <a href="index.html#faq"><span class="t-ko">도움말</span><span class="t-en">FAQ</span></a>
+        <a href="changelog.html" aria-current="page"><span class="t-ko">변경 내역</span><span class="t-en">Changelog</span></a>
+      </nav>
+
+      <div class="header-right">
+        <div class="lang-switch" role="group" aria-label="Language / 언어">
+          <button type="button" class="lang-btn" data-lang-btn="ko" aria-pressed="true" lang="ko">한국어</button>
+          <button type="button" class="lang-btn" data-lang-btn="en" aria-pressed="false" lang="en">English</button>
+        </div>
+        <a class="btn btn-github" href="https://github.com/anormal-kim/NetMode" target="_blank" rel="noopener">
+          <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true" focusable="false"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+          <span>GitHub</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="log-hero">
+      <div class="container">
+        <span class="eyebrow"><span class="t-ko">버전 기록</span><span class="t-en">Version history</span></span>
+        <h1><span class="t-ko">변경 내역</span><span class="t-en">Changelog</span></h1>
+        <p>
+          <span class="t-ko">NetMode의 버전별 변경 사항이에요. 각 릴리스의 전체 노트는 <a href="https://github.com/anormal-kim/NetMode/releases" target="_blank" rel="noopener">GitHub Releases</a>에서 볼 수 있어요.</span>
+          <span class="t-en">What changed in each NetMode version. Full release notes for every version are on <a href="https://github.com/anormal-kim/NetMode/releases" target="_blank" rel="noopener">GitHub Releases</a>.</span>
+        </p>
+      </div>
+    </section>
+
+    <div class="container">
+      <div class="log-list">
+        <!-- v0.5.8 -->
+        <article class="log-card is-latest">
+          <div class="log-head">
+            <span class="log-tag">v0.5.8</span>
+            <span class="log-date">2026-12-31</span>
+            <span class="log-badge"><span class="t-ko">최신</span><span class="t-en">Latest</span></span>
+          </div>
+          <h2><span class="t-ko">보안·버그 수정과 속도 개선</span><span class="t-en">Security fixes, correctness and speed</span></h2>
+          <ul>
+            <li><span class="t-ko">일반 <code>http://</code> 요청이 프록시 모드에서도 전달돼요.</span><span class="t-en">Plain <code>http://</code> requests now forward in proxy mode.</span></li>
+            <li><span class="t-ko">Android 위젯 VPN 토글을 비공개 리시버로 옮겨 다른 앱이 건드릴 수 없어요.</span><span class="t-en">The Android widget VPN toggle moved to a private receiver so other apps can't trigger it.</span></li>
+            <li><span class="t-ko">프록시 모드 DoH를 Cloudflare·Google·Quad9 모두 RFC 8484 형식으로 통일했어요.</span><span class="t-en">Proxy-mode DoH now uses RFC 8484 for Cloudflare, Google and Quad9 alike.</span></li>
+            <li><span class="t-ko">Windows 자동 업데이트가 설치 전에 SHA-256을 확인해요.</span><span class="t-en">The Windows auto-updater verifies SHA-256 before running an installer.</span></li>
+            <li><span class="t-ko">한국 광고 도메인 3개를 보충해 차단 목록이 200,121개가 됐어요.</span><span class="t-en">Three Korean ad domains added — 200,121 blocked domains in total.</span></li>
+            <li><span class="t-ko">랜덤 SNI 분할 지터를 0.25 ms 아래로 줄이고, README를 정리했어요.</span><span class="t-en">Randomized SNI split jitter cut to under 0.25 ms; README slimmed and history moved to CHANGELOG.</span></li>
+          </ul>
+          <a class="log-link" href="https://github.com/anormal-kim/NetMode/releases/tag/v0.5.8" target="_blank" rel="noopener">Release notes →</a>
+        </article>
+
+        <!-- v0.5.7 -->
+        <article class="log-card">
+          <div class="log-head">
+            <span class="log-tag">v0.5.7</span>
+            <span class="log-date">2026-12-31</span>
+          </div>
+          <h2><span class="t-ko">이메일 유출 확인, 광고 차단 잠금, 배터리 안내</span><span class="t-en">Email breach check, ad-block lock and battery prompt</span></h2>
+          <ul>
+            <li><span class="t-ko">이메일 유출 확인 — 이메일을 기기에서 SHA-256 해시로 바꿔 그 해시만 LeakCheck로 보내요. 평문은 전송·저장하지 않아요. <a href="https://leakcheck.io" target="_blank" rel="noopener">Powered by LeakCheck</a></span><span class="t-en">Email breach check — hashes the email with SHA-256 on your device and sends only the hash to LeakCheck. The plaintext is never sent or stored. <a href="https://leakcheck.io" target="_blank" rel="noopener">Powered by LeakCheck</a></span></li>
+            <li><span class="t-ko">광고 차단을 끄면 Ads / Tracking / Malware &amp; Scam 스위치가 잠겨요.</span><span class="t-en">Category switches lock and dim while ad blocking is off.</span></li>
+            <li><span class="t-ko">Android 실행 시 배터리 최적화 안내(Later / Allow).</span><span class="t-en">Android battery optimization prompt on launch (Later / Allow).</span></li>
+          </ul>
+          <a class="log-link" href="https://github.com/anormal-kim/NetMode/releases/tag/v0.5.7" target="_blank" rel="noopener">Release notes →</a>
+        </article>
+
+        <!-- v0.5.6 -->
+        <article class="log-card">
+          <div class="log-head">
+            <span class="log-tag">v0.5.6</span>
+            <span class="log-date">2026-12-31</span>
+          </div>
+          <h2><span class="t-ko">CNAME 위장 추적 검사, 최근 차단, 카테고리</span><span class="t-en">CNAME cloaking inspection, Recent blocks, categories</span></h2>
+          <ul>
+            <li><span class="t-ko">CNAME 위장 추적 검사, 최근 차단 100건과 한 번에 허용.</span><span class="t-en">Deep CNAME cloaking inspection; recent 100 blocks with one-tap Allow.</span></li>
+            <li><span class="t-ko">Ads / Tracking / Malware &amp; Scam 카테고리, 내 차단 목록, 차단 목록 업데이트.</span><span class="t-en">Ad-block categories, My Blocklist and blocklist updates.</span></li>
+            <li><span class="t-ko">IPv6 <code>ENETUNREACH</code> 빠른 실패(45초), 크래시 복구(<code>--recover</code>), Android 배터리 제외 바로가기.</span><span class="t-en">IPv6 <code>ENETUNREACH</code> fast-fail (45 s), crash recovery (<code>--recover</code>), Android battery exemption shortcut.</span></li>
+          </ul>
+          <a class="log-link" href="https://github.com/anormal-kim/NetMode/releases/tag/v0.5.6" target="_blank" rel="noopener">Release notes →</a>
+        </article>
+
+        <!-- v0.5.5 -->
+        <article class="log-card">
+          <div class="log-head">
+            <span class="log-tag">v0.5.5</span>
+            <span class="log-date">2026-12-31</span>
+          </div>
+          <h2><span class="t-ko">라이브 통계, 허용 사이트, 3개 언어</span><span class="t-en">Live stats, Allowed sites, three languages</span></h2>
+          <ul>
+            <li><span class="t-ko">라이브 통계 미니 그래프(메모리 전용).</span><span class="t-en">Live stats mini graph (memory only).</span></li>
+            <li><span class="t-ko">허용 사이트(광고 차단 예외) 목록 — 재연결 없이 바로 적용.</span><span class="t-en">Allowed sites ad-block allowlist, applied live without reconnecting.</span></li>
+            <li><span class="t-ko">영어·한국어·일본어 문자열 완성.</span><span class="t-en">Complete English / Korean / Japanese strings.</span></li>
+          </ul>
+          <a class="log-link" href="https://github.com/anormal-kim/NetMode/releases/tag/v0.5.5" target="_blank" rel="noopener">Release notes →</a>
+        </article>
+
+        <!-- v0.5.4 -->
+        <article class="log-card">
+          <div class="log-head">
+            <span class="log-tag">v0.5.4</span>
+            <span class="log-date">2026-12-31</span>
+          </div>
+          <h2><span class="t-ko">보호 자체 점검과 자동 재연결</span><span class="t-en">Protection self-check and auto-reconnect</span></h2>
+          <ul>
+            <li><span class="t-ko">보호 자체 점검 — 25점씩 네 가지 확인, 0–100점.</span><span class="t-en">Protection self-check — four live checks worth 25 points each, 0–100.</span></li>
+            <li><span class="t-ko">네트워크가 바뀌면 자동으로 다시 연결.</span><span class="t-en">Auto-reconnect when the network changes.</span></li>
+            <li><span class="t-ko">Windows UI 다듬기.</span><span class="t-en">Windows WPF UI fixes.</span></li>
+          </ul>
+          <a class="log-link" href="https://github.com/anormal-kim/NetMode/releases/tag/v0.5.4" target="_blank" rel="noopener">Release notes →</a>
+        </article>
+
+        <!-- v0.5.3 -->
+        <article class="log-card">
+          <div class="log-head">
+            <span class="log-tag">v0.5.3</span>
+            <span class="log-date">2026-12-31</span>
+          </div>
+          <h2><span class="t-ko">광고·추적기 차단, 속도 3종, 3개 언어</span><span class="t-en">Ad &amp; tracker blocking, three speedups, three languages</span></h2>
+          <ul>
+            <li><span class="t-ko">광고·추적기 차단 내장 — ShadowWhisperer BlockLists(Unlicense) 200,118개 도메인.</span><span class="t-en">Built-in ad &amp; tracker blocking — ShadowWhisperer BlockLists (Unlicense), 200,118 domains.</span></li>
+            <li><span class="t-ko">속도 최적화 3종 — TUN MTU 16,384, 소켓 버퍼, Happy Eyeballs.</span><span class="t-en">Three speed optimizations — TUN MTU 16,384, socket buffers, Happy Eyeballs.</span></li>
+            <li><span class="t-ko">영어·한국어·일본어 인터페이스.</span><span class="t-en">English / Korean / Japanese interface.</span></li>
+          </ul>
+          <a class="log-link" href="https://github.com/anormal-kim/NetMode/releases/tag/v0.5.3" target="_blank" rel="noopener">Release notes →</a>
+        </article>
+
+        <!-- v0.5.2 -->
+        <article class="log-card">
+          <div class="log-head">
+            <span class="log-tag">v0.5.2</span>
+            <span class="log-date">2026-12-31</span>
+          </div>
+          <h2><span class="t-ko">실시간 DNS 전환, 앱별 예외, 랜덤 분할</span><span class="t-en">Real-time DNS switching, Bypass apps, randomized split</span></h2>
+          <ul>
+            <li><span class="t-ko">Android 앱별 예외(Bypass apps) — 고른 앱은 NetMode를 거치지 않아요.</span><span class="t-en">Android Bypass apps — chosen apps skip NetMode and connect directly.</span></li>
+            <li><span class="t-ko">실시간 DNS 전환 — Cloudflare·Google·Quad9에 동시에 질의해 가장 빠른 응답을 사용.</span><span class="t-en">Real-time DNS switching — races Cloudflare, Google and Quad9 and keeps the fastest.</span></li>
+            <li><span class="t-ko">랜덤 TLS 분할 패턴, SWR DNS 캐시, DoH 예열.</span><span class="t-en">Randomized TLS split pattern, SWR DNS cache, DoH prewarm.</span></li>
+          </ul>
+          <a class="log-link" href="https://github.com/anormal-kim/NetMode/releases/tag/v0.5.2" target="_blank" rel="noopener">Release notes →</a>
+        </article>
+
+        <!-- v0.5.1 -->
+        <article class="log-card">
+          <div class="log-head">
+            <span class="log-tag">v0.5.1</span>
+            <span class="log-date">2026-12-31</span>
+          </div>
+          <h2><span class="t-ko">터널 멈춤 수정과 wintun.dll 동봉</span><span class="t-en">TUN hang fix and bundled wintun.dll</span></h2>
+          <ul>
+            <li><span class="t-ko">Android/Linux TUN 종료 멈춤 수정, Private DNS 포트 853 즉시 거절.</span><span class="t-en">Fixed the Android/Linux TUN Stop() hang; immediate Private DNS port 853 rejection.</span></li>
+            <li><span class="t-ko">공식 서명 <code>wintun.dll</code> 0.14.1 동봉, 관리자 권한 안내 창.</span><span class="t-en">Bundled the official signed <code>wintun.dll</code> 0.14.1 and the Administrator Permission dialog.</span></li>
+          </ul>
+          <a class="log-link" href="https://github.com/anormal-kim/NetMode/releases/tag/v0.5.1" target="_blank" rel="noopener">Release notes →</a>
+        </article>
+
+        <!-- v0.5.0 -->
+        <article class="log-card">
+          <div class="log-head">
+            <span class="log-tag">v0.5.0</span>
+            <span class="log-date">2026-12-31</span>
+          </div>
+          <h2><span class="t-ko">기기 전체 TUN 터널</span><span class="t-en">Full-device TUN tunnel</span></h2>
+          <ul>
+            <li><span class="t-ko">Windows·Android·Linux 기기 전체 TUN 터널 — gVisor netstack 기반 공용 Go 엔진.</span><span class="t-en">Full-device TUN tunnel on Windows, Android and Linux — one shared Go engine on gVisor netstack.</span></li>
+            <li><span class="t-ko">상용 라이선스 안전성 점검(<code>THIRD_PARTY_NOTICES.md</code>).</span><span class="t-en">Commercial-safe license audit (<code>THIRD_PARTY_NOTICES.md</code>).</span></li>
+          </ul>
+          <a class="log-link" href="https://github.com/anormal-kim/NetMode/releases/tag/v0.5.0" target="_blank" rel="noopener">Release notes →</a>
+        </article>
+
+        <!-- v0.4.4 -->
+        <article class="log-card">
+          <div class="log-head">
+            <span class="log-tag">v0.4.4</span>
+            <span class="log-date">2026-12-31</span>
+          </div>
+          <h2><span class="t-ko">Linux 데스크톱 앱과 .deb 패키지</span><span class="t-en">Linux desktop app and .deb packages</span></h2>
+          <ul>
+            <li><span class="t-ko">Linux용 GTK 3 데스크톱 앱(<code>netmode-gui</code>)과 .deb 패키지.</span><span class="t-en">Native GTK 3 Linux desktop app (<code>netmode-gui</code>) and .deb packages.</span></li>
+            <li><span class="t-ko">macOS 지원 종료 — v0.4.3의 dmg는 보존.</span><span class="t-en">macOS support sunset — the v0.4.3 dmg is kept.</span></li>
+          </ul>
+          <a class="log-link" href="https://github.com/anormal-kim/NetMode/releases/tag/v0.4.4" target="_blank" rel="noopener">Release notes →</a>
+        </article>
+
+        <!-- v0.4.3 -->
+        <article class="log-card">
+          <div class="log-head">
+            <span class="log-tag">v0.4.3</span>
+            <span class="log-date">2026-12-31</span>
+          </div>
+          <h2><span class="t-ko">코어 속도 개선과 테마</span><span class="t-en">Core speed turbo and themes</span></h2>
+          <ul>
+            <li><span class="t-ko">DNS 캐시, Happy Eyeballs, <code>TCP_NODELAY</code> 등 코어 속도 개선.</span><span class="t-en">Core speed turbo — DNS cache, Happy Eyeballs, <code>TCP_NODELAY</code> and more.</span></li>
+            <li><span class="t-ko">라이트 / 다크 / 시스템 테마, 실행 시 업데이트 확인.</span><span class="t-en">Light / Dark / System themes, launch-time update check.</span></li>
+            <li><span class="t-ko">첫 Linux .deb 패키지와 macOS dmg.</span><span class="t-en">First Linux .deb packages and the macOS dmg.</span></li>
+          </ul>
+          <a class="log-link" href="https://github.com/anormal-kim/NetMode/releases/tag/v0.4.3" target="_blank" rel="noopener">Release notes →</a>
+        </article>
+
+        <!-- v0.4.2 -->
+        <article class="log-card">
+          <div class="log-head">
+            <span class="log-tag">v0.4.2</span>
+            <span class="log-date">2026-12-30</span>
+          </div>
+          <h2><span class="t-ko">Android 편의 기능 7종</span><span class="t-en">Seven Android upgrades</span></h2>
+          <ul>
+            <li><span class="t-ko">내비게이션 바, 진동, 빠른 설정 타일, 홈 위젯, 실시간 지연 표시, 계속 뜨는 알림.</span><span class="t-en">Navigation bar, haptics, Quick Settings tile, home widget, live latency, persistent notification.</span></li>
+            <li><span class="t-ko">v0.4.1과 같은 키로 서명해 바로 업데이트.</span><span class="t-en">Signed with the same key as v0.4.1 for in-place updates.</span></li>
+          </ul>
+          <a class="log-link" href="https://github.com/anormal-kim/NetMode/releases/tag/v0.4.2" target="_blank" rel="noopener">Release notes →</a>
+        </article>
+
+        <!-- v0.4.1 -->
+        <article class="log-card">
+          <div class="log-head">
+            <span class="log-tag">v0.4.1</span>
+            <span class="log-date">2026-12-30</span>
+          </div>
+          <h2><span class="t-ko">첫 정식 서명 Android APK</span><span class="t-en">First release-signed Android APK</span></h2>
+          <ul>
+            <li><span class="t-ko">APK Signature Scheme v2로 서명한 첫 Android APK.</span><span class="t-en">First Android APK signed with APK Signature Scheme v2.</span></li>
+            <li><span class="t-ko">같은 커밋에서 새 Windows 설치본.</span><span class="t-en">Refreshed Windows installer from the same commit.</span></li>
+          </ul>
+          <a class="log-link" href="https://github.com/anormal-kim/NetMode/releases/tag/v0.4.1" target="_blank" rel="noopener">Release notes →</a>
+        </article>
+
+        <!-- v0.4.0 -->
+        <article class="log-card">
+          <div class="log-head">
+            <span class="log-tag">v0.4.0</span>
+            <span class="log-date">2026-12-30</span>
+          </div>
+          <h2><span class="t-ko">Android 앱 출시</span><span class="t-en">Android app</span></h2>
+          <ul>
+            <li><span class="t-ko">Kotlin <code>VpnService</code> Android 앱 — 같은 Go 코어를 gomobile로 묶었어요.</span><span class="t-en">Native Kotlin <code>VpnService</code> Android app built from the same Go core with gomobile.</span></li>
+          </ul>
+          <a class="log-link" href="https://github.com/anormal-kim/NetMode/releases/tag/v0.4.0" target="_blank" rel="noopener">Release notes →</a>
+        </article>
+
+        <!-- v0.3.1 -->
+        <article class="log-card">
+          <div class="log-head">
+            <span class="log-tag">v0.3.1</span>
+            <span class="log-date">2026-12-30</span>
+          </div>
+          <h2><span class="t-ko">트레이로 숨기기</span><span class="t-en">Hide to system tray</span></h2>
+          <ul>
+            <li><span class="t-ko">창을 닫으면 시스템 트레이로 숨겨요. 종료는 트레이 메뉴에서.</span><span class="t-en">Closing the window hides it to the system tray; exit from the tray menu.</span></li>
+          </ul>
+          <a class="log-link" href="https://github.com/anormal-kim/NetMode/releases/tag/v0.3.1" target="_blank" rel="noopener">Release notes →</a>
+        </article>
+
+        <!-- v0.3.0 -->
+        <article class="log-card">
+          <div class="log-head">
+            <span class="log-tag">v0.3.0</span>
+            <span class="log-date">2026-12-20</span>
+          </div>
+          <h2><span class="t-ko">WPF Windows 데스크톱 앱</span><span class="t-en">WPF Windows desktop app</span></h2>
+          <ul>
+            <li><span class="t-ko">C# / .NET 8 WPF Windows 앱과 Inno Setup 설치본.</span><span class="t-en">C# / .NET 8 WPF Windows app and Inno Setup installer.</span></li>
+          </ul>
+        </article>
+
+        <!-- v0.2.0 -->
+        <article class="log-card">
+          <div class="log-head">
+            <span class="log-tag">v0.2.0</span>
+            <span class="log-date">2026-12-19</span>
+          </div>
+          <h2><span class="t-ko">초기 데스크톱 UI</span><span class="t-en">Early desktop UI</span></h2>
+          <ul>
+            <li><span class="t-ko">내장 웹 UI, 아이콘, 설치 파이프라인.</span><span class="t-en">Embedded web UI, icon and installer pipeline.</span></li>
+          </ul>
+        </article>
+
+        <!-- v0.1.0 -->
+        <article class="log-card">
+          <div class="log-head">
+            <span class="log-tag">v0.1.0</span>
+            <span class="log-date">2026-12-19</span>
+          </div>
+          <h2><span class="t-ko">시작: Go 코어</span><span class="t-en">Where it started: the Go core</span></h2>
+          <ul>
+            <li><span class="t-ko">Go 코어와 세 가지 모드(DNS-over-HTTPS, SNI Split, ECH).</span><span class="t-en">Go core with three modes (DNS-over-HTTPS, SNI Split, ECH).</span></li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="index.html" aria-label="NetMode">
+            <img class="brand-icon" src="assets/icon-256.png" alt="" width="32" height="32">
+            <span class="brand-word">NET. <span>Mode</span></span>
+          </a>
+          <p><span class="t-ko">Windows·Android·Linux를 위한 무료 오픈소스 네트워크 보호.</span><span class="t-en">Free, open-source network privacy for Windows, Android and Linux.</span></p>
+        </div>
+        <ul class="footer-links">
+          <li><a href="index.html"><span class="t-ko">홈</span><span class="t-en">Home</span></a></li>
+          <li><a href="https://github.com/anormal-kim/NetMode" target="_blank" rel="noopener">GitHub</a></li>
+          <li><a href="https://github.com/anormal-kim/NetMode/releases" target="_blank" rel="noopener">Releases</a></li>
+          <li><a href="index.html#download"><span class="t-ko">다운로드</span><span class="t-en">Download</span></a></li>
+        </ul>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2026 NetMode contributors · MIT License</span>
+        <span><span class="t-ko">계정 없음 · 로그 없음 · 이 페이지에는 쿠키나 추적기가 없어요.</span><span class="t-en">No accounts. No logs. No cookies or trackers on this page.</span></span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
