@@ -19,6 +19,10 @@ class NetModeConfig(context: Context) {
         get() = normalizeMode(prefs.getString(KEY_MODE, MODE_DOH))
         set(value) = prefs.edit().putString(KEY_MODE, normalizeMode(value)).apply()
 
+    var themeMode: String
+        get() = normalizeThemeMode(prefs.getString(KEY_THEME_MODE, THEME_LIGHT))
+        set(value) = prefs.edit().putString(KEY_THEME_MODE, normalizeThemeMode(value)).apply()
+
     var dohUrl: String
         get() = prefs.getString(KEY_DOH_URL, DEFAULT_DOH_URL)?.takeIf { it.isNotBlank() } ?: DEFAULT_DOH_URL
         set(value) = prefs.edit().putString(KEY_DOH_URL, value.trim()).apply()
@@ -27,9 +31,17 @@ class NetModeConfig(context: Context) {
         get() = prefs.getInt(KEY_SPLIT_SIZE, DEFAULT_SPLIT_SIZE).coerceIn(MIN_SPLIT_SIZE, MAX_SPLIT_SIZE)
         set(value) = prefs.edit().putInt(KEY_SPLIT_SIZE, value.coerceIn(MIN_SPLIT_SIZE, MAX_SPLIT_SIZE)).apply()
 
+    var splitDelayMs: Int
+        get() = prefs.getInt(KEY_SPLIT_DELAY_MS, DEFAULT_SPLIT_DELAY_MS).coerceIn(MIN_SPLIT_DELAY_MS, MAX_SPLIT_DELAY_MS)
+        set(value) = prefs.edit().putInt(KEY_SPLIT_DELAY_MS, value.coerceIn(MIN_SPLIT_DELAY_MS, MAX_SPLIT_DELAY_MS)).apply()
+
     var proxyPort: Int
         get() = prefs.getInt(KEY_PROXY_PORT, DEFAULT_PORT).let { if (it in MIN_PORT..MAX_PORT) it else DEFAULT_PORT }
         set(value) = prefs.edit().putInt(KEY_PROXY_PORT, value.coerceIn(MIN_PORT, MAX_PORT)).apply()
+
+    var autoUpdateCheck: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_UPDATE_CHECK, true)
+        set(value) = prefs.edit().putBoolean(KEY_AUTO_UPDATE_CHECK, value).apply()
 
     var welcomeCompleted: Boolean
         get() = prefs.getBoolean(KEY_WELCOME_COMPLETED, false)
@@ -40,10 +52,17 @@ class NetModeConfig(context: Context) {
         const val MODE_SPLIT = "split"
         const val MODE_ECH = "ech"
 
+        const val THEME_LIGHT = "light"
+        const val THEME_DARK = "dark"
+        const val THEME_SYSTEM = "system"
+
         const val MIN_SPLIT_SIZE = 2
         const val MAX_SPLIT_SIZE = 64
         const val DEFAULT_SPLIT_SIZE = 2
-        const val SPLIT_DELAY_MS = 10
+
+        const val MIN_SPLIT_DELAY_MS = 0
+        const val MAX_SPLIT_DELAY_MS = 1000
+        const val DEFAULT_SPLIT_DELAY_MS = 1
 
         const val MIN_PORT = 1024
         const val MAX_PORT = 65535
@@ -53,15 +72,24 @@ class NetModeConfig(context: Context) {
 
         private const val PREFS_NAME = "netmode_settings"
         private const val KEY_MODE = "mode"
+        private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_DOH_URL = "doh_url"
         private const val KEY_SPLIT_SIZE = "split_size"
+        private const val KEY_SPLIT_DELAY_MS = "split_delay_ms"
         private const val KEY_PROXY_PORT = "proxy_port"
         private const val KEY_WELCOME_COMPLETED = "welcome_completed"
+        private const val KEY_AUTO_UPDATE_CHECK = "auto_update_check"
 
         fun normalizeMode(raw: String?): String = when (raw?.lowercase()) {
             MODE_SPLIT -> MODE_SPLIT
             MODE_ECH -> MODE_ECH
             else -> MODE_DOH
+        }
+
+        fun normalizeThemeMode(raw: String?): String = when (raw?.lowercase()) {
+            THEME_DARK -> THEME_DARK
+            THEME_SYSTEM -> THEME_SYSTEM
+            else -> THEME_LIGHT
         }
 
         fun modeLabel(mode: String): String = when (normalizeMode(mode)) {

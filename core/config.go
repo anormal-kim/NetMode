@@ -12,7 +12,7 @@ import (
 )
 
 // Version is the NetMode release version reported by the CLI and proxy.
-const Version = "v0.3.1"
+const Version = "v0.4.3"
 
 // Mode identifies which networking behavior the local proxy uses.
 type Mode string
@@ -36,7 +36,7 @@ const (
 	DefaultSplitSize  = 2
 	MinSplitSize      = 2
 	MaxSplitSize      = 64
-	DefaultSplitDelay = 10 * time.Millisecond
+	DefaultSplitDelay = 1 * time.Millisecond
 )
 
 // AllModes lists the supported modes in display order.

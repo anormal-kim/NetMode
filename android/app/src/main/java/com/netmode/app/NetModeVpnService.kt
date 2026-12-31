@@ -76,6 +76,7 @@ class NetModeVpnService : VpnService() {
         val port = config.proxyPort
         val dohUrl = config.dohUrl
         val splitSize = config.splitSize
+        val splitDelayMs = config.splitDelayMs
         connectedSinceWallMs = 0L
 
         // startForeground() must be called promptly after startForegroundService().
@@ -160,7 +161,7 @@ class NetModeVpnService : VpnService() {
                 "127.0.0.1:$port",
                 dohUrl,
                 splitSize.toLong(),
-                NetModeConfig.SPLIT_DELAY_MS.toLong(),
+                splitDelayMs.toLong(),
                 protector
             )
         } catch (t: Throwable) {

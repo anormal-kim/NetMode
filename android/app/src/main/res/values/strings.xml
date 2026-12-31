@@ -22,6 +22,9 @@
     <string name="mode_doh">DoH</string>
     <string name="mode_split">SNI Split</string>
     <string name="mode_ech">ECH</string>
+    <string name="mode_doh_option">DoH — Private DNS (recommended)</string>
+    <string name="mode_split_option">SNI Split — Hides the site name</string>
+    <string name="mode_ech_option">ECH — Checks the handshake</string>
     <string name="cd_signature_line">Connection state line</string>
     <string name="nav_home">home</string>
     <string name="nav_menu">menu</string>
@@ -35,18 +38,31 @@
     <string name="menu_kicker">NET. MODE</string>
     <string name="menu_title">Menu</string>
     <string name="cd_close_menu">Close menu</string>
+    <string name="section_appearance">APPEARANCE</string>
+    <string name="label_theme">Theme</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="theme_system">System</string>
+    <string name="help_theme">Light keeps the classic sky-blue look. Dark uses a calm sky-night palette. System follows your device setting.</string>
+    <string name="advanced_title">Advanced options</string>
+    <string name="advanced_summary">Custom DNS server, split pieces, local port, and diagnostics</string>
+    <string name="cd_advanced_toggle">Show or hide advanced options</string>
+    <string name="section_advanced">ADVANCED</string>
     <string name="section_local_proxy">LOCAL PROXY</string>
     <string name="label_default_mode">Default mode</string>
     <string name="label_doh_url">DoH server URL</string>
     <string name="hint_doh_url">https://cloudflare-dns.com/dns-query</string>
-    <string name="help_doh_url">DNS-over-HTTPS endpoint used to resolve target hostnames.</string>
-    <string name="label_split_size">SNI split segment size</string>
-    <string name="help_split_size">2 = standard split inside the SNI hostname · up to 64 = finer chunks</string>
+    <string name="help_doh_url">The DNS-over-HTTPS server used to look up website addresses. The default works everywhere.</string>
+    <string name="label_split_size">SNI split pieces</string>
+    <string name="help_split_size">2 = default. Higher numbers divide the first packet into more pieces (up to 64).</string>
+    <string name="label_split_delay">Split delay (ms)</string>
+    <string name="hint_split_delay">1</string>
+    <string name="help_split_delay">Pause between split pieces. 1 ms keeps pages snappy; raise it only if a network needs it (0–1000).</string>
     <string name="cd_split_minus">Decrease split segment size</string>
     <string name="cd_split_plus">Increase split segment size</string>
     <string name="label_proxy_port">Local proxy port</string>
     <string name="hint_proxy_port">8080</string>
-    <string name="help_proxy_port">The VPN advertises 127.0.0.1 : &lt;port&gt; as the system HTTP proxy (1024–65535).</string>
+    <string name="help_proxy_port">Listens on 127.0.0.1 only. The VPN tells apps to use 127.0.0.1 : &lt;port&gt; as their HTTP proxy (1024–65535).</string>
     <string name="note_loopback">Loopback only — the proxy listens on 127.0.0.1 and is never exposed to your local network.</string>
     <string name="note_android_scope">Android routes apps that follow the system HTTP proxy (browsers, WebView, OkHttp and other proxy-aware apps) through this VPN. Apps that ignore the system proxy connect directly; no raw packets are forwarded.</string>
     <string name="btn_save">Save changes</string>
@@ -56,6 +72,8 @@
     <string name="update_not_checked">Not checked yet.</string>
     <string name="update_checking">Checking GitHub...</string>
     <string name="btn_check_updates">Check for updates</string>
+    <string name="label_auto_update">Auto-check updates on launch</string>
+    <string name="help_auto_update">Checks quietly when the app opens and only speaks up when a new version is ready.</string>
     <string name="link_open_releases">Open Releases ↗</string>
 
     <string name="section_about">ABOUT</string>
@@ -70,11 +88,13 @@
     <string name="error_doh_url">Enter a valid http:// or https:// DoH URL.</string>
     <string name="error_port">Enter a port between 1024 and 65535.</string>
     <string name="error_split_size">Split size must be between 2 and 64.</string>
+    <string name="error_split_delay">Enter a split delay between 0 and 1000 ms.</string>
     <string name="update_up_to_date_fmt">Up to date — latest release %1$s.</string>
     <string name="update_available_fmt">Update available: %1$s</string>
     <string name="update_failed">Could not check for updates.</string>
     <string name="update_dialog_title">Update available</string>
-    <string name="update_dialog_message_fmt">NetMode %1$s is available on GitHub. Open the download page?</string>
+    <string name="update_dialog_message_fmt">NetMode %1$s is ready. Download it from GitHub and install it over this version?</string>
+    <string name="action_update">Update</string>
     <string name="update_up_to_date_title">You\'re up to date</string>
     <string name="update_up_to_date_message_fmt">NetMode v%1$s is the latest version.</string>
     <string name="action_open_download">Open Download</string>

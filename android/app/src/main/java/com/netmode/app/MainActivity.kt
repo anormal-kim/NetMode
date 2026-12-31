@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.RenderEffect
 import android.graphics.Shader
@@ -23,11 +24,13 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.PopupMenu
 import android.widget.TextView
+import androidx.appcompat.widget.SwitchCompat
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -71,16 +74,23 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
     private lateinit var menuSheet: View
     private lateinit var etDohUrl: EditText
     private lateinit var etPort: EditText
+    private lateinit var etSplitDelay: EditText
     private lateinit var tvSplitSize: TextView
-    private lateinit var chipModeDoh: TextView
-    private lateinit var chipModeSplit: TextView
-    private lateinit var chipModeEch: TextView
+    private lateinit var chipThemeLight: TextView
+    private lateinit var chipThemeDark: TextView
+    private lateinit var chipThemeSystem: TextView
+    private lateinit var advToggle: View
+    private lateinit var advChevron: View
+    private lateinit var advancedContainer: View
     private lateinit var tvUpdateStatus: TextView
     private lateinit var tvVersion: TextView
+    private lateinit var switchAutoUpdate: SwitchCompat
 
     private var menuOpen = false
-    private var pendingMode = NetModeConfig.MODE_DOH
+    private var autoUpdatePromptShown = false
+    private var advancedExpanded = false
     private var pendingSplitSize = NetModeConfig.DEFAULT_SPLIT_SIZE
+    private var pendingSplitDelayMs = NetModeConfig.DEFAULT_SPLIT_DELAY_MS
     private var updateBusy = false
     private var pendingConnectRequest = false
     private var latencyActive = false
@@ -142,8 +152,9 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
         config = NetModeConfig(this)
+        AppCompatDelegate.setDefaultNightMode(nightModeFor(config.themeMode))
+        super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContentView(R.layout.activity_main)
 
@@ -158,6 +169,9 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         refreshHome(NetModeState.snapshot)
         tvVersion.text = getString(R.string.about_version_fmt, BuildConfig.VERSION_NAME, Mobile.version())
         handleLaunchIntent(intent)
+        if (savedInstanceState == null) {
+            scheduleAutoUpdateCheck()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -238,12 +252,17 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         menuSheet = findViewById(R.id.menuSheet)
         etDohUrl = findViewById(R.id.etDohUrl)
         etPort = findViewById(R.id.etPort)
+        etSplitDelay = findViewById(R.id.etSplitDelay)
         tvSplitSize = findViewById(R.id.tvSplitSize)
-        chipModeDoh = findViewById(R.id.chipModeDoh)
-        chipModeSplit = findViewById(R.id.chipModeSplit)
-        chipModeEch = findViewById(R.id.chipModeEch)
+        chipThemeLight = findViewById(R.id.chipThemeLight)
+        chipThemeDark = findViewById(R.id.chipThemeDark)
+        chipThemeSystem = findViewById(R.id.chipThemeSystem)
+        advToggle = findViewById(R.id.advToggle)
+        advChevron = findViewById(R.id.advChevron)
+        advancedContainer = findViewById(R.id.advancedContainer)
         tvUpdateStatus = findViewById(R.id.tvUpdateStatus)
         tvVersion = findViewById(R.id.tvVersion)
+        switchAutoUpdate = findViewById(R.id.switchAutoUpdate)
     }
 
     @Suppress("DEPRECATION")
@@ -257,9 +276,24 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
             window.isNavigationBarContrastEnforced = false
             window.navigationBarDividerColor = Color.TRANSPARENT
         }
+        applySystemBarAppearance(showWelcome = !config.welcomeCompleted)
+    }
+
+    private fun nightModeFor(themeMode: String): Int = when (NetModeConfig.normalizeThemeMode(themeMode)) {
+        NetModeConfig.THEME_DARK -> AppCompatDelegate.MODE_NIGHT_YES
+        NetModeConfig.THEME_SYSTEM -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+        else -> AppCompatDelegate.MODE_NIGHT_NO
+    }
+
+    private fun isNightActive(): Boolean =
+        (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+
+    /** Transparent bars over the app background; icons turn light in dark mode. */
+    private fun applySystemBarAppearance(showWelcome: Boolean) {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
-        controller.isAppearanceLightStatusBars = true
-        controller.isAppearanceLightNavigationBars = true
+        val lightIcons = if (showWelcome) false else isNightActive()
+        controller.isAppearanceLightStatusBars = !lightIcons
+        controller.isAppearanceLightNavigationBars = !lightIcons
     }
 
     private fun setupInsets() {
@@ -292,15 +326,21 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         findViewById<View>(R.id.btnCloseMenu).setOnClickListener { closeMenu() }
         menuScrim.setOnClickListener { closeMenu() }
 
-        chipModeDoh.setOnClickListener { selectPendingMode(NetModeConfig.MODE_DOH) }
-        chipModeSplit.setOnClickListener { selectPendingMode(NetModeConfig.MODE_SPLIT) }
-        chipModeEch.setOnClickListener { selectPendingMode(NetModeConfig.MODE_ECH) }
+        chipThemeLight.setOnClickListener { selectTheme(NetModeConfig.THEME_LIGHT) }
+        chipThemeDark.setOnClickListener { selectTheme(NetModeConfig.THEME_DARK) }
+        chipThemeSystem.setOnClickListener { selectTheme(NetModeConfig.THEME_SYSTEM) }
+        advToggle.setOnClickListener { toggleAdvanced() }
 
         findViewById<View>(R.id.btnSplitMinus).setOnClickListener { changePendingSplitSize(-1) }
         findViewById<View>(R.id.btnSplitPlus).setOnClickListener { changePendingSplitSize(1) }
 
         findViewById<View>(R.id.btnSave).setOnClickListener { saveSettings() }
         findViewById<View>(R.id.btnCheckUpdates).setOnClickListener { runUpdateCheck() }
+        switchAutoUpdate.setOnCheckedChangeListener { _, checked ->
+            if (!config.autoUpdateCheck != checked) {
+                config.autoUpdateCheck = checked
+            }
+        }
         findViewById<View>(R.id.tvOpenReleases).setOnClickListener { openUrl(UpdateChecker.RELEASES_URL) }
         findViewById<View>(R.id.tvGithub).setOnClickListener { openUrl(UpdateChecker.REPO_URL) }
         findViewById<View>(R.id.btnResetWelcome).setOnClickListener {
@@ -331,6 +371,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         val showWelcome = !config.welcomeCompleted
         welcomeRoot.visibility = if (showWelcome) View.VISIBLE else View.GONE
         homeRoot.visibility = if (showWelcome) View.GONE else View.VISIBLE
+        applySystemBarAppearance(showWelcome)
         if (animate) {
             val shown = if (showWelcome) welcomeRoot else homeRoot
             shown.alpha = 0f
@@ -444,9 +485,9 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
     private fun showModeMenu() {
         if (NetModeState.snapshot.phase == NetModeState.Phase.CONNECTING) return
         val modes = listOf(
-            NetModeConfig.MODE_DOH to getString(R.string.mode_doh),
-            NetModeConfig.MODE_SPLIT to getString(R.string.mode_split),
-            NetModeConfig.MODE_ECH to getString(R.string.mode_ech)
+            NetModeConfig.MODE_DOH to getString(R.string.mode_doh_option),
+            NetModeConfig.MODE_SPLIT to getString(R.string.mode_split_option),
+            NetModeConfig.MODE_ECH to getString(R.string.mode_ech_option)
         )
         val popup = PopupMenu(this, modePill)
         for ((index, entry) in modes.withIndex()) {
@@ -579,12 +620,17 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         if (menuOpen) return
         menuOpen = true
 
-        pendingMode = config.mode
         pendingSplitSize = config.splitSize
+        pendingSplitDelayMs = config.splitDelayMs
         etDohUrl.setText(config.dohUrl)
         etDohUrl.error = null
         etPort.setText(config.proxyPort.toString())
         etPort.error = null
+        etSplitDelay.setText(config.splitDelayMs.toString())
+        etSplitDelay.error = null
+        switchAutoUpdate.isChecked = config.autoUpdateCheck
+        advancedExpanded = false
+        applyAdvancedVisibility(animate = false)
         refreshMenuSelection()
 
         val sheetHeight = (rootView.height * 0.90f).toInt()
@@ -629,9 +675,27 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         currentFocus?.clearFocus()
     }
 
-    private fun selectPendingMode(mode: String) {
-        pendingMode = mode
-        refreshMenuSelection()
+    private fun selectTheme(themeMode: String) {
+        val normalized = NetModeConfig.normalizeThemeMode(themeMode)
+        if (config.themeMode == normalized) return
+        haptic(chipThemeLight)
+        config.themeMode = normalized
+        AppCompatDelegate.setDefaultNightMode(nightModeFor(normalized))
+        recreate()
+    }
+
+    private fun toggleAdvanced() {
+        advancedExpanded = !advancedExpanded
+        applyAdvancedVisibility(animate = true)
+    }
+
+    private fun applyAdvancedVisibility(animate: Boolean) {
+        advancedContainer.visibility = if (advancedExpanded) View.VISIBLE else View.GONE
+        if (animate) {
+            advChevron.animate().rotation(if (advancedExpanded) 180f else 0f).setDuration(180).start()
+        } else {
+            advChevron.rotation = if (advancedExpanded) 180f else 0f
+        }
     }
 
     private fun changePendingSplitSize(delta: Int) {
@@ -641,9 +705,9 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
     }
 
     private fun refreshMenuSelection() {
-        chipModeDoh.isSelected = pendingMode == NetModeConfig.MODE_DOH
-        chipModeSplit.isSelected = pendingMode == NetModeConfig.MODE_SPLIT
-        chipModeEch.isSelected = pendingMode == NetModeConfig.MODE_ECH
+        chipThemeLight.isSelected = config.themeMode == NetModeConfig.THEME_LIGHT
+        chipThemeDark.isSelected = config.themeMode == NetModeConfig.THEME_DARK
+        chipThemeSystem.isSelected = config.themeMode == NetModeConfig.THEME_SYSTEM
         tvSplitSize.text = pendingSplitSize.toString()
     }
 
@@ -664,17 +728,23 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
             showToast(getString(R.string.error_split_size))
             return
         }
+        val splitDelay = etSplitDelay.text.toString().trim().toIntOrNull()
+        if (splitDelay == null || splitDelay < NetModeConfig.MIN_SPLIT_DELAY_MS || splitDelay > NetModeConfig.MAX_SPLIT_DELAY_MS) {
+            etSplitDelay.error = getString(R.string.error_split_delay)
+            etSplitDelay.requestFocus()
+            return
+        }
 
         val phase = NetModeState.snapshot.phase
         val wasRunning = phase == NetModeState.Phase.CONNECTED || phase == NetModeState.Phase.CONNECTING
-        val changed = config.mode != pendingMode ||
-            config.dohUrl != dohUrl ||
+        val changed = config.dohUrl != dohUrl ||
             config.splitSize != pendingSplitSize ||
+            config.splitDelayMs != splitDelay ||
             config.proxyPort != port
 
-        config.mode = pendingMode
         config.dohUrl = dohUrl
         config.splitSize = pendingSplitSize
+        config.splitDelayMs = splitDelay
         config.proxyPort = port
 
         closeMenu()
@@ -689,6 +759,35 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
     // ---------------------------------------------------------------------
     // Update check
     // ---------------------------------------------------------------------
+
+    /**
+     * Silent launch-time update check. It never blocks startup and never shows
+     * an error or "up to date" message; it only prompts when a newer release
+     * exists. Runs ~1.5 s after the app opens when auto-check is enabled.
+     */
+    private fun scheduleAutoUpdateCheck() {
+        if (!config.autoUpdateCheck) return
+        main.postDelayed({
+            if (isFinishing || isDestroyed || autoUpdatePromptShown || menuOpen) return@postDelayed
+            UpdateChecker.check(BuildConfig.VERSION_NAME) { result ->
+                if (isFinishing || isDestroyed || autoUpdatePromptShown) return@check
+                if (!result.ok || !result.updateAvailable) return@check
+                autoUpdatePromptShown = true
+                val latest = result.latestVersion ?: ""
+                val url = result.releaseUrl
+                AlertDialog.Builder(this)
+                    .setTitle(R.string.update_dialog_title)
+                    .setMessage(getString(R.string.update_dialog_message_fmt, latest))
+                    .setPositiveButton(R.string.action_update) { _, _ ->
+                        if (url != null && UpdateChecker.isAllowedReleaseUrl(url)) {
+                            openUrl(url)
+                        }
+                    }
+                    .setNegativeButton(R.string.action_later, null)
+                    .show()
+            }
+        }, AUTO_UPDATE_DELAY_MS)
+    }
 
     private fun runUpdateCheck() {
         if (updateBusy) return
@@ -742,6 +841,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         const val EXTRA_CONNECT = "com.netmode.app.extra.CONNECT"
         private const val LATENCY_PROBE_URL = "https://cp.cloudflare.com/generate_204"
         private const val LATENCY_INTERVAL_MS = 20_000L
+        private const val AUTO_UPDATE_DELAY_MS = 1_500L
         private const val LATENCY_TIMEOUT_MS = 4_000
     }
 }

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Light theme (default): the signature NetMode sky-blue palette. -->
     <color name="navy">#102A7C</color>
     <color name="navy_ink">#0D1E52</color>
     <color name="slate">#3F5590</color>
@@ -7,14 +8,57 @@
     <color name="mint">#3DF56D</color>
     <color name="mint_ink">#0A3A26</color>
     <color name="link">#1A4BB5</color>
+    <color name="cta_text">#FFFFFF</color>
 
     <color name="sky_top">#B5DCFF</color>
+    <color name="sky_mid">#A8D6FF</color>
+    <color name="sky_bottom">#8EC5FA</color>
+    <color name="sky_wash">#73FFFFFF</color>
+    <color name="sky_wash_end">#00FFFFFF</color>
+    <color name="sky_glow">#1F3DF56D</color>
+    <color name="sky_glow_end">#003DF56D</color>
+
     <color name="sheet_bg">#F4F9FF</color>
     <color name="card_bg">#FAFDFF</color>
+    <color name="card_border">#FFFFFF</color>
     <color name="note_mint">#D9F7E5</color>
     <color name="note_ink">#0A3A26</color>
     <color name="chip_idle">#F1F5FB</color>
     <color name="chip_selected">#293DF56D</color>
+    <color name="chip_border">#2E102A7C</color>
     <color name="scrim">#7A0D1E52</color>
     <color name="timer_chip">#59102A7C</color>
+
+    <color name="input_bg">#FFFFFF</color>
+    <color name="input_border">#2E102A7C</color>
+    <color name="input_border_focused">#A6185ADC</color>
+    <color name="input_hint">#8A9BB8</color>
+    <color name="sheet_handle">#B3C2D6</color>
+    <color name="icon_button_bg">#E3EAF6</color>
+    <color name="stepper_bg">#FFFFFF</color>
+    <color name="stepper_bg_pressed">#EDF3FB</color>
+    <color name="secondary_bg">#CCFFFFFF</color>
+    <color name="secondary_bg_pressed">#DCE7F8</color>
+    <color name="nav_selected">#26FFFFFF</color>
+    <color name="nav_selected_border">#59FFFFFF</color>
+    <color name="pill_bg">#2EFFFFFF</color>
+    <color name="pill_border">#80FFFFFF</color>
+    <color name="divider">#80FFFFFF</color>
+    <color name="on_sky">#FFFFFF</color>
+
+    <!-- Custom-drawn views (Connect button + signature line). -->
+    <color name="connect_ring">#3DF56D</color>
+    <color name="connect_glow">#FFFFFF</color>
+    <color name="connect_ring_idle">#66102A7C</color>
+    <color name="connect_fill_top">#8CFFFFFF</color>
+    <color name="connect_fill_bottom">#2EFFFFFF</color>
+    <color name="connect_tint_start">#553DF56D</color>
+    <color name="connect_tint_end">#223DF56D</color>
+    <color name="connect_label_connected">#0A3A26</color>
+    <color name="connect_label_idle">#0D1E52</color>
+    <color name="line_edge">#FFFFFF</color>
+    <color name="line_soft">#BFFFD3</color>
+    <color name="line_accent">#3DF56D</color>
+    <color name="line_glow_idle">#FFFFFF</color>
+    <color name="line_glow_connecting">#D9FFE6</color>
 </resources>

@@ -120,6 +120,8 @@ public sealed class CoreProcessService : IDisposable
             startInfo.ArgumentList.Add(config.DoHUrl);
             startInfo.ArgumentList.Add("--split-size");
             startInfo.ArgumentList.Add(config.SplitSize.ToString());
+            startInfo.ArgumentList.Add("--split-delay-ms");
+            startInfo.ArgumentList.Add(config.SplitDelayMs.ToString());
             startInfo.ArgumentList.Add("--no-update-check");
 
             var process = new Process

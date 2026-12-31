@@ -9,6 +9,7 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import android.util.AttributeSet
 import android.view.View
+import androidx.core.content.ContextCompat
 import kotlin.math.min
 import kotlin.math.sin
 
@@ -25,6 +26,16 @@ class ConnectButtonView @JvmOverloads constructor(
 
     private val density = resources.displayMetrics.density
     private val logo = BitmapFactory.decodeResource(resources, R.drawable.logo_mark)
+
+    private val ringColor = ContextCompat.getColor(context, R.color.connect_ring)
+    private val glowColor = ContextCompat.getColor(context, R.color.connect_glow)
+    private val ringIdleColor = ContextCompat.getColor(context, R.color.connect_ring_idle)
+    private val fillTopColor = ContextCompat.getColor(context, R.color.connect_fill_top)
+    private val fillBottomColor = ContextCompat.getColor(context, R.color.connect_fill_bottom)
+    private val tintStartColor = ContextCompat.getColor(context, R.color.connect_tint_start)
+    private val tintEndColor = ContextCompat.getColor(context, R.color.connect_tint_end)
+    private val labelConnectedColor = ContextCompat.getColor(context, R.color.connect_label_connected)
+    private val labelIdleColor = ContextCompat.getColor(context, R.color.connect_label_idle)
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val tintPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -103,7 +114,7 @@ class ConnectButtonView @JvmOverloads constructor(
                 val t = ((clock / PULSE_SECONDS) + i * 0.5f) % 1f
                 val ringR = r * (1.0f + 0.30f * t)
                 ringPaint.strokeWidth = 2.0f * density
-                ringPaint.color = 0xFF3DF56D.toInt()
+                ringPaint.color = ringColor
                 ringPaint.alpha = ((0.40f * (1f - t)) * 255f).toInt().coerceIn(0, 255)
                 canvas.drawCircle(cx, cy, ringR, ringPaint)
             }
@@ -111,7 +122,7 @@ class ConnectButtonView @JvmOverloads constructor(
 
         // 2) Soft outer glow around the circle.
         glowPaint.strokeWidth = 18f * density
-        glowPaint.color = if (phase == Phase.CONNECTED) 0xFF3DF56D.toInt() else 0xFFFFFFFF.toInt()
+        glowPaint.color = if (phase == Phase.CONNECTED) ringColor else glowColor
         glowPaint.alpha = when (phase) {
             Phase.CONNECTED -> 52
             Phase.CONNECTING -> {
@@ -126,7 +137,7 @@ class ConnectButtonView @JvmOverloads constructor(
         if (builtRadius != r) {
             fillPaint.shader = RadialGradient(
                 cx, cy - r * 0.25f, r * 1.45f,
-                intArrayOf(0x8CFFFFFF.toInt(), 0x2EFFFFFF),
+                intArrayOf(fillTopColor, fillBottomColor),
                 floatArrayOf(0f, 1f),
                 Shader.TileMode.CLAMP
             )
@@ -138,7 +149,7 @@ class ConnectButtonView @JvmOverloads constructor(
             val cachedTint = tintShader
             val shader = cachedTint ?: RadialGradient(
                 cx, cy, r,
-                intArrayOf(0x553DF56D, 0x223DF56D),
+                intArrayOf(tintStartColor, tintEndColor),
                 floatArrayOf(0f, 1f),
                 Shader.TileMode.CLAMP
             ).also { tintShader = it }
@@ -151,17 +162,17 @@ class ConnectButtonView @JvmOverloads constructor(
         when (phase) {
             Phase.CONNECTED -> {
                 ringPaint.strokeWidth = 2.6f * density
-                ringPaint.color = 0xFF3DF56D.toInt()
+                ringPaint.color = ringColor
                 ringPaint.alpha = 255
             }
             Phase.CONNECTING -> {
                 ringPaint.strokeWidth = 2.0f * density
-                ringPaint.color = 0xFFFFFFFF.toInt()
+                ringPaint.color = glowColor
                 ringPaint.alpha = 235
             }
             Phase.DISCONNECTED -> {
                 ringPaint.strokeWidth = 1.3f * density
-                ringPaint.color = 0x66102A7C.toInt()
+                ringPaint.color = ringIdleColor
                 ringPaint.alpha = 255
             }
         }
@@ -186,7 +197,7 @@ class ConnectButtonView @JvmOverloads constructor(
             Phase.CONNECTED -> context.getString(R.string.btn_connected)
         }
         labelPaint.textSize = r * if (phase == Phase.CONNECTING) 0.165f else 0.205f
-        labelPaint.color = if (phase == Phase.CONNECTED) 0xFF0A3A26.toInt() else 0xFF0D1E52.toInt()
+        labelPaint.color = if (phase == Phase.CONNECTED) labelConnectedColor else labelIdleColor
         canvas.drawText(label, cx, cy + r * 0.60f, labelPaint)
 
         canvas.restore()

@@ -43,7 +43,7 @@ VpnService.Builder.setHttpProxy(ProxyInfo.buildDirectProxy("127.0.0.1", port))  
 ```text
 android/
 ├── app/                             # Android application module (namespace com.netmode.app)
-│   ├── build.gradle.kts             # compileSdk 35, minSdk 26, targetSdk 35, versionCode 2, versionName 0.4.2
+│   ├── build.gradle.kts             # compileSdk 35, minSdk 26, targetSdk 35, versionCode 3, versionName 0.4.3
 │   ├── proguard-rules.pro
 │   └── src/main/
 │       ├── AndroidManifest.xml      # INTERNET, FOREGROUND_SERVICE(_SPECIAL_USE), POST_NOTIFICATIONS, VpnService, Quick Settings tile, widget
@@ -109,7 +109,7 @@ The debug APK is signed with the standard Android debug key and can be installed
 
 No keystore or password is stored in the repository. Release signing is read only from environment variables (`ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`); when any of them is missing, or the keystore file does not exist, the release variant simply stays unsigned.
 
-The `v0.4.1` release is the first **release-signed** APK, and the latest `v0.4.2` APK (`versionCode 2`, `versionName 0.4.2`) is signed with the same release key — so v0.4.2 installs in place over v0.4.1. It is signed with **APK Signature Scheme v2** using a 4096-bit RSA key. The self-signed public certificate is:
+The `v0.4.1` release is the first **release-signed** APK, and the latest released `v0.4.2` APK (`versionCode 2`, `versionName 0.4.2`) is signed with the same release key — so v0.4.2 installs in place over v0.4.1. It is signed with **APK Signature Scheme v2** using a 4096-bit RSA key. The self-signed public certificate is:
 
 - Distinguished Name: `CN=NetMode, O=NetMode, C=US`
 - SHA-256 fingerprint: `58:06:E8:B6:AA:B5:BF:BA:92:3D:22:1A:C5:24:1D:05:6E:4A:D3:23:D0:DD:43:36:82:3A:E6:AC:7C:1A:1C:77`

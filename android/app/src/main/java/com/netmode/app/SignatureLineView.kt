@@ -13,6 +13,7 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.View
+import androidx.core.content.ContextCompat
 import android.view.animation.PathInterpolator
 import kotlin.math.abs
 import kotlin.math.min
@@ -67,14 +68,20 @@ class SignatureLineView @JvmOverloads constructor(
     }
     private val logoPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
 
+    private val edgeColor = ContextCompat.getColor(context, R.color.line_edge)
+    private val softColor = ContextCompat.getColor(context, R.color.line_soft)
+    private val accentColor = ContextCompat.getColor(context, R.color.line_accent)
+    private val glowIdleColor = ContextCompat.getColor(context, R.color.line_glow_idle)
+    private val glowConnectingColor = ContextCompat.getColor(context, R.color.line_glow_connecting)
+
     private val gradient = LinearGradient(
         0f, 0f, DESIGN_W, 0f,
         intArrayOf(
-            0xFFFFFFFF.toInt(),
-            0xFFBFFFD3.toInt(),
-            0xFF3DF56D.toInt(),
-            0xFFBFFFD3.toInt(),
-            0xFFFFFFFF.toInt()
+            edgeColor,
+            softColor,
+            accentColor,
+            softColor,
+            edgeColor
         ),
         floatArrayOf(0f, 0.28f, 0.5f, 0.72f, 1f),
         Shader.TileMode.CLAMP
@@ -182,15 +189,15 @@ class SignatureLineView @JvmOverloads constructor(
             Phase.DISCONNECTED -> {
                 // Gentle breathing glow behind the solid arch (2.6 s cycle).
                 val breathe = 0.5f + 0.5f * sin(clock * (2f * Math.PI.toFloat() / BREATH_SECONDS))
-                glowPaint.color = 0xFFFFFFFF.toInt()
+                glowPaint.color = glowIdleColor
                 glowPaint.alpha = ((0.14f + 0.22f * breathe) * 255f).toInt().coerceIn(0, 255)
             }
             Phase.CONNECTING -> {
-                glowPaint.color = 0xFFD9FFE6.toInt()
+                glowPaint.color = glowConnectingColor
                 glowPaint.alpha = 120
             }
             Phase.CONNECTED -> {
-                glowPaint.color = 0xFF3DF56D.toInt()
+                glowPaint.color = accentColor
                 glowPaint.alpha = 110
             }
         }
@@ -200,7 +207,7 @@ class SignatureLineView @JvmOverloads constructor(
         linePaint.strokeWidth = STROKE
         if (phase == Phase.DISCONNECTED) {
             linePaint.shader = null
-            linePaint.color = 0xFFFFFFFF.toInt()
+            linePaint.color = edgeColor
             linePaint.alpha = 245
             linePaint.pathEffect = null
         } else {

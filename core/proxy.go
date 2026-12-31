@@ -136,9 +136,155 @@ func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if tc, ok := clientConn.(*net.TCPConn); ok {
+		_ = tc.SetNoDelay(true)
+	}
 	client := &bufferedConn{Conn: clientConn, r: rw.Reader}
 	p.logger.Printf("[%s] CONNECT %s:%s", p.cfg.Mode, host, port)
 	p.relay(client, clientConn, upstream)
+}
+
+// HappyEyeballsDelay is the stagger between consecutive dial attempts while
+// racing resolved addresses (RFC 8305 style). The first address is dialed
+// immediately; each following address starts after this delay or as soon as
+// the previous attempt fails.
+const HappyEyeballsDelay = 250 * time.Millisecond
+
+// interleaveAddresses arranges resolved addresses so consecutive dial
+// attempts alternate address families, keeping the resolver's order within
+// each family. The first address stays first.
+func interleaveAddresses(ips []net.IP) []net.IP {
+	var v4, v6 []net.IP
+	var order []bool // true = v6 group, false = v4 group, in first-seen order
+	seen := map[bool]bool{}
+	for _, ip := range ips {
+		isV6 := ip.To4() == nil
+		if isV6 {
+			v6 = append(v6, ip)
+		} else {
+			v4 = append(v4, ip)
+		}
+		if !seen[isV6] {
+			seen[isV6] = true
+			order = append(order, isV6)
+		}
+	}
+	out := make([]net.IP, 0, len(ips))
+	for len(out) < len(ips) {
+		for _, isV6 := range order {
+			if isV6 && len(v6) > 0 {
+				out = append(out, v6[0])
+				v6 = v6[1:]
+			} else if !isV6 && len(v4) > 0 {
+				out = append(out, v4[0])
+				v4 = v4[1:]
+			}
+		}
+	}
+	return out
+}
+
+type dialResult struct {
+	conn net.Conn
+	err  error
+}
+
+// dialHappyEyeballs races TCP connections to ips with a staggered start and
+// returns the first connected socket. Losing dials are canceled and any
+// socket that still completes is closed.
+func dialHappyEyeballs(ctx context.Context, dialer *net.Dialer, port string, ips []net.IP, stagger time.Duration) (net.Conn, error) {
+	if len(ips) == 0 {
+		return nil, errors.New("no addresses to dial")
+	}
+	dialCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	results := make(chan dialResult, len(ips))
+	launch := func(ip net.IP) {
+		go func() {
+			conn, err := dialer.DialContext(dialCtx, "tcp", net.JoinHostPort(ip.String(), port))
+			if err == nil {
+				if tc, ok := conn.(*net.TCPConn); ok {
+					_ = tc.SetNoDelay(true)
+				}
+			}
+			results <- dialResult{conn: conn, err: err}
+		}()
+	}
+
+	launch(ips[0])
+	started, pending := 1, 1
+	var lastErr error
+
+	var timer *time.Timer
+	var timerC <-chan time.Time
+	resetTimer := func() {
+		if started >= len(ips) {
+			timerC = nil
+			return
+		}
+		if timer == nil {
+			timer = time.NewTimer(stagger)
+		} else {
+			if !timer.Stop() {
+				select {
+				case <-timer.C:
+				default:
+				}
+			}
+			timer.Reset(stagger)
+		}
+		timerC = timer.C
+	}
+	defer func() {
+		if timer != nil {
+			timer.Stop()
+		}
+	}()
+	resetTimer()
+
+	for pending > 0 {
+		select {
+		case r := <-results:
+			pending--
+			if r.err == nil {
+				cancel()
+				remaining := pending
+				go func() {
+					for i := 0; i < remaining; i++ {
+						if late := <-results; late.conn != nil {
+							_ = late.conn.Close()
+						}
+					}
+				}()
+				return r.conn, nil
+			}
+			lastErr = r.err
+			if started < len(ips) {
+				launch(ips[started])
+				started++
+				pending++
+				resetTimer()
+			}
+		case <-timerC:
+			timerC = nil
+			if started < len(ips) {
+				launch(ips[started])
+				started++
+				pending++
+				resetTimer()
+			}
+		case <-ctx.Done():
+			if lastErr == nil {
+				lastErr = ctx.Err()
+			}
+			pending = 0
+		}
+	}
+	if lastErr == nil {
+		lastErr = errors.New("all dial attempts failed")
+	}
+	return nil, lastErr
 }
 
 func (p *Proxy) dialUpstream(ctx context.Context, host, port string) (net.Conn, error) {
@@ -151,15 +297,28 @@ func (p *Proxy) dialUpstream(ctx context.Context, host, port string) (net.Conn, 
 		KeepAlive: 30 * time.Second,
 		Control:   protectControl(p.cfg.Protect),
 	}
-	var lastErr error
-	for _, ip := range ips {
-		conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(ip.String(), port))
-		if err == nil {
-			return conn, nil
-		}
-		lastErr = err
+	conn, err := dialHappyEyeballs(ctx, dialer, port, interleaveAddresses(ips), HappyEyeballsDelay)
+	if err != nil {
+		return nil, fmt.Errorf("all resolved addresses for %s failed: %w", host, err)
 	}
-	return nil, fmt.Errorf("all resolved addresses for %s failed: %w", host, lastErr)
+	return conn, nil
+}
+
+// relayBufferSize is the per-direction copy buffer drawn from relayBufferPool.
+const relayBufferSize = 256 * 1024
+
+var relayBufferPool = sync.Pool{
+	New: func() any {
+		b := make([]byte, relayBufferSize)
+		return &b
+	},
+}
+
+// copyBuffered copies src to dst using a pooled relay-sized buffer.
+func copyBuffered(dst io.Writer, src io.Reader) (int64, error) {
+	bufp := relayBufferPool.Get().(*[]byte)
+	defer relayBufferPool.Put(bufp)
+	return io.CopyBuffer(dst, src, *bufp)
 }
 
 func (p *Proxy) relay(client net.Conn, rawClient net.Conn, upstream net.Conn) {
@@ -170,13 +329,13 @@ func (p *Proxy) relay(client net.Conn, rawClient net.Conn, upstream net.Conn) {
 		if p.cfg.Mode == ModeSplit {
 			_ = relaySplitTunnel(client, upstream, p.splitOpts)
 		} else {
-			_, _ = io.Copy(upstream, client)
+			_, _ = copyBuffered(upstream, client)
 		}
 		closeWrite(upstream)
 	}()
 	go func() {
 		defer wg.Done()
-		_, _ = io.Copy(client, upstream)
+		_, _ = copyBuffered(client, upstream)
 		closeWrite(rawClient)
 	}()
 	wg.Wait()

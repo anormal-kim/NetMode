@@ -14,6 +14,8 @@
 >
 > **v0.4.2 (Android, latest release)** is a release-signed Android update (`versionCode 2`, `versionName 0.4.2`) signed with the same release key as v0.4.1, so it installs in place over v0.4.1. It adds the seamless sky-blue edge-to-edge system navigation bar, haptic feedback on Connect, a **Quick Settings tile**, a **2×1 home screen widget**, a live **latency (ms) indicator** beside the timer, an up-to-date/update dialog for the GitHub release check, and a persistent chronometer + **Disconnect** foreground notification that survives "Clear all" while the VPN is connected. `NetMode-Setup.exe` is unchanged in core behavior (the same v0.3.1+ WPF app), rebuilt from the same commit.
 
+> **v0.4.3 (in development, not yet released)** brings a faster `core/` (in-memory DNS TTL cache, parallel A + AAAA DoH lookups, Happy Eyeballs dialing, tuned HTTP/2 DoH connection pool, TCP_NODELAY, pooled 256 KiB relay buffers and a 1 ms default SNI split delay), a **Light / Dark / System** theme across Android, Windows WPF and macOS, a cleaner everyday-user menu with a collapsed **Advanced options** section, a silent launch-time auto-update check on Windows and Android, new **macOS `.app` / `.dmg`** and **Linux `.deb`** packaging, and consistent `0.4.3` versions on every platform.
+
 ## Latest Release — v0.4.2
 
 [Release page](https://github.com/anormal-kim/NetMode/releases/tag/v0.4.2) · [Website](https://netmode.dpdns.org)
@@ -42,7 +44,7 @@
 | Go core supervisor | ✅ Working | `NetMode.exe` launches `netmode-core.exe` from its own folder, waits until `127.0.0.1:<port>` is listening, reports crashes, and kills the engine on Disconnect / Exit |
 | Update check | ✅ Working | `Check for updates` calls `https://api.github.com/repos/anormal-kim/NetMode/releases/latest`; when a newer release exists a native Yes/No dialog offers to open the release page — only URLs under `https://github.com/anormal-kim/NetMode/` are ever opened |
 | `NetMode-Setup.exe` installer | ✅ Working | `installer/NetMode.iss` (Inno Setup 6) packages `NetMode.exe` + `netmode-core.exe` + `NetMode.ico`; built by the `windows-wpf-installer` CI job |
-| Android app (`.apk`) | ✅ Working (v0.4.2 release-signed, Android 10+) | `android/` — Kotlin app + `VpnService` that advertises `127.0.0.1:<port>` as the system HTTP proxy (API 29+) + the Go core bound with `gomobile bind`; see [The Android App](#the-android-app-vpnservice--go-core) |
+| Android app (`.apk`) | ✅ Working (v0.4.3 in development, release-signed, Android 10+) | `android/` — Kotlin app + `VpnService` that advertises `127.0.0.1:<port>` as the system HTTP proxy (API 29+) + the Go core bound with `gomobile bind`; see [The Android App](#the-android-app-vpnservice--go-core) |
 
 **What v0.3 does NOT do (honest scope)**
 
@@ -215,7 +217,8 @@ NetMode/
 │       └── android-build.yml        # CI: gomobile bind + Android Gradle build -> netmode-apk artifact (see NetMode-android-workflow.yml)
 ├── core/                            # Go module: github.com/anormal-kim/NetMode/core (stdlib only)
 │   ├── go.mod
-│   ├── config.go                    # Version (v0.3.1), Mode enum (doh/split/ech), defaults, validation (+ optional Protect hook)
+│   ├── config.go                    # Version (v0.4.3), Mode enum (doh/split/ech), defaults, validation (+ optional Protect hook)
+│   ├── dns_cache.go                 # in-memory DNS TTL cache (A/AAAA, 15-300 s clamp, 2048 entries, mine)
 │   ├── doh.go / split.go / ech.go   # the three modes
 │   ├── proxy.go                     # local HTTP CONNECT proxy
 │   ├── protect.go                   # socket protector adapter for Config.Protect (used by the Android app)
@@ -227,7 +230,7 @@ NetMode/
 │       ├── update_popup_windows.go / update_popup_other.go  # native Windows update dialog (no-op elsewhere)
 │       └── rsrc_windows_amd64.syso  # embedded Windows icon + version resource
 ├── windows-wpf/                     # v0.3 native WPF desktop app (C# / .NET 8)
-│   ├── NetMode.Wpf.csproj           # net8.0-windows, UseWPF, UseWindowsForms (NotifyIcon), ApplicationIcon, Version 0.3.1
+│   ├── NetMode.Wpf.csproj           # net8.0-windows, UseWPF, UseWindowsForms (NotifyIcon), ApplicationIcon, Version 0.4.3
 │   ├── app.manifest                 # PerMonitorV2 DPI awareness, Windows 10/11 supportedOS
 │   ├── AssemblyInfo.cs
 │   ├── App.xaml / App.xaml.cs       # single instance, crash recovery, unhandled exception + SessionEnding cleanup
@@ -239,7 +242,9 @@ NetMode/
 │   │   ├── SystemProxyService.cs    # snapshot -> backup -> HKCU Internet Settings -> WinINET notify -> restore
 │   │   ├── CoreProcessService.cs    # spawn/stop netmode-core.exe, wait for 127.0.0.1:<port>, crash messages
 │   │   ├── TrayService.cs           # NotifyIcon + context menu
-│   │   └── UpdateService.cs         # GitHub Releases check, semver, URL allow-list
+│   │   ├── UpdateService.cs         # GitHub Releases check, semver, URL allow-list, installer download
+│   │   └── ThemeService.cs          # Light / Dark / System theme palette swapping
+│   ├── UpdatePromptWindow.cs        # friendly "Update now" / "Later" launch-time prompt
 │   └── Assets/                      # welcome-illustration.png, logo-mark.png, NetMode.ico (WPF Resource, bundled in NetMode.exe)
 ├── installer/
 │   ├── NetMode.iss                  # Inno Setup script -> installer\dist\NetMode-Setup.exe
@@ -257,6 +262,8 @@ NetMode/
 │   ├── bind/                        # Go module binding ../core with gomobile (package mobile: Start/Stop/IsRunning/Protector)
 │   ├── scripts/build-core-aar.sh    # gomobile bind -> app/libs/netmode.aar (not checked in)
 │   └── README.md                    # Android architecture, honest scope and build steps
+├── macos/                           # v0.4.3 native SwiftUI macOS app (macos/build-app.sh -> NetMode.app / .dmg)
+├── linux/                           # v0.4.3 Debian/Ubuntu packaging (build-deb.sh -> netmode_0.4.3_{amd64,arm64}.deb)
 ├── docs/                            # Official website (https://netmode.dpdns.org) — static HTML/CSS/JS, no trackers
 │   ├── index.html                   # Single-page site: hero, download cards (Windows + Android), modes, FAQ
 │   ├── styles.css / app.js          # Styles and GitHub Releases lookup (no dependencies, no cookies)

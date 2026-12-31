@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
@@ -8,7 +9,8 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
-    <!-- Welcome screen (first launch only) -->
+    <!-- Welcome screen (first launch only). Stays light because the illustration
+         is drawn on white; the main screen and menu follow the theme. -->
     <LinearLayout
         android:id="@+id/welcomeRoot"
         android:layout_width="match_parent"
@@ -63,7 +65,7 @@
             android:foreground="?attr/selectableItemBackground"
             android:gravity="center"
             android:text="@string/lets_go"
-            android:textColor="@android:color/white"
+            android:textColor="@color/cta_text"
             android:textSize="20sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -96,7 +98,7 @@
                 android:layout_marginTop="4dp"
                 android:letterSpacing="0.14"
                 android:text="@string/brand_mark"
-                android:textColor="@android:color/white"
+                android:textColor="@color/on_sky"
                 android:textSize="17sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -170,7 +172,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="@string/mode_doh"
-                        android:textColor="@android:color/white"
+                        android:textColor="@color/on_sky"
                         android:textSize="16sp"
                         android:textStyle="bold" />
 
@@ -206,7 +208,7 @@
                         android:layout_marginStart="10dp"
                         android:letterSpacing="0.06"
                         android:text="@string/timer_zero"
-                        android:textColor="@android:color/white"
+                        android:textColor="@color/on_sky"
                         android:textSize="14sp"
                         android:textStyle="bold" />
 
@@ -217,7 +219,7 @@
                         android:layout_marginStart="8dp"
                         android:letterSpacing="0.04"
                         android:text="@string/latency_placeholder"
-                        android:textColor="@android:color/white"
+                        android:textColor="@color/on_sky"
                         android:textSize="14sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -227,7 +229,7 @@
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:background="#80FFFFFF" />
+            android:background="@color/divider" />
 
         <LinearLayout
             android:id="@+id/bottomNav"
@@ -261,7 +263,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:text="@string/nav_home"
-                    android:textColor="@android:color/white"
+                    android:textColor="@color/on_sky"
                     android:textSize="12sp" />
             </LinearLayout>
 
@@ -290,7 +292,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:text="@string/nav_menu"
-                    android:textColor="@android:color/white"
+                    android:textColor="@color/on_sky"
                     android:textSize="12sp" />
             </LinearLayout>
         </LinearLayout>
@@ -385,7 +387,7 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical">
 
-                    <!-- LOCAL PROXY -->
+                    <!-- APPEARANCE -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -397,7 +399,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:letterSpacing="0.08"
-                            android:text="@string/section_local_proxy"
+                            android:text="@string/section_appearance"
                             android:textColor="@color/slate"
                             android:textSize="12sp"
                             android:textStyle="bold" />
@@ -405,254 +407,76 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="14dp"
-                            android:text="@string/label_default_mode"
-                            android:textColor="@color/navy_ink"
-                            android:textSize="15sp"
-                            android:textStyle="bold" />
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:orientation="horizontal">
-
-                            <TextView
-                                android:id="@+id/chipModeDoh"
-                                android:layout_width="0dp"
-                                android:layout_height="42dp"
-                                android:layout_weight="1"
-                                android:background="@drawable/bg_mode_chip"
-                                android:clickable="true"
-                                android:focusable="true"
-                                android:gravity="center"
-                                android:text="@string/mode_doh"
-                                android:textColor="@color/navy_ink"
-                                android:textSize="14sp"
-                                android:textStyle="bold" />
-
-                            <Space
-                                android:layout_width="8dp"
-                                android:layout_height="1dp" />
-
-                            <TextView
-                                android:id="@+id/chipModeSplit"
-                                android:layout_width="0dp"
-                                android:layout_height="42dp"
-                                android:layout_weight="1"
-                                android:background="@drawable/bg_mode_chip"
-                                android:clickable="true"
-                                android:focusable="true"
-                                android:gravity="center"
-                                android:text="@string/mode_split"
-                                android:textColor="@color/navy_ink"
-                                android:textSize="14sp"
-                                android:textStyle="bold" />
-
-                            <Space
-                                android:layout_width="8dp"
-                                android:layout_height="1dp" />
-
-                            <TextView
-                                android:id="@+id/chipModeEch"
-                                android:layout_width="0dp"
-                                android:layout_height="42dp"
-                                android:layout_weight="1"
-                                android:background="@drawable/bg_mode_chip"
-                                android:clickable="true"
-                                android:focusable="true"
-                                android:gravity="center"
-                                android:text="@string/mode_ech"
-                                android:textColor="@color/navy_ink"
-                                android:textSize="14sp"
-                                android:textStyle="bold" />
-                        </LinearLayout>
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="16dp"
-                            android:text="@string/label_doh_url"
-                            android:textColor="@color/navy_ink"
-                            android:textSize="15sp"
-                            android:textStyle="bold" />
-
-                        <EditText
-                            android:id="@+id/etDohUrl"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:background="@drawable/bg_edittext"
-                            android:hint="@string/hint_doh_url"
-                            android:importantForAutofill="no"
-                            android:inputType="textUri"
-                            android:maxLines="1"
-                            android:paddingStart="14dp"
-                            android:paddingTop="12dp"
-                            android:paddingEnd="14dp"
-                            android:paddingBottom="12dp"
-                            android:textColor="@color/navy_ink"
-                            android:textColorHint="#8A9BB8"
-                            android:textSize="15sp" />
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:text="@string/help_doh_url"
-                            android:textColor="@color/muted"
-                            android:textSize="13sp" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="16dp"
-                            android:text="@string/label_split_size"
-                            android:textColor="@color/navy_ink"
-                            android:textSize="15sp"
-                            android:textStyle="bold" />
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
-
-                            <TextView
-                                android:id="@+id/btnSplitMinus"
-                                android:layout_width="48dp"
-                                android:layout_height="48dp"
-                                android:background="@drawable/bg_stepper_button"
-                                android:clickable="true"
-                                android:contentDescription="@string/cd_split_minus"
-                                android:focusable="true"
-                                android:gravity="center"
-                                android:text="−"
-                                android:textColor="@color/navy_ink"
-                                android:textSize="22sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:id="@+id/tvSplitSize"
-                                android:layout_width="0dp"
-                                android:layout_height="48dp"
-                                android:layout_marginStart="8dp"
-                                android:layout_marginEnd="8dp"
-                                android:layout_weight="1"
-                                android:background="@drawable/bg_stepper_button"
-                                android:gravity="center"
-                                android:text="2"
-                                android:textColor="@color/navy_ink"
-                                android:textSize="16sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:id="@+id/btnSplitPlus"
-                                android:layout_width="48dp"
-                                android:layout_height="48dp"
-                                android:background="@drawable/bg_stepper_button"
-                                android:clickable="true"
-                                android:contentDescription="@string/cd_split_plus"
-                                android:focusable="true"
-                                android:gravity="center"
-                                android:text="+"
-                                android:textColor="@color/navy_ink"
-                                android:textSize="20sp"
-                                android:textStyle="bold" />
-                        </LinearLayout>
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:text="@string/help_split_size"
-                            android:textColor="@color/muted"
-                            android:textSize="13sp" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="16dp"
-                            android:text="@string/label_proxy_port"
-                            android:textColor="@color/navy_ink"
-                            android:textSize="15sp"
-                            android:textStyle="bold" />
-
-                        <EditText
-                            android:id="@+id/etPort"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:background="@drawable/bg_edittext"
-                            android:hint="@string/hint_proxy_port"
-                            android:importantForAutofill="no"
-                            android:inputType="number"
-                            android:maxLength="5"
-                            android:maxLines="1"
-                            android:paddingStart="14dp"
-                            android:paddingTop="12dp"
-                            android:paddingEnd="14dp"
-                            android:paddingBottom="12dp"
-                            android:textColor="@color/navy_ink"
-                            android:textColorHint="#8A9BB8"
-                            android:textSize="15sp" />
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="6dp"
-                            android:text="@string/help_proxy_port"
-                            android:textColor="@color/muted"
-                            android:textSize="13sp" />
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
-                            android:background="@drawable/bg_note_mint"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal"
-                            android:padding="12dp">
-
-                            <ImageView
-                                android:layout_width="20dp"
-                                android:layout_height="20dp"
-                                android:contentDescription="@null"
-                                android:src="@drawable/ic_shield" />
-
-                            <TextView
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="8dp"
-                                android:layout_weight="1"
-                                android:text="@string/note_loopback"
-                                android:textColor="@color/note_ink"
-                                android:textSize="13sp" />
-                        </LinearLayout>
-
-                        <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
                             android:layout_marginTop="10dp"
-                            android:text="@string/note_android_scope"
-                            android:textColor="@color/muted"
-                            android:textSize="12.5sp" />
-
-                        <TextView
-                            android:id="@+id/btnSave"
-                            android:layout_width="match_parent"
-                            android:layout_height="48dp"
-                            android:layout_marginTop="14dp"
-                            android:background="@drawable/bg_navy_button"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:foreground="?attr/selectableItemBackground"
-                            android:gravity="center"
-                            android:text="@string/btn_save"
-                            android:textColor="@android:color/white"
+                            android:text="@string/label_theme"
+                            android:textColor="@color/navy_ink"
                             android:textSize="15sp"
                             android:textStyle="bold" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/chipThemeLight"
+                                android:layout_width="0dp"
+                                android:layout_height="42dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_mode_chip"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:gravity="center"
+                                android:text="@string/theme_light"
+                                android:textColor="@color/navy_ink"
+                                android:textSize="14sp"
+                                android:textStyle="bold" />
+
+                            <Space
+                                android:layout_width="8dp"
+                                android:layout_height="1dp" />
+
+                            <TextView
+                                android:id="@+id/chipThemeDark"
+                                android:layout_width="0dp"
+                                android:layout_height="42dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_mode_chip"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:gravity="center"
+                                android:text="@string/theme_dark"
+                                android:textColor="@color/navy_ink"
+                                android:textSize="14sp"
+                                android:textStyle="bold" />
+
+                            <Space
+                                android:layout_width="8dp"
+                                android:layout_height="1dp" />
+
+                            <TextView
+                                android:id="@+id/chipThemeSystem"
+                                android:layout_width="0dp"
+                                android:layout_height="42dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_mode_chip"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:gravity="center"
+                                android:text="@string/theme_system"
+                                android:textColor="@color/navy_ink"
+                                android:textSize="14sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="@string/help_theme"
+                            android:textColor="@color/muted"
+                            android:textSize="13sp" />
                     </LinearLayout>
 
                     <!-- UPDATES -->
@@ -673,10 +497,28 @@
                             android:textSize="12sp"
                             android:textStyle="bold" />
 
-                        <LinearLayout
+                        <androidx.appcompat.widget.SwitchCompat
+                            android:id="@+id/switchAutoUpdate"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="10dp"
+                            android:minHeight="44dp"
+                            android:text="@string/label_auto_update"
+                            android:textColor="@color/navy_ink"
+                            android:textSize="14.5sp" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/help_auto_update"
+                            android:textColor="@color/muted"
+                            android:textSize="13sp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
                             android:gravity="center_vertical"
                             android:orientation="horizontal">
 
@@ -772,14 +614,6 @@
                             android:textSize="13sp" />
 
                         <TextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:text="@string/about_scope"
-                            android:textColor="@color/muted"
-                            android:textSize="13sp" />
-
-                        <TextView
                             android:id="@+id/btnResetWelcome"
                             android:layout_width="match_parent"
                             android:layout_height="46dp"
@@ -805,6 +639,294 @@
                             android:text="@string/link_github"
                             android:textColor="@color/link"
                             android:textSize="14sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <!-- ADVANCED OPTIONS (collapsed by default) -->
+                    <LinearLayout
+                        android:id="@+id/advToggle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/bg_card"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:padding="18dp">
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/advanced_title"
+                                android:textColor="@color/navy_ink"
+                                android:textSize="15sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="3dp"
+                                android:text="@string/advanced_summary"
+                                android:textColor="@color/muted"
+                                android:textSize="13sp" />
+                        </LinearLayout>
+
+                        <ImageView
+                            android:id="@+id/advChevron"
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_marginStart="8dp"
+                            android:contentDescription="@string/cd_advanced_toggle"
+                            android:src="@drawable/ic_chevron_down"
+                            app:tint="@color/navy_ink" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/advancedContainer"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:background="@drawable/bg_card"
+                        android:orientation="vertical"
+                        android:padding="18dp"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:letterSpacing="0.08"
+                            android:text="@string/section_advanced"
+                            android:textColor="@color/slate"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="14dp"
+                            android:text="@string/label_doh_url"
+                            android:textColor="@color/navy_ink"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <EditText
+                            android:id="@+id/etDohUrl"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:background="@drawable/bg_edittext"
+                            android:hint="@string/hint_doh_url"
+                            android:importantForAutofill="no"
+                            android:inputType="textUri"
+                            android:maxLines="1"
+                            android:paddingStart="14dp"
+                            android:paddingTop="12dp"
+                            android:paddingEnd="14dp"
+                            android:paddingBottom="12dp"
+                            android:textColor="@color/navy_ink"
+                            android:textColorHint="@color/input_hint"
+                            android:textSize="15sp" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="@string/help_doh_url"
+                            android:textColor="@color/muted"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="16dp"
+                            android:text="@string/label_split_size"
+                            android:textColor="@color/navy_ink"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/btnSplitMinus"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:background="@drawable/bg_stepper_button"
+                                android:clickable="true"
+                                android:contentDescription="@string/cd_split_minus"
+                                android:focusable="true"
+                                android:gravity="center"
+                                android:text="−"
+                                android:textColor="@color/navy_ink"
+                                android:textSize="22sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvSplitSize"
+                                android:layout_width="0dp"
+                                android:layout_height="48dp"
+                                android:layout_marginStart="8dp"
+                                android:layout_marginEnd="8dp"
+                                android:layout_weight="1"
+                                android:background="@drawable/bg_stepper_button"
+                                android:gravity="center"
+                                android:text="2"
+                                android:textColor="@color/navy_ink"
+                                android:textSize="16sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/btnSplitPlus"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:background="@drawable/bg_stepper_button"
+                                android:clickable="true"
+                                android:contentDescription="@string/cd_split_plus"
+                                android:focusable="true"
+                                android:gravity="center"
+                                android:text="+"
+                                android:textColor="@color/navy_ink"
+                                android:textSize="20sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="@string/help_split_size"
+                            android:textColor="@color/muted"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="16dp"
+                            android:text="@string/label_split_delay"
+                            android:textColor="@color/navy_ink"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <EditText
+                            android:id="@+id/etSplitDelay"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:background="@drawable/bg_edittext"
+                            android:hint="@string/hint_split_delay"
+                            android:importantForAutofill="no"
+                            android:inputType="number"
+                            android:maxLength="4"
+                            android:maxLines="1"
+                            android:paddingStart="14dp"
+                            android:paddingTop="12dp"
+                            android:paddingEnd="14dp"
+                            android:paddingBottom="12dp"
+                            android:textColor="@color/navy_ink"
+                            android:textColorHint="@color/input_hint"
+                            android:textSize="15sp" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="@string/help_split_delay"
+                            android:textColor="@color/muted"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="16dp"
+                            android:text="@string/label_proxy_port"
+                            android:textColor="@color/navy_ink"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <EditText
+                            android:id="@+id/etPort"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:background="@drawable/bg_edittext"
+                            android:hint="@string/hint_proxy_port"
+                            android:importantForAutofill="no"
+                            android:inputType="number"
+                            android:maxLength="5"
+                            android:maxLines="1"
+                            android:paddingStart="14dp"
+                            android:paddingTop="12dp"
+                            android:paddingEnd="14dp"
+                            android:paddingBottom="12dp"
+                            android:textColor="@color/navy_ink"
+                            android:textColorHint="@color/input_hint"
+                            android:textSize="15sp" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:text="@string/help_proxy_port"
+                            android:textColor="@color/muted"
+                            android:textSize="13sp" />
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:background="@drawable/bg_note_mint"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:padding="12dp">
+
+                            <ImageView
+                                android:layout_width="20dp"
+                                android:layout_height="20dp"
+                                android:contentDescription="@null"
+                                android:src="@drawable/ic_shield" />
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="8dp"
+                                android:layout_weight="1"
+                                android:text="@string/note_loopback"
+                                android:textColor="@color/note_ink"
+                                android:textSize="13sp" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:text="@string/note_android_scope"
+                            android:textColor="@color/muted"
+                            android:textSize="12.5sp" />
+
+                        <TextView
+                            android:id="@+id/btnSave"
+                            android:layout_width="match_parent"
+                            android:layout_height="48dp"
+                            android:layout_marginTop="14dp"
+                            android:background="@drawable/bg_navy_button"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:foreground="?attr/selectableItemBackground"
+                            android:gravity="center"
+                            android:text="@string/btn_save"
+                            android:textColor="@color/cta_text"
+                            android:textSize="15sp"
                             android:textStyle="bold" />
                     </LinearLayout>
                 </LinearLayout>

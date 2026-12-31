@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark theme: sky-night navy-slate with a soft mint accent. -->
+    <color name="navy">#2CE59B</color>
+    <color name="navy_ink">#E8F1FA</color>
+    <color name="slate">#9FB6CE</color>
+    <color name="muted">#9FB6CE</color>
+    <color name="mint">#2CE59B</color>
+    <color name="mint_ink">#2CE59B</color>
+    <color name="link">#7CD8FF</color>
+    <color name="cta_text">#06231A</color>
+
+    <color name="sky_top">#0D1B2A</color>
+    <color name="sky_mid">#101F30</color>
+    <color name="sky_bottom">#13263A</color>
+    <color name="sky_wash">#14FFFFFF</color>
+    <color name="sky_wash_end">#00FFFFFF</color>
+    <color name="sky_glow">#222CE59B</color>
+    <color name="sky_glow_end">#002CE59B</color>
+
+    <color name="sheet_bg">#101F31</color>
+    <color name="card_bg">#15293D</color>
+    <color name="card_border">#1F3A52</color>
+    <color name="note_mint">#153A33</color>
+    <color name="note_ink">#A7F3D0</color>
+    <color name="chip_idle">#16293C</color>
+    <color name="chip_selected">#332CE59B</color>
+    <color name="chip_border">#33506E8A</color>
+    <color name="scrim">#99060E18</color>
+    <color name="timer_chip">#6610263A</color>
+
+    <color name="input_bg">#0F2032</color>
+    <color name="input_border">#3A5876</color>
+    <color name="input_border_focused">#2CE59B</color>
+    <color name="input_hint">#6F8BA6</color>
+    <color name="sheet_handle">#3A5876</color>
+    <color name="icon_button_bg">#1B3248</color>
+    <color name="stepper_bg">#0F2032</color>
+    <color name="stepper_bg_pressed">#1B3248</color>
+    <color name="secondary_bg">#CC1B3248</color>
+    <color name="secondary_bg_pressed">#263F58</color>
+    <color name="nav_selected">#262CE59B</color>
+    <color name="nav_selected_border">#592CE59B</color>
+    <color name="pill_bg">#331B3A55</color>
+    <color name="pill_border">#4D2CE59B</color>
+    <color name="divider">#33415A73</color>
+    <color name="on_sky">#E8F1FA</color>
+
+    <color name="connect_ring">#2CE59B</color>
+    <color name="connect_glow">#E8F1FA</color>
+    <color name="connect_ring_idle">#66E8F1FA</color>
+    <color name="connect_fill_top">#8C274B6B</color>
+    <color name="connect_fill_bottom">#2E274B6B</color>
+    <color name="connect_tint_start">#552CE59B</color>
+    <color name="connect_tint_end">#222CE59B</color>
+    <color name="connect_label_connected">#E8F1FA</color>
+    <color name="connect_label_idle">#E8F1FA</color>
+    <color name="line_edge">#E8F1FA</color>
+    <color name="line_soft">#8FF0C8</color>
+    <color name="line_accent">#2CE59B</color>
+    <color name="line_glow_idle">#E8F1FA</color>
+    <color name="line_glow_connecting">#8FF0C8</color>
+</resources>

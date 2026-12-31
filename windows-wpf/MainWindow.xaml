@@ -10,9 +10,9 @@
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         ResizeMode="CanResize"
-        Background="#A8D6FF"
+        Background="{DynamicResource SkySolidBrush}"
         FontFamily="Segoe UI"
-        Foreground="#0D1E52"
+        Foreground="{DynamicResource NavyInkBrush}"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
         Closing="Window_Closing"
@@ -30,7 +30,7 @@
                             UseAeroCaptionButtons="False" />
     </shell:WindowChrome.WindowChrome>
 
-    <Grid x:Name="RootGrid" Background="#A8D6FF">
+    <Grid x:Name="RootGrid" Background="{DynamicResource SkySolidBrush}">
 
         <!-- ================================================================
              MAIN APP LAYER
@@ -39,31 +39,9 @@
 
             <!-- Sky-blue background: linear gradient plus two soft radial washes -->
             <Grid x:Name="SkyBackground" IsHitTestVisible="False">
-                <Rectangle>
-                    <Rectangle.Fill>
-                        <LinearGradientBrush StartPoint="0.28,0" EndPoint="0.72,1">
-                            <GradientStop Color="#B5DCFF" Offset="0" />
-                            <GradientStop Color="#A8D6FF" Offset="0.38" />
-                            <GradientStop Color="#8EC5FA" Offset="1" />
-                        </LinearGradientBrush>
-                    </Rectangle.Fill>
-                </Rectangle>
-                <Rectangle>
-                    <Rectangle.Fill>
-                        <RadialGradientBrush Center="0.16,0.10" GradientOrigin="0.16,0.10" RadiusX="0.62" RadiusY="0.48">
-                            <GradientStop Color="#66FFFFFF" Offset="0" />
-                            <GradientStop Color="#00FFFFFF" Offset="0.55" />
-                        </RadialGradientBrush>
-                    </Rectangle.Fill>
-                </Rectangle>
-                <Rectangle>
-                    <Rectangle.Fill>
-                        <RadialGradientBrush Center="0.88,0.94" GradientOrigin="0.88,0.94" RadiusX="0.55" RadiusY="0.5">
-                            <GradientStop Color="#1A3DF56D" Offset="0" />
-                            <GradientStop Color="#003DF56D" Offset="0.6" />
-                        </RadialGradientBrush>
-                    </Rectangle.Fill>
-                </Rectangle>
+                <Rectangle Fill="{DynamicResource SkyBackgroundBrush}" />
+                <Rectangle Fill="{DynamicResource SkyWashBrush}" />
+                <Rectangle Fill="{DynamicResource SkyGlowBrush}" />
             </Grid>
 
             <!-- Everything in this grid is blurred while the menu drawer is open -->
@@ -84,7 +62,7 @@
                                Text="NET. Mode"
                                FontSize="17"
                                FontWeight="ExtraBold"
-                               Foreground="#FFFFFF"
+                               Foreground="{DynamicResource OnSkyBrush}"
                                VerticalAlignment="Center"
                                Margin="10,0,0,0">
                         <TextBlock.Effect>
@@ -126,7 +104,7 @@
                             <Ellipse x:Name="PulseRing1"
                                      HorizontalAlignment="Center"
                                      VerticalAlignment="Center"
-                                     Stroke="#A63DF56D"
+                                     Stroke="{DynamicResource MintRingBrush}"
                                      StrokeThickness="2"
                                      Opacity="0"
                                      IsHitTestVisible="False"
@@ -138,7 +116,7 @@
                             <Ellipse x:Name="PulseRing2"
                                      HorizontalAlignment="Center"
                                      VerticalAlignment="Center"
-                                     Stroke="#A63DF56D"
+                                     Stroke="{DynamicResource MintRingBrush}"
                                      StrokeThickness="2"
                                      Opacity="0"
                                      IsHitTestVisible="False"
@@ -192,7 +170,7 @@
                                                Text="Connect"
                                                FontSize="24"
                                                FontWeight="Bold"
-                                               Foreground="#0D1E52"
+                                               Foreground="{DynamicResource NavyInkBrush}"
                                                HorizontalAlignment="Center"
                                                Margin="0,6,0,0" />
                                 </StackPanel>
@@ -209,7 +187,7 @@
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock x:Name="ModeCurrentText"
                                            Text="DoH"
-                                           Foreground="#FFFFFF"
+                                           Foreground="{DynamicResource OnSkyBrush}"
                                            FontSize="15"
                                            FontWeight="SemiBold"
                                            VerticalAlignment="Center"
@@ -218,7 +196,7 @@
                                       Width="14"
                                       Height="14"
                                       Stretch="Uniform"
-                                      Stroke="#FFFFFF"
+                                      Stroke="{DynamicResource OnSkyBrush}"
                                       StrokeThickness="2.2"
                                       StrokeStartLineCap="Round"
                                       StrokeEndLineCap="Round"
@@ -247,8 +225,8 @@
                                     Width="280"
                                     Margin="10"
                                     CornerRadius="20"
-                                    Background="#F8FBFDFF"
-                                    BorderBrush="#E6FFFFFF"
+                                    Background="{DynamicResource PopupBrush}"
+                                    BorderBrush="{DynamicResource PopupBorderBrush}"
                                     BorderThickness="1"
                                     Padding="8">
                                 <Border.Effect>
@@ -266,15 +244,15 @@
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
                                             <StackPanel>
-                                                <TextBlock Text="DoH" FontSize="14" FontWeight="SemiBold" Foreground="#0D1E52" />
-                                                <TextBlock Text="DNS over HTTPS lookups" FontSize="11.5" Foreground="#4A5D8C" Margin="0,1,0,0" />
+                                                <TextBlock Text="DoH" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource NavyInkBrush}" />
+                                                <TextBlock Text="Private DNS lookups (recommended)" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" Margin="0,1,0,0" />
                                             </StackPanel>
                                             <Path x:Name="CheckDoh"
                                                   Grid.Column="1"
                                                   Width="16"
                                                   Height="16"
                                                   Stretch="Uniform"
-                                                  Stroke="#0A9B4A"
+                                                  Stroke="{DynamicResource CheckBrush}"
                                                   StrokeThickness="2.6"
                                                   StrokeStartLineCap="Round"
                                                   StrokeEndLineCap="Round"
@@ -296,15 +274,15 @@
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
                                             <StackPanel>
-                                                <TextBlock Text="SNI Split" FontSize="14" FontWeight="SemiBold" Foreground="#0D1E52" />
-                                                <TextBlock Text="Split the TLS ClientHello" FontSize="11.5" Foreground="#4A5D8C" Margin="0,1,0,0" />
+                                                <TextBlock Text="SNI Split" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource NavyInkBrush}" />
+                                                <TextBlock Text="Hides the site name while connecting" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" Margin="0,1,0,0" />
                                             </StackPanel>
                                             <Path x:Name="CheckSplit"
                                                   Grid.Column="1"
                                                   Width="16"
                                                   Height="16"
                                                   Stretch="Uniform"
-                                                  Stroke="#0A9B4A"
+                                                  Stroke="{DynamicResource CheckBrush}"
                                                   StrokeThickness="2.6"
                                                   StrokeStartLineCap="Round"
                                                   StrokeEndLineCap="Round"
@@ -326,15 +304,15 @@
                                                 <ColumnDefinition Width="Auto" />
                                             </Grid.ColumnDefinitions>
                                             <StackPanel>
-                                                <TextBlock Text="ECH" FontSize="14" FontWeight="SemiBold" Foreground="#0D1E52" />
-                                                <TextBlock Text="Check HTTPS for ECH records" FontSize="11.5" Foreground="#4A5D8C" Margin="0,1,0,0" />
+                                                <TextBlock Text="ECH" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource NavyInkBrush}" />
+                                                <TextBlock Text="Checks for encrypted handshakes" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" Margin="0,1,0,0" />
                                             </StackPanel>
                                             <Path x:Name="CheckEch"
                                                   Grid.Column="1"
                                                   Width="16"
                                                   Height="16"
                                                   Stretch="Uniform"
-                                                  Stroke="#0A9B4A"
+                                                  Stroke="{DynamicResource CheckBrush}"
                                                   StrokeThickness="2.6"
                                                   StrokeStartLineCap="Round"
                                                   StrokeEndLineCap="Round"
@@ -354,16 +332,23 @@
                                 HorizontalAlignment="Center"
                                 Margin="0,14,0,0"
                                 CornerRadius="999"
-                                Background="#3D0B3A26"
-                                BorderBrush="#57FFFFFF"
+                                Background="{DynamicResource TimerCapsuleBrush}"
+                                BorderBrush="{DynamicResource TimerCapsuleBorderBrush}"
                                 BorderThickness="1"
                                 Padding="12,6,14,6"
                                 Opacity="0">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <Ellipse Width="8" Height="8" Fill="#3DF56D" VerticalAlignment="Center" />
+                                <Ellipse Width="8" Height="8" Fill="{DynamicResource MintBrush}" VerticalAlignment="Center" />
                                 <TextBlock x:Name="TimerText"
                                            Text="00:00:00"
-                                           Foreground="#FFFFFF"
+                                           Foreground="{DynamicResource OnSkyBrush}"
+                                           FontSize="14"
+                                           FontWeight="SemiBold"
+                                           Margin="8,0,0,0"
+                                           VerticalAlignment="Center" />
+                                <TextBlock x:Name="LatencyText"
+                                           Text="&#183; -- ms"
+                                           Foreground="{DynamicResource OnSkyBrush}"
                                            FontSize="14"
                                            FontWeight="SemiBold"
                                            Margin="8,0,0,0"
@@ -386,7 +371,7 @@
                             <Viewbox Stretch="Uniform" StretchDirection="Both">
                                 <Canvas Width="560" Height="262">
                                     <Path x:Name="StatusLineGlow"
-                                          Stroke="#FFFFFF"
+                                          Stroke="{DynamicResource OnSkyBrush}"
                                           StrokeThickness="13"
                                           Opacity="0.36"
                                           StrokeStartLineCap="Round"
@@ -397,7 +382,7 @@
                                         </Path.Effect>
                                     </Path>
                                     <Path x:Name="StatusLine"
-                                          Stroke="#FFFFFF"
+                                          Stroke="{DynamicResource OnSkyBrush}"
                                           StrokeThickness="5.4"
                                           StrokeStartLineCap="Round"
                                           StrokeEndLineCap="Round"
@@ -420,14 +405,14 @@
                                    Text="Not connected..."
                                    FontSize="24"
                                    FontWeight="ExtraBold"
-                                   Foreground="#0D1E52"
+                                   Foreground="{DynamicResource NavyInkBrush}"
                                    HorizontalAlignment="Center"
                                    Margin="0,4,0,0" />
                         <TextBlock x:Name="StatusSubText"
                                    Text="Local proxy &#183; 127.0.0.1:8080"
                                    FontSize="14.5"
                                    FontWeight="SemiBold"
-                                   Foreground="#B30D1E52"
+                                   Foreground="{DynamicResource SubInkBrush}"
                                    HorizontalAlignment="Center"
                                    Margin="0,6,0,0"
                                    Opacity="0" />
@@ -436,7 +421,7 @@
 
                 <!-- Bottom navigation bar -->
                 <Grid x:Name="BottomNav" VerticalAlignment="Bottom" Height="88">
-                    <Border VerticalAlignment="Top" Height="1.5" Background="#EBFFFFFF" />
+                    <Border VerticalAlignment="Top" Height="1.5" Background="{DynamicResource DividerBrush}" />
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
                         <Button x:Name="NavHomeButton"
                                 Width="150"
@@ -449,7 +434,7 @@
                                 <Path Width="24"
                                       Height="24"
                                       Stretch="Uniform"
-                                      Stroke="#FFFFFF"
+                                      Stroke="{DynamicResource OnSkyBrush}"
                                       StrokeThickness="1.9"
                                       StrokeStartLineCap="Round"
                                       StrokeEndLineCap="Round"
@@ -457,7 +442,7 @@
                                       HorizontalAlignment="Center"
                                       Data="M 3.4,10.8 L 12,3.5 L 20.6,10.8 M 5.6,9.3 L 5.6,20.6 L 18.4,20.6 L 18.4,9.3 M 9.9,20.4 L 9.9,14.8 L 14.1,14.8 L 14.1,20.4" />
                                 <TextBlock Text="home"
-                                           Foreground="#FFFFFF"
+                                           Foreground="{DynamicResource OnSkyBrush}"
                                            FontSize="13.5"
                                            FontWeight="SemiBold"
                                            HorizontalAlignment="Center"
@@ -474,14 +459,14 @@
                                 <Path Width="24"
                                       Height="24"
                                       Stretch="Uniform"
-                                      Stroke="#FFFFFF"
+                                      Stroke="{DynamicResource OnSkyBrush}"
                                       StrokeThickness="2"
                                       StrokeStartLineCap="Round"
                                       StrokeEndLineCap="Round"
                                       HorizontalAlignment="Center"
                                       Data="M 4,7 L 20,7 M 4,12 L 20,12 M 4,17 L 20,17" />
                                 <TextBlock Text="menu"
-                                           Foreground="#FFFFFF"
+                                           Foreground="{DynamicResource OnSkyBrush}"
                                            FontSize="13.5"
                                            FontWeight="SemiBold"
                                            HorizontalAlignment="Center"
@@ -494,7 +479,7 @@
 
             <!-- Menu scrim and drawer -->
             <Border x:Name="MenuScrim"
-                    Background="#4D0C265C"
+                    Background="{DynamicResource ScrimBrush}"
                     Visibility="Collapsed"
                     Opacity="0"
                     MouseLeftButtonDown="MenuScrim_MouseLeftButtonDown" />
@@ -503,15 +488,10 @@
                     HorizontalAlignment="Right"
                     Width="440"
                     Visibility="Collapsed"
-                    BorderBrush="#D9FFFFFF"
+                    Background="{DynamicResource DrawerBackgroundBrush}"
+                    BorderBrush="{DynamicResource DrawerBorderBrush}"
                     BorderThickness="1,0,0,0"
                     RenderTransformOrigin="1,1">
-                <Border.Background>
-                    <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
-                        <GradientStop Color="#F7FAFDFF" Offset="0" />
-                        <GradientStop Color="#F4E6F4FF" Offset="1" />
-                    </LinearGradientBrush>
-                </Border.Background>
                 <Border.Effect>
                     <DropShadowEffect BlurRadius="60" ShadowDepth="0" Direction="180" Opacity="0.22" Color="#0C265C" />
                 </Border.Effect>
@@ -528,8 +508,8 @@
                     <!-- Drawer header -->
                     <Grid Grid.Row="0" Margin="22,20,18,8">
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="NET. MODE" FontSize="11.5" FontWeight="Bold" Foreground="#3F5590" />
-                            <TextBlock Text="Menu" FontSize="24" FontWeight="ExtraBold" Foreground="#0D1E52" Margin="0,1,0,0" />
+                            <TextBlock Text="NET. MODE" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource SlateBrush}" />
+                            <TextBlock Text="Menu" FontSize="24" FontWeight="ExtraBold" Foreground="{DynamicResource NavyInkBrush}" Margin="0,1,0,0" />
                         </StackPanel>
                         <Button x:Name="MenuCloseButton"
                                 HorizontalAlignment="Right"
@@ -541,7 +521,7 @@
                             <Path Width="16"
                                   Height="16"
                                   Stretch="Uniform"
-                                  Stroke="#0D1E52"
+                                  Stroke="{DynamicResource NavyInkBrush}"
                                   StrokeThickness="2.2"
                                   StrokeStartLineCap="Round"
                                   StrokeEndLineCap="Round"
@@ -555,199 +535,59 @@
                                   Padding="18,4,18,24">
                         <StackPanel>
 
-                            <!-- ============ Local proxy card ============ -->
-                            <Border Background="#B8FFFFFF"
-                                    BorderBrush="#EBFFFFFF"
+                            <!-- ============ Appearance card ============ -->
+                            <Border Background="{DynamicResource CardBrush}"
+                                    BorderBrush="{DynamicResource CardBorderBrush}"
                                     BorderThickness="1"
                                     CornerRadius="20"
                                     Padding="16,16,16,15"
                                     Margin="0,0,0,12">
                                 <StackPanel>
-                                    <TextBlock Text="LOCAL PROXY" FontSize="12" FontWeight="Bold" Foreground="#3F5590" Margin="0,0,0,10" />
-
-                                    <TextBlock Text="DoH server URL" FontSize="13.5" FontWeight="SemiBold" Foreground="#0D1E52" />
-                                    <TextBox x:Name="DohUrlBox"
-                                             Style="{StaticResource InputBoxStyle}"
-                                             Margin="0,6,0,0"
-                                             TextChanged="SettingField_Changed" />
-                                    <TextBlock Text="DNS-over-HTTPS endpoint used to resolve target hostnames."
+                                    <TextBlock Text="APPEARANCE" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource SlateBrush}" Margin="0,0,0,10" />
+                                    <TextBlock Text="Theme" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource NavyInkBrush}" />
+                                    <UniformGrid Rows="1" Columns="3" Margin="0,8,0,0">
+                                        <Button x:Name="ThemeLightButton" Content="Light" Height="40" Margin="0,0,4,0" Style="{StaticResource SecondaryButtonStyle}" FocusVisualStyle="{x:Null}" Click="ThemeLightButton_Click" />
+                                        <Button x:Name="ThemeDarkButton" Content="Dark" Height="40" Margin="4,0,4,0" Style="{StaticResource SecondaryButtonStyle}" FocusVisualStyle="{x:Null}" Click="ThemeDarkButton_Click" />
+                                        <Button x:Name="ThemeSystemButton" Content="System" Height="40" Margin="4,0,0,0" Style="{StaticResource SecondaryButtonStyle}" FocusVisualStyle="{x:Null}" Click="ThemeSystemButton_Click" />
+                                    </UniformGrid>
+                                    <TextBlock Text="Light keeps the classic sky-blue look. Dark uses a calm sky-night palette. System follows Windows."
                                                FontSize="11.5"
-                                               Foreground="#4A5D8C"
+                                               Foreground="{DynamicResource MutedBrush}"
                                                TextWrapping="Wrap"
-                                               Margin="0,5,0,0" />
-
-                                    <TextBlock Text="SNI split segment size" FontSize="13.5" FontWeight="SemiBold" Foreground="#0D1E52" Margin="0,14,0,0" />
-                                    <Grid Margin="0,6,0,0">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="42" />
-                                            <ColumnDefinition Width="8" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="8" />
-                                            <ColumnDefinition Width="42" />
-                                        </Grid.ColumnDefinitions>
-                                        <Button Grid.Column="0"
-                                                Style="{StaticResource StepperButtonStyle}"
-                                                FocusVisualStyle="{x:Null}"
-                                                Click="SplitMinus_Click">
-                                            <Path Width="12"
-                                                  Height="12"
-                                                  Stretch="Uniform"
-                                                  Stroke="#0D1E52"
-                                                  StrokeThickness="2.2"
-                                                  StrokeStartLineCap="Round"
-                                                  StrokeEndLineCap="Round"
-                                                  Data="M 6,12 L 18,12" />
-                                        </Button>
-                                        <TextBox x:Name="SplitSizeBox"
-                                                 Grid.Column="2"
-                                                 Style="{StaticResource InputBoxStyle}"
-                                                 TextAlignment="Center"
-                                                 TextChanged="SettingField_Changed" />
-                                        <Button Grid.Column="4"
-                                                Style="{StaticResource StepperButtonStyle}"
-                                                FocusVisualStyle="{x:Null}"
-                                                Click="SplitPlus_Click">
-                                            <Path Width="12"
-                                                  Height="12"
-                                                  Stretch="Uniform"
-                                                  Stroke="#0D1E52"
-                                                  StrokeThickness="2.2"
-                                                  StrokeStartLineCap="Round"
-                                                  StrokeEndLineCap="Round"
-                                                  Data="M 12,6 L 12,18 M 6,12 L 18,12" />
-                                        </Button>
-                                    </Grid>
-                                    <TextBlock FontSize="11.5" Foreground="#4A5D8C" TextWrapping="Wrap" Margin="0,5,0,0">
-                                        <Run Text="2" FontWeight="Bold" Foreground="#0D1E52" /><Run Text=" = standard split inside the SNI hostname &#183; up to " /><Run Text="64" FontWeight="Bold" Foreground="#0D1E52" /><Run Text=" = finer chunks" />
-                                    </TextBlock>
-
-                                    <TextBlock Text="Local proxy port" FontSize="13.5" FontWeight="SemiBold" Foreground="#0D1E52" Margin="0,14,0,0" />
-                                    <Grid Margin="0,6,0,0">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="8" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <Border Background="#E6FFFFFF"
-                                                BorderBrush="#2E102A7C"
-                                                BorderThickness="1"
-                                                CornerRadius="12"
-                                                Padding="12,0,12,0">
-                                            <TextBlock Text="127.0.0.1 :"
-                                                       Foreground="#3F5590"
-                                                       FontSize="13.5"
-                                                       FontWeight="SemiBold"
-                                                       VerticalAlignment="Center" />
-                                        </Border>
-                                        <TextBox x:Name="PortBox"
-                                                 Grid.Column="2"
-                                                 Style="{StaticResource InputBoxStyle}"
-                                                 TextChanged="SettingField_Changed" />
-                                    </Grid>
-
-                                    <!-- System proxy auto toggle -->
-                                    <Border Background="#243DF56D" CornerRadius="14" Padding="12,10,12,10" Margin="0,14,0,0">
-                                        <StackPanel>
-                                            <CheckBox x:Name="SystemProxyToggle"
-                                                      Style="{StaticResource ToggleSwitchStyle}"
-                                                      Content="Apply to all browsers &amp; supported apps"
-                                                      IsChecked="True" />
-                                            <TextBlock Text="While connected, NetMode sets the Windows system proxy to 127.0.0.1:&lt;port&gt; and restores your original proxy automatically when you disconnect or exit."
-                                                       FontSize="11.5"
-                                                       Foreground="#16425A"
-                                                       TextWrapping="Wrap"
-                                                       Margin="0,6,0,0" />
-                                        </StackPanel>
-                                    </Border>
-
-                                    <Border Background="#243DF56D" CornerRadius="12" Padding="10,9,10,9" Margin="0,10,0,0">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="*" />
-                                            </Grid.ColumnDefinitions>
-                                            <Path Width="17"
-                                                  Height="17"
-                                                  Stretch="Uniform"
-                                                  Stroke="#0F9B48"
-                                                  StrokeThickness="1.8"
-                                                  StrokeLineJoin="Round"
-                                                  StrokeStartLineCap="Round"
-                                                  StrokeEndLineCap="Round"
-                                                  VerticalAlignment="Top"
-                                                  Margin="0,2,8,0"
-                                                  Data="M 12,3.2 L 5,6 L 5,11.4 C 5,15.7 7.9,18.9 12,20.8 C 16.1,18.9 19,15.7 19,11.4 L 19,6 Z M 8.8,12.1 L 11,14.3 L 15.2,9.9" />
-                                            <TextBlock Grid.Column="1"
-                                                       Text="Loopback only &#8212; the proxy listens on 127.0.0.1 and is never exposed to your local network."
-                                                       FontSize="11.5"
-                                                       Foreground="#16425A"
-                                                       TextWrapping="Wrap" />
-                                        </Grid>
-                                    </Border>
-
-                                    <Grid Margin="0,14,0,0">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <Button x:Name="SaveButton"
-                                                Content="Save changes"
-                                                Style="{StaticResource PrimaryButtonStyle}"
-                                                FocusVisualStyle="{x:Null}"
-                                                Click="SaveSettings_Click" />
-                                        <TextBlock x:Name="SaveStatusText"
-                                                   Grid.Column="1"
-                                                   Text=""
-                                                   FontSize="12.5"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="#0F8A41"
-                                                   VerticalAlignment="Center"
-                                                   Margin="12,0,0,0"
-                                                   TextWrapping="Wrap" />
-                                    </Grid>
-                                </StackPanel>
-                            </Border>
-
-                            <!-- ============ Startup card ============ -->
-                            <Border Background="#B8FFFFFF"
-                                    BorderBrush="#EBFFFFFF"
-                                    BorderThickness="1"
-                                    CornerRadius="20"
-                                    Padding="16,16,16,15"
-                                    Margin="0,0,0,12">
-                                <StackPanel>
-                                    <TextBlock Text="STARTUP" FontSize="12" FontWeight="Bold" Foreground="#3F5590" Margin="0,0,0,10" />
-                                    <CheckBox x:Name="StartMinimizedToggle"
-                                              Style="{StaticResource ToggleSwitchStyle}"
-                                              Content="Start minimized to tray" />
-                                    <TextBlock Text="NetMode starts in the system tray without opening the window. Click the tray icon at any time to open it."
-                                               FontSize="11.5"
-                                               Foreground="#4A5D8C"
-                                               TextWrapping="Wrap"
-                                               Margin="0,6,0,0" />
+                                               Margin="0,8,0,0" />
                                 </StackPanel>
                             </Border>
 
                             <!-- ============ Updates card ============ -->
-                            <Border Background="#B8FFFFFF"
-                                    BorderBrush="#EBFFFFFF"
+                            <Border Background="{DynamicResource CardBrush}"
+                                    BorderBrush="{DynamicResource CardBorderBrush}"
                                     BorderThickness="1"
                                     CornerRadius="20"
                                     Padding="16,16,16,15"
                                     Margin="0,0,0,12">
                                 <StackPanel>
-                                    <TextBlock Text="UPDATES" FontSize="12" FontWeight="Bold" Foreground="#3F5590" Margin="0,0,0,10" />
-                                    <Grid>
+                                    <TextBlock Text="UPDATES" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource SlateBrush}" Margin="0,0,0,10" />
+                                    <CheckBox x:Name="AutoUpdateToggle"
+                                              Style="{StaticResource ToggleSwitchStyle}"
+                                              Content="Auto-check updates on launch"
+                                              IsChecked="True"
+                                              Click="AutoUpdateToggle_Click" />
+                                    <TextBlock Text="Checks quietly when NetMode opens and only speaks up when a new version is ready."
+                                               FontSize="11.5"
+                                               Foreground="{DynamicResource MutedBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,6,0,0" />
+                                    <Grid Margin="0,14,0,0">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="GitHub release check" FontSize="13.5" FontWeight="SemiBold" Foreground="#0D1E52" />
+                                            <TextBlock Text="GitHub release check" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource NavyInkBrush}" />
                                             <TextBlock x:Name="UpdateStatusText"
                                                        Text="Not checked yet."
                                                        FontSize="11.5"
-                                                       Foreground="#4A5D8C"
+                                                       Foreground="{DynamicResource MutedBrush}"
                                                        TextWrapping="Wrap"
                                                        Margin="0,2,0,0" />
                                         </StackPanel>
@@ -771,7 +611,7 @@
                                             <Path Width="12"
                                                   Height="12"
                                                   Stretch="Uniform"
-                                                  Stroke="#1A4BB5"
+                                                  Stroke="{DynamicResource LinkBrush}"
                                                   StrokeThickness="2"
                                                   StrokeStartLineCap="Round"
                                                   StrokeEndLineCap="Round"
@@ -785,14 +625,14 @@
                             </Border>
 
                             <!-- ============ About card ============ -->
-                            <Border Background="#B8FFFFFF"
-                                    BorderBrush="#EBFFFFFF"
+                            <Border Background="{DynamicResource CardBrush}"
+                                    BorderBrush="{DynamicResource CardBorderBrush}"
                                     BorderThickness="1"
                                     CornerRadius="20"
                                     Padding="16,16,16,15"
                                     Margin="0,0,0,12">
                                 <StackPanel>
-                                    <TextBlock Text="ABOUT" FontSize="12" FontWeight="Bold" Foreground="#3F5590" Margin="0,0,0,10" />
+                                    <TextBlock Text="ABOUT" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource SlateBrush}" Margin="0,0,0,10" />
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
@@ -802,18 +642,11 @@
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="Auto" />
                                         </Grid.RowDefinitions>
-                                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Version" FontSize="12.5" FontWeight="SemiBold" Foreground="#3F5590" Margin="0,0,14,8" />
-                                        <TextBlock x:Name="AboutVersionText" Grid.Row="0" Grid.Column="1" Text="v0.3.1" FontSize="12.5" FontWeight="Bold" Foreground="#0D1E52" Margin="0,0,0,8" />
-                                        <TextBlock Grid.Row="1" Grid.Column="0" Text="Privacy" FontSize="12.5" FontWeight="SemiBold" Foreground="#3F5590" Margin="0,0,14,0" />
-                                        <TextBlock Grid.Row="1" Grid.Column="1" Text="No browsing logs are saved to disk. Only your app settings are stored, in your user config folder." FontSize="12.5" Foreground="#0D1E52" TextWrapping="Wrap" />
+                                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Version" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource SlateBrush}" Margin="0,0,14,8" />
+                                        <TextBlock x:Name="AboutVersionText" Grid.Row="0" Grid.Column="1" Text="v0.4.3" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource NavyInkBrush}" Margin="0,0,0,8" />
+                                        <TextBlock Grid.Row="1" Grid.Column="0" Text="Privacy" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource SlateBrush}" Margin="0,0,14,0" />
+                                        <TextBlock Grid.Row="1" Grid.Column="1" Text="No browsing logs are saved to disk. Only your app settings are stored, in your user config folder." FontSize="12.5" Foreground="{DynamicResource NavyInkBrush}" TextWrapping="Wrap" />
                                     </Grid>
-
-                                    <Border Background="#12102A7C" CornerRadius="12" Padding="10,9,10,9" Margin="0,12,0,0">
-                                        <TextBlock Text="Scope: browsers and apps that honour the Windows system proxy (WinINET) are covered automatically. Games and apps that ignore the system proxy need a kernel-mode driver, which is not part of v0.3 &#8212; it is on the roadmap."
-                                                   FontSize="11.5"
-                                                   Foreground="#3C4C74"
-                                                   TextWrapping="Wrap" />
-                                    </Border>
 
                                     <Grid Margin="0,12,0,0">
                                         <Grid.ColumnDefinitions>
@@ -837,7 +670,7 @@
                                                 <Path Width="12"
                                                       Height="12"
                                                       Stretch="Uniform"
-                                                      Stroke="#1A4BB5"
+                                                      Stroke="{DynamicResource LinkBrush}"
                                                       StrokeThickness="2"
                                                       StrokeStartLineCap="Round"
                                                       StrokeEndLineCap="Round"
@@ -848,6 +681,231 @@
                                             </StackPanel>
                                         </Button>
                                     </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- ============ Advanced options toggle (collapsed by default) ============ -->
+                            <Button x:Name="AdvancedToggleButton"
+                                    Click="AdvancedToggleButton_Click"
+                                    FocusVisualStyle="{x:Null}"
+                                    Cursor="Hand"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Margin="0,0,0,12">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <Border x:Name="Bd"
+                                                Background="{DynamicResource CardBrush}"
+                                                BorderBrush="{DynamicResource CardBorderBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="20"
+                                                Padding="16,14,16,14">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel>
+                                                    <TextBlock Text="Advanced options" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource NavyInkBrush}" />
+                                                    <TextBlock Text="Custom DNS server, split pieces, local port, diagnostics" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                                </StackPanel>
+                                                <Path x:Name="AdvancedChevron"
+                                                      Grid.Column="1"
+                                                      Width="16"
+                                                      Height="16"
+                                                      Stretch="Uniform"
+                                                      Stroke="{DynamicResource NavyInkBrush}"
+                                                      StrokeThickness="2.2"
+                                                      StrokeStartLineCap="Round"
+                                                      StrokeEndLineCap="Round"
+                                                      StrokeLineJoin="Round"
+                                                      Data="M 6,9.5 L 12,15.5 L 18,9.5"
+                                                      VerticalAlignment="Center"
+                                                      Margin="10,0,0,0"
+                                                      RenderTransformOrigin="0.5,0.5">
+                                                    <Path.RenderTransform>
+                                                        <RotateTransform x:Name="AdvancedChevronRotate" Angle="0" />
+                                                    </Path.RenderTransform>
+                                                </Path>
+                                            </Grid>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="Bd" Property="Opacity" Value="0.92" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+
+                            <!-- ============ Advanced panel (hidden until toggled) ============ -->
+                            <Border x:Name="AdvancedPanel"
+                                    Visibility="Collapsed"
+                                    Background="{DynamicResource CardBrush}"
+                                    BorderBrush="{DynamicResource CardBorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="20"
+                                    Padding="16,16,16,15"
+                                    Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock Text="ADVANCED" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource SlateBrush}" Margin="0,0,0,10" />
+
+                                    <TextBlock Text="DoH server URL" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource NavyInkBrush}" />
+                                    <TextBox x:Name="DohUrlBox"
+                                             Style="{StaticResource InputBoxStyle}"
+                                             Margin="0,6,0,0"
+                                             TextChanged="SettingField_Changed" />
+                                    <TextBlock Text="The DNS-over-HTTPS server used to look up website addresses. The default works everywhere."
+                                               FontSize="11.5"
+                                               Foreground="{DynamicResource MutedBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,5,0,0" />
+
+                                    <TextBlock Text="SNI split pieces" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource NavyInkBrush}" Margin="0,14,0,0" />
+                                    <Grid Margin="0,6,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="42" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="42" />
+                                        </Grid.ColumnDefinitions>
+                                        <Button Grid.Column="0"
+                                                Style="{StaticResource StepperButtonStyle}"
+                                                FocusVisualStyle="{x:Null}"
+                                                Click="SplitMinus_Click">
+                                            <Path Width="12" Height="12" Stretch="Uniform" Stroke="{DynamicResource NavyInkBrush}" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 6,12 L 18,12" />
+                                        </Button>
+                                        <TextBox x:Name="SplitSizeBox"
+                                                 Grid.Column="2"
+                                                 Style="{StaticResource InputBoxStyle}"
+                                                 TextAlignment="Center"
+                                                 TextChanged="SettingField_Changed" />
+                                        <Button Grid.Column="4"
+                                                Style="{StaticResource StepperButtonStyle}"
+                                                FocusVisualStyle="{x:Null}"
+                                                Click="SplitPlus_Click">
+                                            <Path Width="12" Height="12" Stretch="Uniform" Stroke="{DynamicResource NavyInkBrush}" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 12,6 L 12,18 M 6,12 L 18,12" />
+                                        </Button>
+                                    </Grid>
+                                    <TextBlock FontSize="11.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,5,0,0">
+                                        <Run Text="2" FontWeight="Bold" Foreground="{DynamicResource NavyInkBrush}" /><Run Text=" = default &#183; up to " /><Run Text="64" FontWeight="Bold" Foreground="{DynamicResource NavyInkBrush}" /><Run Text=" = more, smaller pieces" />
+                                    </TextBlock>
+
+                                    <TextBlock Text="Split delay (ms)" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource NavyInkBrush}" Margin="0,14,0,0" />
+                                    <TextBox x:Name="SplitDelayBox"
+                                             Style="{StaticResource InputBoxStyle}"
+                                             Margin="0,6,0,0"
+                                             TextChanged="SettingField_Changed" />
+                                    <TextBlock Text="Pause between split pieces. 1 ms keeps pages snappy; raise it only if a network needs it (0-1000)."
+                                               FontSize="11.5"
+                                               Foreground="{DynamicResource MutedBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,5,0,0" />
+
+                                    <TextBlock Text="Local proxy port" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource NavyInkBrush}" Margin="0,14,0,0" />
+                                    <Grid Margin="0,6,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="8" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Background="{DynamicResource InputBgBrush}"
+                                                BorderBrush="{DynamicResource InputBorderBrush}"
+                                                BorderThickness="1"
+                                                CornerRadius="12"
+                                                Padding="12,0,12,0">
+                                            <TextBlock Text="127.0.0.1 :"
+                                                       Foreground="{DynamicResource SlateBrush}"
+                                                       FontSize="13.5"
+                                                       FontWeight="SemiBold"
+                                                       VerticalAlignment="Center" />
+                                        </Border>
+                                        <TextBox x:Name="PortBox"
+                                                 Grid.Column="2"
+                                                 Style="{StaticResource InputBoxStyle}"
+                                                 TextChanged="SettingField_Changed" />
+                                    </Grid>
+
+                                    <!-- System proxy auto toggle -->
+                                    <Border Background="{DynamicResource MintNoteBrush}" CornerRadius="14" Padding="12,10,12,10" Margin="0,14,0,0">
+                                        <StackPanel>
+                                            <CheckBox x:Name="SystemProxyToggle"
+                                                      Style="{StaticResource ToggleSwitchStyle}"
+                                                      Content="Apply to all browsers &amp; supported apps"
+                                                      IsChecked="True" />
+                                            <TextBlock Text="While connected, NetMode sets the Windows system proxy to 127.0.0.1:&lt;port&gt; and restores your original proxy automatically when you disconnect or exit."
+                                                       FontSize="11.5"
+                                                       Foreground="{DynamicResource MintNoteTextBrush}"
+                                                       TextWrapping="Wrap"
+                                                       Margin="0,6,0,0" />
+                                        </StackPanel>
+                                    </Border>
+
+                                    <Border Background="{DynamicResource MintNoteBrush}" CornerRadius="12" Padding="10,9,10,9" Margin="0,10,0,0">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Path Width="17"
+                                                  Height="17"
+                                                  Stretch="Uniform"
+                                                  Stroke="{DynamicResource ShieldStrokeBrush}"
+                                                  StrokeThickness="1.8"
+                                                  StrokeLineJoin="Round"
+                                                  StrokeStartLineCap="Round"
+                                                  StrokeEndLineCap="Round"
+                                                  VerticalAlignment="Top"
+                                                  Margin="0,2,8,0"
+                                                  Data="M 12,3.2 L 5,6 L 5,11.4 C 5,15.7 7.9,18.9 12,20.8 C 16.1,18.9 19,15.7 19,11.4 L 19,6 Z M 8.8,12.1 L 11,14.3 L 15.2,9.9" />
+                                            <TextBlock Grid.Column="1"
+                                                       Text="Loopback only &#8212; the proxy listens on 127.0.0.1 and is never exposed to your local network."
+                                                       FontSize="11.5"
+                                                       Foreground="{DynamicResource MintNoteTextBrush}"
+                                                       TextWrapping="Wrap" />
+                                        </Grid>
+                                    </Border>
+
+                                    <Border Background="{DynamicResource SubtleBgBrush}" CornerRadius="12" Padding="10,9,10,9" Margin="0,10,0,0">
+                                        <TextBlock Text="Scope: browsers and apps that honour the Windows system proxy (WinINET) are covered automatically. Games and apps that ignore the system proxy need a kernel-mode driver, which is not part of this release."
+                                                   FontSize="11.5"
+                                                   Foreground="{DynamicResource ScopeTextBrush}"
+                                                   TextWrapping="Wrap" />
+                                    </Border>
+
+                                    <Grid Margin="0,14,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Button x:Name="SaveButton"
+                                                Content="Save changes"
+                                                Style="{StaticResource PrimaryButtonStyle}"
+                                                FocusVisualStyle="{x:Null}"
+                                                Click="SaveSettings_Click" />
+                                        <TextBlock x:Name="SaveStatusText"
+                                                   Grid.Column="1"
+                                                   Text=""
+                                                   FontSize="12.5"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource SuccessBrush}"
+                                                   VerticalAlignment="Center"
+                                                   Margin="12,0,0,0"
+                                                   TextWrapping="Wrap" />
+                                    </Grid>
+
+                                    <Border Height="1" Background="{DynamicResource DividerBrush}" Margin="0,16,0,14" />
+
+                                    <TextBlock Text="STARTUP" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource SlateBrush}" Margin="0,0,0,10" />
+                                    <CheckBox x:Name="StartMinimizedToggle"
+                                              Style="{StaticResource ToggleSwitchStyle}"
+                                              Content="Start minimized to tray" />
+                                    <TextBlock Text="NetMode starts in the system tray without opening the window. Click the tray icon at any time to open it."
+                                               FontSize="11.5"
+                                               Foreground="{DynamicResource MutedBrush}"
+                                               TextWrapping="Wrap"
+                                               Margin="0,6,0,0" />
                                 </StackPanel>
                             </Border>
 
@@ -922,10 +980,10 @@
                     FocusVisualStyle="{x:Null}"
                     Margin="0,0,6,0"
                     Click="MinimizeButton_Click">
-                <Path Width="11"
+                <Path x:Name="ChromeMinIcon"
+                      Width="11"
                       Height="11"
                       Stretch="Uniform"
-                      Stroke="#0D1E52"
                       StrokeThickness="2"
                       StrokeStartLineCap="Round"
                       StrokeEndLineCap="Round"
@@ -936,10 +994,10 @@
                     ToolTip="Close"
                     FocusVisualStyle="{x:Null}"
                     Click="CloseButton_Click">
-                <Path Width="11"
+                <Path x:Name="ChromeCloseIcon"
+                      Width="11"
                       Height="11"
                       Stretch="Uniform"
-                      Stroke="#0D1E52"
                       StrokeThickness="2"
                       StrokeStartLineCap="Round"
                       StrokeEndLineCap="Round"
@@ -956,7 +1014,7 @@
                 Margin="0,18,0,0"
                 MaxWidth="540"
                 CornerRadius="14"
-                Background="#E60D1E52"
+                Background="{DynamicResource ToastBgBrush}"
                 Padding="18,11,18,11"
                 Opacity="0"
                 IsHitTestVisible="False">

@@ -2,7 +2,8 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!-- ===================================================================
-         Palette (same tokens as the v0.2 web UI)
+         Palette: Light (sky blue, default). ThemeService swaps these values
+         at runtime for Dark (sky-night navy-slate + mint accent) and System.
          =================================================================== -->
     <SolidColorBrush x:Key="NavyBrush" Color="#102A7C" />
     <SolidColorBrush x:Key="NavyInkBrush" Color="#0D1E52" />
@@ -11,21 +12,84 @@
     <SolidColorBrush x:Key="MintBrush" Color="#3DF56D" />
     <SolidColorBrush x:Key="MintInkBrush" Color="#0A3A26" />
     <SolidColorBrush x:Key="LinkBrush" Color="#1A4BB5" />
+    <SolidColorBrush x:Key="LinkHoverBrush" Color="#0F2F80" />
     <SolidColorBrush x:Key="LineBrush" Color="#2E102A7C" />
+    <SolidColorBrush x:Key="OnSkyBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="SubInkBrush" Color="#B30D1E52" />
+    <SolidColorBrush x:Key="AccentTextBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="AccentHoverBrush" Color="#17369B" />
+    <SolidColorBrush x:Key="SkySolidBrush" Color="#A8D6FF" />
+    <SolidColorBrush x:Key="DrawerBorderBrush" Color="#D9FFFFFF" />
+    <SolidColorBrush x:Key="CardBrush" Color="#B8FFFFFF" />
+    <SolidColorBrush x:Key="CardBorderBrush" Color="#EBFFFFFF" />
+    <SolidColorBrush x:Key="PopupBrush" Color="#F8FBFDFF" />
+    <SolidColorBrush x:Key="PopupBorderBrush" Color="#E6FFFFFF" />
+    <SolidColorBrush x:Key="InputBgBrush" Color="#E6FFFFFF" />
+    <SolidColorBrush x:Key="InputBorderBrush" Color="#2E102A7C" />
+    <SolidColorBrush x:Key="InputFocusBrush" Color="#A6185ADC" />
+    <SolidColorBrush x:Key="CheckBrush" Color="#0A9B4A" />
+    <SolidColorBrush x:Key="TimerCapsuleBrush" Color="#3D0B3A26" />
+    <SolidColorBrush x:Key="TimerCapsuleBorderBrush" Color="#57FFFFFF" />
+    <SolidColorBrush x:Key="DividerBrush" Color="#EBFFFFFF" />
+    <SolidColorBrush x:Key="ScrimBrush" Color="#4D0C265C" />
+    <SolidColorBrush x:Key="MintNoteBrush" Color="#243DF56D" />
+    <SolidColorBrush x:Key="MintNoteTextBrush" Color="#16425A" />
+    <SolidColorBrush x:Key="ShieldStrokeBrush" Color="#0F9B48" />
+    <SolidColorBrush x:Key="SubtleBgBrush" Color="#12102A7C" />
+    <SolidColorBrush x:Key="ScopeTextBrush" Color="#3C4C74" />
+    <SolidColorBrush x:Key="ToastBgBrush" Color="#E60D1E52" />
+    <SolidColorBrush x:Key="MintRingBrush" Color="#A63DF56D" />
+    <SolidColorBrush x:Key="ModeButtonBgBrush" Color="#33FFFFFF" />
+    <SolidColorBrush x:Key="ModeButtonBorderBrush" Color="#99FFFFFF" />
+    <SolidColorBrush x:Key="ModeButtonHoverBrush" Color="#52FFFFFF" />
+    <SolidColorBrush x:Key="ModeSelectedBrush" Color="#293DF56D" />
+    <SolidColorBrush x:Key="ModeOptionHoverBrush" Color="#4D8EC5FA" />
+    <SolidColorBrush x:Key="SecondaryBgBrush" Color="#CCFFFFFF" />
+    <SolidColorBrush x:Key="SecondaryBorderBrush" Color="#2E102A7C" />
+    <SolidColorBrush x:Key="StepperBgBrush" Color="#BFFFFFFF" />
+    <SolidColorBrush x:Key="StepperBorderBrush" Color="#29102A7C" />
+    <SolidColorBrush x:Key="GhostBorderBrush" Color="#33102A7C" />
+    <SolidColorBrush x:Key="GhostHoverBrush" Color="#12102A7C" />
+    <SolidColorBrush x:Key="ChromeBgBrush" Color="#26102A7C" />
+    <SolidColorBrush x:Key="ChromeHoverBrush" Color="#4D102A7C" />
+    <SolidColorBrush x:Key="IconBgBrush" Color="#14102A7C" />
+    <SolidColorBrush x:Key="IconHoverBrush" Color="#29102A7C" />
+    <SolidColorBrush x:Key="ToggleTrackOffBrush" Color="#33102A7C" />
+    <SolidColorBrush x:Key="ToggleKnobBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="SuccessBrush" Color="#0F8A41" />
+    <SolidColorBrush x:Key="ErrorBrush" Color="#C33A3A" />
+
+    <LinearGradientBrush x:Key="SkyBackgroundBrush" StartPoint="0.28,0" EndPoint="0.72,1">
+        <GradientStop Color="#B5DCFF" Offset="0" />
+        <GradientStop Color="#A8D6FF" Offset="0.38" />
+        <GradientStop Color="#8EC5FA" Offset="1" />
+    </LinearGradientBrush>
+    <RadialGradientBrush x:Key="SkyWashBrush" Center="0.16,0.10" GradientOrigin="0.16,0.10" RadiusX="0.62" RadiusY="0.48">
+        <GradientStop Color="#66FFFFFF" Offset="0" />
+        <GradientStop Color="#00FFFFFF" Offset="0.55" />
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="SkyGlowBrush" Center="0.88,0.94" GradientOrigin="0.88,0.94" RadiusX="0.55" RadiusY="0.5">
+        <GradientStop Color="#1A3DF56D" Offset="0" />
+        <GradientStop Color="#003DF56D" Offset="0.6" />
+    </RadialGradientBrush>
+    <LinearGradientBrush x:Key="DrawerBackgroundBrush" StartPoint="0.5,0" EndPoint="0.5,1">
+        <GradientStop Color="#F7FAFDFF" Offset="0" />
+        <GradientStop Color="#F4E6F4FF" Offset="1" />
+    </LinearGradientBrush>
 
     <!-- ===================================================================
          Text box
          =================================================================== -->
     <Style x:Key="InputBoxStyle" TargetType="TextBox">
-        <Setter Property="Background" Value="#E6FFFFFF" />
-        <Setter Property="Foreground" Value="{StaticResource NavyInkBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+        <Setter Property="Background" Value="{DynamicResource InputBgBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource NavyInkBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource InputBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Padding" Value="12,9,12,9" />
         <Setter Property="FontFamily" Value="Segoe UI" />
         <Setter Property="FontSize" Value="14" />
         <Setter Property="FontWeight" Value="Medium" />
-        <Setter Property="CaretBrush" Value="{StaticResource NavyBrush}" />
+        <Setter Property="CaretBrush" Value="{DynamicResource NavyBrush}" />
         <Setter Property="SelectionBrush" Value="#663DF56D" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Template">
@@ -45,7 +109,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="#A6185ADC" />
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource InputFocusBrush}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Bd" Property="Opacity" Value="0.6" />
@@ -60,8 +124,8 @@
          Buttons
          =================================================================== -->
     <Style x:Key="PrimaryButtonStyle" TargetType="Button">
-        <Setter Property="Foreground" Value="#FFFFFF" />
-        <Setter Property="Background" Value="{StaticResource NavyBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+        <Setter Property="Background" Value="{DynamicResource NavyBrush}" />
         <Setter Property="FontFamily" Value="Segoe UI" />
         <Setter Property="FontSize" Value="14" />
         <Setter Property="FontWeight" Value="SemiBold" />
@@ -96,9 +160,9 @@
     </Style>
 
     <Style x:Key="SecondaryButtonStyle" TargetType="Button">
-        <Setter Property="Foreground" Value="{StaticResource NavyInkBrush}" />
-        <Setter Property="Background" Value="#CCFFFFFF" />
-        <Setter Property="BorderBrush" Value="#2E102A7C" />
+        <Setter Property="Foreground" Value="{DynamicResource NavyInkBrush}" />
+        <Setter Property="Background" Value="{DynamicResource SecondaryBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource SecondaryBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="FontFamily" Value="Segoe UI" />
         <Setter Property="FontSize" Value="13" />
@@ -136,9 +200,9 @@
     </Style>
 
     <Style x:Key="GhostButtonStyle" TargetType="Button">
-        <Setter Property="Foreground" Value="{StaticResource NavyInkBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource NavyInkBrush}" />
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="#33102A7C" />
+        <Setter Property="BorderBrush" Value="{DynamicResource GhostBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="FontFamily" Value="Segoe UI" />
         <Setter Property="FontSize" Value="13" />
@@ -161,7 +225,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="#12102A7C" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource GhostHoverBrush}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Bd" Property="Opacity" Value="0.8" />
@@ -173,7 +237,7 @@
     </Style>
 
     <Style x:Key="LinkButtonStyle" TargetType="Button">
-        <Setter Property="Foreground" Value="{StaticResource LinkBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource LinkBrush}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="FontFamily" Value="Segoe UI" />
         <Setter Property="FontSize" Value="13" />
@@ -193,17 +257,16 @@
         </Setter>
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Foreground" Value="#0F2F80" />
+                <Setter Property="Foreground" Value="{DynamicResource LinkHoverBrush}" />
             </Trigger>
         </Style.Triggers>
     </Style>
 
-    <!-- Small round window buttons (minimize / close) drawn over the content. -->
     <Style x:Key="ChromeButtonStyle" TargetType="Button">
         <Setter Property="Width" Value="30" />
         <Setter Property="Height" Value="30" />
-        <Setter Property="Background" Value="#26102A7C" />
-        <Setter Property="Foreground" Value="{StaticResource NavyInkBrush}" />
+        <Setter Property="Background" Value="{DynamicResource ChromeBgBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource NavyInkBrush}" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Template">
@@ -216,7 +279,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="#4D102A7C" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ChromeHoverBrush}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Bd" Property="Opacity" Value="0.75" />
@@ -230,7 +293,7 @@
     <Style x:Key="IconButtonStyle" TargetType="Button">
         <Setter Property="Width" Value="36" />
         <Setter Property="Height" Value="36" />
-        <Setter Property="Background" Value="#14102A7C" />
+        <Setter Property="Background" Value="{DynamicResource IconBgBrush}" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
         <Setter Property="Template">
@@ -243,7 +306,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="#29102A7C" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource IconHoverBrush}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Bd" Property="Opacity" Value="0.78" />
@@ -284,10 +347,10 @@
     </Style>
 
     <Style x:Key="ModeButtonStyle" TargetType="Button">
-        <Setter Property="Background" Value="#33FFFFFF" />
-        <Setter Property="BorderBrush" Value="#99FFFFFF" />
+        <Setter Property="Background" Value="{DynamicResource ModeButtonBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource ModeButtonBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Foreground" Value="#FFFFFF" />
+        <Setter Property="Foreground" Value="{DynamicResource OnSkyBrush}" />
         <Setter Property="Padding" Value="20,9,16,9" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -306,7 +369,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="#52FFFFFF" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ModeButtonHoverBrush}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Bd" Property="Opacity" Value="0.8" />
@@ -319,7 +382,7 @@
 
     <Style x:Key="ModeOptionButtonStyle" TargetType="Button">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{StaticResource NavyInkBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource NavyInkBrush}" />
         <Setter Property="Padding" Value="12,10,12,10" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="HorizontalContentAlignment" Value="Stretch" />
@@ -337,7 +400,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="#4D8EC5FA" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ModeOptionHoverBrush}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Bd" Property="Opacity" Value="0.8" />
@@ -351,8 +414,8 @@
     <Style x:Key="StepperButtonStyle" TargetType="Button">
         <Setter Property="Width" Value="42" />
         <Setter Property="Height" Value="40" />
-        <Setter Property="Background" Value="#BFFFFFFF" />
-        <Setter Property="BorderBrush" Value="#29102A7C" />
+        <Setter Property="Background" Value="{DynamicResource StepperBgBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource StepperBorderBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -379,10 +442,10 @@
         </Setter>
     </Style>
 
-    <!-- Big deep-navy "Let's Go" onboarding button -->
+    <!-- Big accent "Let's Go" onboarding button -->
     <Style x:Key="NavyCtaStyle" TargetType="Button">
-        <Setter Property="Foreground" Value="#FFFFFF" />
-        <Setter Property="Background" Value="{StaticResource NavyBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+        <Setter Property="Background" Value="{DynamicResource NavyBrush}" />
         <Setter Property="FontFamily" Value="Segoe UI" />
         <Setter Property="FontSize" Value="24" />
         <Setter Property="FontWeight" Value="Bold" />
@@ -409,7 +472,7 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="#17369B" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentHoverBrush}" />
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Bd" Property="Opacity" Value="0.88" />
@@ -424,7 +487,7 @@
          Toggle switch (CheckBox)
          =================================================================== -->
     <Style x:Key="ToggleSwitchStyle" TargetType="CheckBox">
-        <Setter Property="Foreground" Value="{StaticResource NavyInkBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource NavyInkBrush}" />
         <Setter Property="FontFamily" Value="Segoe UI" />
         <Setter Property="FontSize" Value="13.5" />
         <Setter Property="FontWeight" Value="SemiBold" />
@@ -443,12 +506,12 @@
                                 Width="42"
                                 Height="24"
                                 CornerRadius="12"
-                                Background="#33102A7C"
+                                Background="{DynamicResource ToggleTrackOffBrush}"
                                 VerticalAlignment="Center">
                             <Ellipse x:Name="Knob"
                                      Width="18"
                                      Height="18"
-                                     Fill="#FFFFFF"
+                                     Fill="{DynamicResource ToggleKnobBrush}"
                                      HorizontalAlignment="Left"
                                      VerticalAlignment="Center"
                                      Margin="3,0,3,0" />
@@ -460,7 +523,7 @@
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Track" Property="Background" Value="{StaticResource MintBrush}" />
+                            <Setter TargetName="Track" Property="Background" Value="{DynamicResource MintBrush}" />
                             <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right" />
                         </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">

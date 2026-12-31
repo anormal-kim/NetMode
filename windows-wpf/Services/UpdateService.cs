@@ -1,7 +1,9 @@
 using System;
 using System.Diagnostics;
+using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Reflection;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -18,7 +20,7 @@ public enum UpdateStatus
     Error,
 }
 
-public sealed record UpdateResult(UpdateStatus Status, string? Latest, string? ReleaseUrl, string? Message);
+public sealed record UpdateResult(UpdateStatus Status, string? Latest, string? ReleaseUrl, string? Message, string? SetupUrl = null);
 
 /// <summary>
 /// GitHub Releases update check for the WPF app. The only URL it will ever open
@@ -26,11 +28,37 @@ public sealed record UpdateResult(UpdateStatus Status, string? Latest, string? R
 /// </summary>
 public static class UpdateService
 {
-    public const string CurrentVersion = "v0.3.1";
+    /// <summary>
+    /// Derived from the assembly version (set by NetMode.Wpf.csproj) so the
+    /// Windows version can never drift out of sync with the release again.
+    /// Falls back to v0.4.3 when version metadata is unavailable.
+    /// </summary>
+    public static readonly string CurrentVersion = ResolveCurrentVersion();
+
     public const string ReleaseApiUrl = "https://api.github.com/repos/anormal-kim/NetMode/releases/latest";
     public const string ReleasesUrl = "https://github.com/anormal-kim/NetMode/releases";
     public const string RepoUrl = "https://github.com/anormal-kim/NetMode";
     private const string AllowedReleasePrefix = "https://github.com/anormal-kim/NetMode/";
+    private const string AllowedDownloadPrefix = "https://github.com/anormal-kim/NetMode/releases/download/";
+    private const string InstallerAssetName = "NetMode-Setup.exe";
+
+    private static string ResolveCurrentVersion()
+    {
+        try
+        {
+            Version? version = Assembly.GetExecutingAssembly().GetName().Version;
+            if (version != null && version.Major > 0)
+            {
+                return "v" + version.Major + "." + version.Minor + "." + Math.Max(version.Build, 0);
+            }
+        }
+        catch
+        {
+            // Fall through to the compile-time fallback below.
+        }
+
+        return "v0.4.3";
+    }
 
     private static readonly HttpClient Http = CreateClient();
 
@@ -83,6 +111,7 @@ public static class UpdateService
 
             string? tag = null;
             string? htmlUrl = null;
+            string? setupUrl = null;
             if (document.RootElement.ValueKind == JsonValueKind.Object)
             {
                 if (document.RootElement.TryGetProperty("tag_name", out JsonElement tagElement)
@@ -96,6 +125,33 @@ public static class UpdateService
                 {
                     htmlUrl = urlElement.GetString()?.Trim();
                 }
+
+                if (document.RootElement.TryGetProperty("assets", out JsonElement assetsElement)
+                    && assetsElement.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (JsonElement asset in assetsElement.EnumerateArray())
+                    {
+                        if (asset.ValueKind != JsonValueKind.Object)
+                        {
+                            continue;
+                        }
+
+                        string? name = asset.TryGetProperty("name", out JsonElement nameElement)
+                            && nameElement.ValueKind == JsonValueKind.String
+                            ? nameElement.GetString()
+                            : null;
+                        string? url = asset.TryGetProperty("browser_download_url", out JsonElement downloadElement)
+                            && downloadElement.ValueKind == JsonValueKind.String
+                            ? downloadElement.GetString()?.Trim()
+                            : null;
+                        if (string.Equals(name, InstallerAssetName, StringComparison.OrdinalIgnoreCase)
+                            && IsAllowedDownloadUrl(url))
+                        {
+                            setupUrl = url;
+                            break;
+                        }
+                    }
+                }
             }
 
             if (string.IsNullOrEmpty(tag))
@@ -105,7 +161,7 @@ public static class UpdateService
 
             if (CompareVersions(tag!, CurrentVersion) > 0)
             {
-                return new UpdateResult(UpdateStatus.Available, tag, htmlUrl, null);
+                return new UpdateResult(UpdateStatus.Available, tag, htmlUrl, null, setupUrl);
             }
 
             return new UpdateResult(UpdateStatus.UpToDate, tag, htmlUrl, null);
@@ -193,6 +249,103 @@ public static class UpdateService
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Only HTTPS GitHub release download URLs for this repository may be
+    /// downloaded and run as the NetMode installer.
+    /// </summary>
+    public static bool IsAllowedDownloadUrl(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+        {
+            return false;
+        }
+
+        string url = raw.Trim();
+        if (!url.StartsWith(AllowedDownloadPrefix, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri))
+        {
+            return false;
+        }
+
+        if (!string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (!string.Equals(uri.Host, "github.com", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (!string.IsNullOrEmpty(uri.UserInfo) || uri.AbsolutePath.Contains("..", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        return uri.AbsolutePath.StartsWith("/anormal-kim/NetMode/releases/download/", StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Downloads the allowlisted installer to the temp folder, verifies it is
+    /// non-empty and returns its path. Returns null on any failure (offline,
+    /// HTTP error, disallowed URL) without touching the user's machine.
+    /// </summary>
+    public static async Task<string?> DownloadInstallerAsync(string? url, CancellationToken cancellationToken = default)
+    {
+        if (!IsAllowedDownloadUrl(url))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var handler = new SocketsHttpHandler
+            {
+                UseProxy = false,
+                AllowAutoRedirect = true,
+            };
+            using var client = new HttpClient(handler)
+            {
+                Timeout = TimeSpan.FromMinutes(3),
+            };
+            using var request = new HttpRequestMessage(HttpMethod.Get, url!.Trim());
+            request.Headers.TryAddWithoutValidation("User-Agent", "NetMode/" + CurrentVersion);
+            using HttpResponseMessage response = await client
+                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                .ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                return null;
+            }
+
+            string target = Path.Combine(
+                Path.GetTempPath(),
+                "NetMode-Setup-" + CurrentVersion.TrimStart('v') + ".exe");
+            await using (Stream input = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
+            await using (var output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true))
+            {
+                await input.CopyToAsync(output, cancellationToken).ConfigureAwait(false);
+            }
+
+            var info = new FileInfo(target);
+            if (!info.Exists || info.Length < 1024 * 1024)
+            {
+                try { File.Delete(target); } catch { }
+                return null;
+            }
+
+            return target;
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     public static bool OpenInBrowser(string url)

@@ -8,10 +8,12 @@ import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.View
+import androidx.core.content.ContextCompat
 
 /**
- * Paints the NetMode sky-blue background: a vertical gradient with two soft
- * radial washes, matching the desktop app's palette.
+ * Paints the NetMode background: a vertical gradient with two soft radial
+ * washes. Colors come from the active theme resources, so Light shows the
+ * signature sky blue and Dark shows the sky-night navy-slate palette.
  */
 class SkyBackgroundView @JvmOverloads constructor(
     context: Context,
@@ -27,33 +29,48 @@ class SkyBackgroundView @JvmOverloads constructor(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
+        buildShaders(w, h)
+    }
+
+    private fun buildShaders(w: Int, h: Int) {
         if (w <= 0 || h <= 0) return
+        val top = ContextCompat.getColor(context, R.color.sky_top)
+        val mid = ContextCompat.getColor(context, R.color.sky_mid)
+        val bottom = ContextCompat.getColor(context, R.color.sky_bottom)
         baseShader = LinearGradient(
             0f, 0f, 0f, h.toFloat(),
-            intArrayOf(0xFFB5DCFF.toInt(), 0xFFA8D6FF.toInt(), 0xFF8EC5FA.toInt()),
+            intArrayOf(top, mid, bottom),
             floatArrayOf(0f, 0.45f, 1f),
             Shader.TileMode.CLAMP
         )
-        // Soft white wash in the top-left corner.
+        // Soft wash in the top-left corner.
         whiteWash = RadialGradient(
             w * 0.08f, h * 0.05f, w * 0.90f,
-            intArrayOf(0x73FFFFFF.toInt(), 0x00FFFFFF),
+            intArrayOf(
+                ContextCompat.getColor(context, R.color.sky_wash),
+                ContextCompat.getColor(context, R.color.sky_wash_end)
+            ),
             null,
             Shader.TileMode.CLAMP
         )
         // Subtle mint wash near the top-right.
         mintWash = RadialGradient(
             w * 0.95f, h * 0.02f, w * 0.55f,
-            intArrayOf(0x1F3DF56D, 0x003DF56D),
+            intArrayOf(
+                ContextCompat.getColor(context, R.color.sky_glow),
+                ContextCompat.getColor(context, R.color.sky_glow_end)
+            ),
             null,
             Shader.TileMode.CLAMP
         )
+        invalidate()
     }
 
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
+        if (baseShader == null) buildShaders(width, height)
 
         basePaint.shader = baseShader
         canvas.drawRect(0f, 0f, w, h, basePaint)

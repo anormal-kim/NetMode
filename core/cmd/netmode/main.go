@@ -19,7 +19,7 @@ import (
 	"github.com/anormal-kim/NetMode/core"
 )
 
-const usageText = `NetMode v0.3.1 - mode-selectable network utility (local HTTP CONNECT proxy)
+const usageText = `NetMode v0.4.3 - mode-selectable network utility (local HTTP CONNECT proxy)
 
 On Windows, NetMode.exe (the desktop app) launches this proxy engine automatically.
 Run netmode from a console to use the proxy directly with the options below.
@@ -37,7 +37,7 @@ Options:
   --listen string          Local proxy address (default "127.0.0.1:8080")
   --doh-url string         DoH endpoint URL (default "https://cloudflare-dns.com/dns-query")
   --split-size int         Number of TCP segments for the ClientHello, 2-64 (default 2)
-  --split-delay-ms int     Delay between split segments in milliseconds (default 10)
+  --split-delay-ms int     Delay between split segments in milliseconds (default 1)
   --check string           Inspect DNS (A/AAAA) and HTTPS/ECH support for a domain, then exit
   --headless               Accepted for v0.2 compatibility; the console proxy is always the mode
   --gui                    Accepted for v0.2 compatibility; the desktop UI is now NetMode.exe

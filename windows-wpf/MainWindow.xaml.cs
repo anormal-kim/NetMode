@@ -1,5 +1,9 @@
 using System;
 using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Net;
+using System.Net.Http;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -47,6 +51,8 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _morphTick = new() { Interval = TimeSpan.FromMilliseconds(15) };
     private readonly DispatcherTimer _toastTimer = new();
     private readonly DispatcherTimer _pulseDelayTimer = new();
+    private readonly DispatcherTimer _latencyTimer = new() { Interval = TimeSpan.FromSeconds(20) };
+    private readonly DispatcherTimer _autoUpdateTimer = new() { Interval = TimeSpan.FromMilliseconds(1500) };
 
     private ConnectionState _state = ConnectionState.Disconnected;
     private bool _busy;
@@ -56,6 +62,8 @@ public partial class MainWindow : Window
     private bool _trayTipShown;
     private bool _loadingFields;
     private bool _updateBusy;
+    private bool _autoUpdatePrompted;
+    private int _latencyGeneration;
     private DateTime _connectedAt = DateTime.MinValue;
 
     // Signature line morph state (1 = rounded arch, 0 = flat straight line).
@@ -68,42 +76,87 @@ public partial class MainWindow : Window
     // Brushes and effects (frozen so they can be shared freely)
     // ---------------------------------------------------------------------
 
-    private static readonly SolidColorBrush WhiteBrush = MakeBrush(0xFFFFFFFF);
-    private static readonly SolidColorBrush MintBrush = MakeBrush(0xFF3DF56D);
-    private static readonly SolidColorBrush MintSoftBrush = MakeBrush(0xFFD9FFE6);
-    private static readonly SolidColorBrush NavInkBrush = MakeBrush(0xFF0D1E52);
-    private static readonly SolidColorBrush MintInkBrush = MakeBrush(0xFF0A3A26);
-    private static readonly SolidColorBrush IdleBorderBrush = MakeBrush(0x85193280);
-    private static readonly SolidColorBrush ActiveBorderBrush = MakeBrush(0xF23DF56D);
-    private static readonly SolidColorBrush NavActiveBrush = MakeBrush(0x33FFFFFF);
-    private static readonly SolidColorBrush NavBorderBrush = MakeBrush(0x5CFFFFFF);
-    private static readonly SolidColorBrush MintSelectedBrush = MakeBrush(0x293DF56D);
+    // Rebuilt from ThemeService whenever the light/dark palette changes.
+    private SolidColorBrush WhiteBrush = MakeBrush(0xFFFFFFFF);
+    private SolidColorBrush MintBrush = MakeBrush(0xFF3DF56D);
+    private SolidColorBrush MintSoftBrush = MakeBrush(0xFFD9FFE6);
+    private SolidColorBrush NavInkBrush = MakeBrush(0xFF0D1E52);
+    private SolidColorBrush MintInkBrush = MakeBrush(0xFF0A3A26);
+    private SolidColorBrush IdleBorderBrush = MakeBrush(0x85193280);
+    private SolidColorBrush ActiveBorderBrush = MakeBrush(0xF23DF56D);
+    private SolidColorBrush NavActiveBrush = MakeBrush(0x33FFFFFF);
+    private SolidColorBrush NavBorderBrush = MakeBrush(0x5CFFFFFF);
+    private SolidColorBrush MintSelectedBrush = MakeBrush(0x293DF56D);
 
-    private static readonly Brush ConnectBgIdle = MakeRadial(
-        new[] { (0x6BFFFFFFu, 0.0), (0x1AFFFFFFu, 0.46), (0x0DFFFFFFu, 0.72), (0x29FFFFFFu, 1.0) },
-        0.5,
-        0.24);
+    private Brush ConnectBgIdle = Brushes.Transparent;
+    private Brush ConnectBgConnected = Brushes.Transparent;
+    private Brush HaloIdle = Brushes.Transparent;
+    private Brush HaloConnected = Brushes.Transparent;
+    private Brush LineGradientBrush = Brushes.Transparent;
+    private Effect MarkShadowIdle = new DropShadowEffect();
+    private Effect MarkShadowConnected = new DropShadowEffect();
+    private Effect LineShadowEffect = new DropShadowEffect();
+    private Effect LineGlowEffect = new DropShadowEffect();
 
-    private static readonly Brush ConnectBgConnected = MakeRadial(
-        new[] { (0x80FFFFFFu, 0.0), (0x47D6FFE4u, 0.46), (0x293DF56Du, 0.72), (0x423DF56Du, 1.0) },
-        0.5,
-        0.24);
+    private void RefreshThemeBrushes()
+    {
+        bool dark = ThemeService.IsDark;
+        WhiteBrush = MakeBrush(dark ? 0xFFE8F1FAu : 0xFFFFFFFFu);
+        MintBrush = MakeBrush(dark ? 0xFF2CE59Bu : 0xFF3DF56Du);
+        MintSoftBrush = MakeBrush(dark ? 0xFF8FF0C8u : 0xFFD9FFE6u);
+        NavInkBrush = MakeBrush(dark ? 0xFFE8F1FAu : 0xFF0D1E52u);
+        MintInkBrush = MakeBrush(dark ? 0xFFE8F1FAu : 0xFF0A3A26u);
+        IdleBorderBrush = MakeBrush(dark ? 0x66E8F1FAu : 0x85193280u);
+        ActiveBorderBrush = MakeBrush(dark ? 0xF22CE59Bu : 0xF23DF56Du);
+        NavActiveBrush = MakeBrush(dark ? 0x262CE59Bu : 0x33FFFFFFu);
+        NavBorderBrush = MakeBrush(dark ? 0x592CE59Bu : 0x5CFFFFFFu);
+        MintSelectedBrush = MakeBrush(dark ? 0x332CE59Bu : 0x293DF56Du);
 
-    private static readonly Brush HaloIdle = MakeRadial(
-        new[] { (0x59FFFFFFu, 0.0), (0x00FFFFFFu, 0.66) },
-        0.5,
-        0.5);
+        if (dark)
+        {
+            ConnectBgIdle = MakeRadial(
+                new[] { (0x66274B6Bu, 0.0), (0x26274B6Bu, 0.46), (0x14274B6Bu, 0.72), (0x33274B6Bu, 1.0) },
+                0.5,
+                0.24);
+            ConnectBgConnected = MakeRadial(
+                new[] { (0x66274B6Bu, 0.0), (0x2E2CE59Bu, 0.46), (0x1F2CE59Bu, 0.72), (0x332CE59Bu, 1.0) },
+                0.5,
+                0.24);
+            HaloIdle = MakeRadial(
+                new[] { (0x40E8F1FAu, 0.0), (0x00E8F1FAu, 0.66) },
+                0.5,
+                0.5);
+            HaloConnected = MakeRadial(
+                new[] { (0x8C2CE59Bu, 0.0), (0x002CE59Bu, 0.7) },
+                0.5,
+                0.5);
+        }
+        else
+        {
+            ConnectBgIdle = MakeRadial(
+                new[] { (0x6BFFFFFFu, 0.0), (0x1AFFFFFFu, 0.46), (0x0DFFFFFFu, 0.72), (0x29FFFFFFu, 1.0) },
+                0.5,
+                0.24);
+            ConnectBgConnected = MakeRadial(
+                new[] { (0x80FFFFFFu, 0.0), (0x47D6FFE4u, 0.46), (0x293DF56Du, 0.72), (0x423DF56Du, 1.0) },
+                0.5,
+                0.24);
+            HaloIdle = MakeRadial(
+                new[] { (0x59FFFFFFu, 0.0), (0x00FFFFFFu, 0.66) },
+                0.5,
+                0.5);
+            HaloConnected = MakeRadial(
+                new[] { (0x8C3DF56Du, 0.0), (0x003DF56Du, 0.7) },
+                0.5,
+                0.5);
+        }
 
-    private static readonly Brush HaloConnected = MakeRadial(
-        new[] { (0x8C3DF56Du, 0.0), (0x003DF56Du, 0.7) },
-        0.5,
-        0.5);
-
-    private static readonly Brush LineGradientBrush = CreateLineGradient();
-    private static readonly Effect MarkShadowIdle = CreateMarkShadow(false);
-    private static readonly Effect MarkShadowConnected = CreateMarkShadow(true);
-    private static readonly Effect LineShadowEffect = CreateLineShadow();
-    private static readonly Effect LineGlowEffect = CreateLineGlow();
+        LineGradientBrush = CreateLineGradient(dark);
+        MarkShadowIdle = CreateMarkShadow(false, dark);
+        MarkShadowConnected = CreateMarkShadow(true, dark);
+        LineShadowEffect = CreateLineShadow(dark);
+        LineGlowEffect = CreateLineGlow(dark);
+    }
 
     // ---------------------------------------------------------------------
     // Construction
@@ -113,6 +166,17 @@ public partial class MainWindow : Window
     {
         _config = config;
         InitializeComponent();
+
+        AboutVersionText.Text = UpdateService.CurrentVersion;
+        ThemeService.Changed += OnThemeChanged;
+        RefreshThemeBrushes();
+
+        _latencyTimer.Tick += (_, _) => _ = MeasureLatencyAsync();
+        _autoUpdateTimer.Tick += async (_, _) =>
+        {
+            _autoUpdateTimer.Stop();
+            await AutoCheckForUpdateAsync();
+        };
 
         _tray = new TrayService();
         _tray.OpenRequested += ShowFromTray;
@@ -144,8 +208,14 @@ public partial class MainWindow : Window
         _lift = 1.0;
         _liftTo = 1.0;
         UpdateLineGeometry();
+        UpdateThemeUi();
         UpdateModeUi();
         SetState(ConnectionState.Disconnected);
+
+        if (_config.AutoUpdateCheck)
+        {
+            _autoUpdateTimer.Start();
+        }
 
         if (_config.WelcomeCompleted)
         {
@@ -252,6 +322,7 @@ public partial class MainWindow : Window
         }
 
         _isExiting = true;
+        ThemeService.Changed -= OnThemeChanged;
 
         try
         {
@@ -663,6 +734,7 @@ public partial class MainWindow : Window
         }
 
         ApplyLayout();
+        ApplyChromeColors();
     }
 
     private void ShowWelcomeView()
@@ -672,6 +744,24 @@ public partial class MainWindow : Window
         WelcomeLayer.Visibility = Visibility.Visible;
         WindowButtons.Visibility = Visibility.Visible;
         ApplyLayout();
+        ApplyChromeColors();
+    }
+
+    private void ApplyChromeColors()
+    {
+        Brush brush;
+        if (WelcomeLayer.Visibility == Visibility.Visible)
+        {
+            // The welcome layer stays light in every theme, so its chrome stays dark.
+            brush = MakeBrush(0xFF0D1E52u);
+        }
+        else
+        {
+            brush = ThemeService.Resource("NavyInkBrush");
+        }
+
+        ChromeMinIcon.Stroke = brush;
+        ChromeCloseIcon.Stroke = brush;
     }
 
     // ---------------------------------------------------------------------
@@ -893,10 +983,20 @@ public partial class MainWindow : Window
             {
                 _timerTick.Start();
             }
+
+            if (!_latencyTimer.IsEnabled)
+            {
+                LatencyText.Text = "\u00B7 -- ms";
+                _latencyTimer.Start();
+                _ = MeasureLatencyAsync();
+            }
         }
         else
         {
             _timerTick.Stop();
+            _latencyTimer.Stop();
+            _latencyGeneration++;
+            LatencyText.Text = "\u00B7 -- ms";
             if (!connecting)
             {
                 _connectedAt = DateTime.MinValue;
@@ -1375,12 +1475,17 @@ public partial class MainWindow : Window
         _loadingFields = true;
         DohUrlBox.Text = _config.DoHUrl;
         SplitSizeBox.Text = _config.SplitSize.ToString();
+        SplitDelayBox.Text = _config.SplitDelayMs.ToString();
         PortBox.Text = _config.ProxyPort.ToString();
         SystemProxyToggle.IsChecked = _config.SystemProxyEnabled;
         StartMinimizedToggle.IsChecked = _config.StartMinimized;
+        AutoUpdateToggle.IsChecked = _config.AutoUpdateCheck;
         _loadingFields = false;
+        AdvancedPanel.Visibility = Visibility.Collapsed;
+        SetAdvancedChevron(false);
+        UpdateThemeUi();
         SaveStatusText.Text = string.Empty;
-        SaveStatusText.Foreground = MakeBrush(0xFF0F8A41);
+        SaveStatusText.Foreground = ThemeService.Resource("SuccessBrush");
 
         MenuPanel.Width = Math.Min(440, Math.Max(300, ActualWidth * 0.94));
         MenuScrim.Visibility = Visibility.Visible;
@@ -1486,7 +1591,7 @@ public partial class MainWindow : Window
     private void SetSaveStatus(string message, bool isError)
     {
         SaveStatusText.Text = message;
-        SaveStatusText.Foreground = isError ? MakeBrush(0xFFC33A3A) : MakeBrush(0xFF0F8A41);
+        SaveStatusText.Foreground = ThemeService.Resource(isError ? "ErrorBrush" : "SuccessBrush");
     }
 
     private async void SaveSettings_Click(object sender, RoutedEventArgs e)
@@ -1508,6 +1613,16 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (!int.TryParse(SplitDelayBox.Text.Trim(), out int splitDelay)
+            || splitDelay < AppConfig.MinSplitDelayMs
+            || splitDelay > AppConfig.MaxSplitDelayMs)
+        {
+            SetSaveStatus(
+                "Split delay must be a whole number between " + AppConfig.MinSplitDelayMs + " and " + AppConfig.MaxSplitDelayMs + " ms.",
+                isError: true);
+            return;
+        }
+
         if (!int.TryParse(PortBox.Text.Trim(), out int port) || port < 1 || port > 65535)
         {
             SetSaveStatus("Port must be a whole number between 1 and 65535.", isError: true);
@@ -1519,12 +1634,14 @@ public partial class MainWindow : Window
 
         bool changed = doh != _config.DoHUrl
             || split != _config.SplitSize
+            || splitDelay != _config.SplitDelayMs
             || port != _config.ProxyPort
             || systemProxyOn != _config.SystemProxyEnabled
             || startMinimized != _config.StartMinimized;
 
         _config.DoHUrl = doh;
         _config.SplitSize = split;
+        _config.SplitDelayMs = splitDelay;
         _config.ProxyPort = port;
         _config.SystemProxyEnabled = systemProxyOn;
         _config.StartMinimized = startMinimized;
@@ -1537,6 +1654,221 @@ public partial class MainWindow : Window
         {
             await ApplyConfigLiveAsync();
             SetSaveStatus("Saved and applied.", isError: false);
+        }
+    }
+
+    /// <summary>
+    /// Measures one round trip through the active local proxy to a light
+    /// 204 endpoint. Returns milliseconds, or null when the probe fails.
+    /// </summary>
+    private async Task MeasureLatencyAsync()
+    {
+        if (_state != ConnectionState.Connected)
+        {
+            return;
+        }
+
+        int generation = ++_latencyGeneration;
+        int port = _config.ProxyPort;
+        int? result = await Task.Run(() =>
+        {
+            try
+            {
+                var handler = new HttpClientHandler
+                {
+                    Proxy = new WebProxy("http://127.0.0.1:" + port),
+                    UseProxy = true,
+                    AllowAutoRedirect = false,
+                };
+                using var client = new HttpClient(handler)
+                {
+                    Timeout = TimeSpan.FromSeconds(4),
+                };
+                using var request = new HttpRequestMessage(HttpMethod.Get, "https://cp.cloudflare.com/generate_204");
+                var watch = Stopwatch.StartNew();
+                using HttpResponseMessage response = client.SendAsync(request).GetAwaiter().GetResult();
+                watch.Stop();
+                return (int?)watch.ElapsedMilliseconds;
+            }
+            catch
+            {
+                return (int?)null;
+            }
+        });
+
+        if (generation != _latencyGeneration || _state != ConnectionState.Connected)
+        {
+            return;
+        }
+
+        LatencyText.Text = result.HasValue ? "\u00B7 " + result.Value + " ms" : "\u00B7 -- ms";
+    }
+
+    // ---------------------------------------------------------------------
+    // Theme + advanced options
+    // ---------------------------------------------------------------------
+
+    private void ThemeLightButton_Click(object sender, RoutedEventArgs e) => SelectTheme(ThemeService.Light);
+
+    private void ThemeDarkButton_Click(object sender, RoutedEventArgs e) => SelectTheme(ThemeService.Dark);
+
+    private void ThemeSystemButton_Click(object sender, RoutedEventArgs e) => SelectTheme(ThemeService.System);
+
+    private void SelectTheme(string mode)
+    {
+        mode = ThemeService.Normalize(mode);
+        if (_config.ThemeMode == mode)
+        {
+            return;
+        }
+
+        _config.ThemeMode = mode;
+        ConfigService.Save(_config);
+        ThemeService.Apply(mode);
+    }
+
+    private void OnThemeChanged()
+    {
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            RefreshThemeBrushes();
+            UpdateThemeUi();
+            UpdateConnectButtonVisual();
+            UpdateModeUi();
+            SetNavActive(!_menuOpen);
+            ApplyLineStyle(_state == ConnectionState.Connected, _state == ConnectionState.Connecting);
+            ApplyChromeColors();
+        }));
+    }
+
+    private void UpdateThemeUi()
+    {
+        StyleThemeChip(ThemeLightButton, _config.ThemeMode == ThemeService.Light);
+        StyleThemeChip(ThemeDarkButton, _config.ThemeMode == ThemeService.Dark);
+        StyleThemeChip(ThemeSystemButton, _config.ThemeMode == ThemeService.System);
+    }
+
+    private static void StyleThemeChip(Button button, bool selected)
+    {
+        button.Background = ThemeService.Resource(selected ? "ModeSelectedBrush" : "SecondaryBgBrush");
+        button.BorderBrush = ThemeService.Resource(selected ? "MintBrush" : "SecondaryBorderBrush");
+    }
+
+    private void AdvancedToggleButton_Click(object sender, RoutedEventArgs e)
+    {
+        bool show = AdvancedPanel.Visibility != Visibility.Visible;
+        AdvancedPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        SetAdvancedChevron(show);
+    }
+
+    private void SetAdvancedChevron(bool open)
+    {
+        if (AdvancedToggleButton.Template?.FindName("AdvancedChevronRotate", AdvancedToggleButton) is RotateTransform rotate)
+        {
+            rotate.Angle = open ? 180 : 0;
+        }
+    }
+
+    private void AutoUpdateToggle_Click(object sender, RoutedEventArgs e)
+    {
+        _config.AutoUpdateCheck = AutoUpdateToggle.IsChecked == true;
+        ConfigService.Save(_config);
+    }
+
+    /// <summary>
+    /// Silent launch-time update check: never shows errors or "up to date",
+    /// only prompts when a genuinely newer release exists.
+    /// </summary>
+    private async Task AutoCheckForUpdateAsync()
+    {
+        if (_autoUpdatePrompted || _isExiting || !_config.AutoUpdateCheck)
+        {
+            return;
+        }
+
+        UpdateResult result = await UpdateService.CheckAsync();
+        if (_isExiting || result.Status != UpdateStatus.Available)
+        {
+            return;
+        }
+
+        _autoUpdatePrompted = true;
+        var prompt = new UpdatePromptWindow(result.Latest ?? "new") { Owner = this };
+        bool accepted = prompt.ShowDialog() == true && prompt.UpdateNow;
+        if (!accepted)
+        {
+            return;
+        }
+
+        string? installer = await UpdateService.DownloadInstallerAsync(result.SetupUrl);
+        if (string.IsNullOrEmpty(installer))
+        {
+            // No installer asset on the release (or the download failed): fall
+            // back to opening the allowlisted release page in the browser.
+            if (UpdateService.IsAllowedUrl(result.ReleaseUrl))
+            {
+                UpdateService.OpenInBrowser(result.ReleaseUrl!);
+            }
+
+            return;
+        }
+
+        LaunchInstallerAndExit(installer);
+    }
+
+    private void LaunchInstallerAndExit(string installerPath)
+    {
+        _isExiting = true;
+        ThemeService.Changed -= OnThemeChanged;
+        try
+        {
+            ModePopup.IsOpen = false;
+        }
+        catch
+        {
+            // Ignore.
+        }
+
+        // Stop the proxy engine and restore the Windows system proxy first so
+        // the installer can replace NetMode.exe / netmode-core.exe cleanly.
+        EmergencyCleanup();
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(installerPath)
+            {
+                UseShellExecute = true,
+                Arguments = "/SILENT",
+            });
+        }
+        catch
+        {
+            _isExiting = false;
+            ShowToast("Could not start the installer. Opening the release page instead.");
+            if (UpdateService.IsAllowedUrl(UpdateService.ReleasesUrl))
+            {
+                UpdateService.OpenInBrowser(UpdateService.ReleasesUrl);
+            }
+
+            return;
+        }
+
+        try
+        {
+            _tray.Dispose();
+        }
+        catch
+        {
+            // Ignore.
+        }
+
+        try
+        {
+            Application.Current.Shutdown();
+        }
+        catch
+        {
+            // Ignore.
         }
     }
 
@@ -1655,7 +1987,7 @@ public partial class MainWindow : Window
         return brush;
     }
 
-    private static LinearGradientBrush CreateLineGradient()
+    private static LinearGradientBrush CreateLineGradient(bool dark)
     {
         var brush = new LinearGradientBrush
         {
@@ -1663,28 +1995,32 @@ public partial class MainWindow : Window
             StartPoint = new Point(0, 235),
             EndPoint = new Point(560, 235),
         };
-        brush.GradientStops.Add(new GradientStop(Argb(0xFFFFFFFF), 0.0));
-        brush.GradientStops.Add(new GradientStop(Argb(0xFFDBFFE8), 0.2));
-        brush.GradientStops.Add(new GradientStop(Argb(0xFF5CF98A), 0.5));
-        brush.GradientStops.Add(new GradientStop(Argb(0xFFDBFFE8), 0.8));
-        brush.GradientStops.Add(new GradientStop(Argb(0xFFFFFFFF), 1.0));
+        uint edge = dark ? 0xFFE8F1FAu : 0xFFFFFFFFu;
+        uint soft = dark ? 0xFF8FF0C8u : 0xFFDBFFE8u;
+        uint core = dark ? 0xFF2CE59Bu : 0xFF5CF98Au;
+        brush.GradientStops.Add(new GradientStop(Argb(edge), 0.0));
+        brush.GradientStops.Add(new GradientStop(Argb(soft), 0.2));
+        brush.GradientStops.Add(new GradientStop(Argb(core), 0.5));
+        brush.GradientStops.Add(new GradientStop(Argb(soft), 0.8));
+        brush.GradientStops.Add(new GradientStop(Argb(edge), 1.0));
         brush.Freeze();
         return brush;
     }
 
-    private static Effect CreateMarkShadow(bool connected)
+    private static Effect CreateMarkShadow(bool connected, bool dark)
     {
+        uint mint = dark ? 0xFF2CE59Bu : 0xFF3DF56Du;
         DropShadowEffect effect = connected
             ? new DropShadowEffect
             {
-                Color = Argb(0xFF3DF56D),
+                Color = Argb(mint),
                 BlurRadius = 14,
                 ShadowDepth = 0,
                 Opacity = 0.65,
             }
             : new DropShadowEffect
             {
-                Color = Argb(0xFF102A7C),
+                Color = Argb(dark ? 0xFF000000u : 0xFF102A7Cu),
                 BlurRadius = 5,
                 ShadowDepth = 2,
                 Direction = 270,
@@ -1694,11 +2030,11 @@ public partial class MainWindow : Window
         return effect;
     }
 
-    private static Effect CreateLineShadow()
+    private static Effect CreateLineShadow(bool dark)
     {
         var effect = new DropShadowEffect
         {
-            Color = Argb(0xFF102A7C),
+            Color = Argb(dark ? 0xFF000000u : 0xFF102A7Cu),
             BlurRadius = 3,
             ShadowDepth = 1,
             Direction = 270,
@@ -1708,11 +2044,11 @@ public partial class MainWindow : Window
         return effect;
     }
 
-    private static Effect CreateLineGlow()
+    private static Effect CreateLineGlow(bool dark)
     {
         var effect = new DropShadowEffect
         {
-            Color = Argb(0xFF3DF56D),
+            Color = Argb(dark ? 0xFF2CE59Bu : 0xFF3DF56Du),
             BlurRadius = 6,
             ShadowDepth = 0,
             Opacity = 0.6,

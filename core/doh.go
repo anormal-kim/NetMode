@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -69,13 +70,57 @@ type dohJSONResponse struct {
 type DoHResolver struct {
 	Endpoint string
 	Client   *http.Client
+
+	cacheOnce sync.Once
+	cache     *dnsCache
 }
 
-// NewDoHResolver creates a resolver for the given JSON DoH endpoint.
+// LookupGraceWindow is how long LookupIP waits for the other address family
+// (A or AAAA) after one family has already produced usable addresses.
+const LookupGraceWindow = 30 * time.Millisecond
+
+// NewDoHResolver creates a resolver for the given JSON DoH endpoint. Its HTTP
+// client keeps a pool of keep-alive connections (HTTP/2 when offered) so
+// repeat DoH queries do not pay a new TCP/TLS handshake.
 func NewDoHResolver(endpoint string) *DoHResolver {
 	return &DoHResolver{
 		Endpoint: endpoint,
-		Client:   &http.Client{Timeout: 8 * time.Second},
+		Client: &http.Client{
+			Timeout:   8 * time.Second,
+			Transport: newDoHTransport(nil),
+		},
+		cache: newDNSCache(DNSCacheMaxEntries),
+	}
+}
+
+// newDoHTransport builds a tuned HTTP transport for DoH queries. When protect
+// is non-nil every outbound socket is handed to it before connecting.
+func newDoHTransport(protect func(fd int) bool) *http.Transport {
+	dialer := &net.Dialer{
+		Timeout:   5 * time.Second,
+		KeepAlive: 30 * time.Second,
+		Control:   protectControl(protect),
+	}
+	dialContext := func(ctx context.Context, network, addr string) (net.Conn, error) {
+		conn, err := dialer.DialContext(ctx, network, addr)
+		if err != nil {
+			return nil, err
+		}
+		if tc, ok := conn.(*net.TCPConn); ok {
+			_ = tc.SetNoDelay(true)
+			_ = tc.SetKeepAlive(true)
+			_ = tc.SetKeepAlivePeriod(30 * time.Second)
+		}
+		return conn, nil
+	}
+	return &http.Transport{
+		DialContext:           dialContext,
+		ForceAttemptHTTP2:     true,
+		MaxIdleConns:          32,
+		MaxIdleConnsPerHost:   16,
+		IdleConnTimeout:       90 * time.Second,
+		TLSHandshakeTimeout:   10 * time.Second,
+		ExpectContinueTimeout: time.Second,
 	}
 }
 
@@ -87,30 +132,33 @@ func (r *DoHResolver) SetSocketProtector(protect func(fd int) bool) {
 	if control == nil {
 		return
 	}
-	dialer := &net.Dialer{
-		Timeout:   6 * time.Second,
-		KeepAlive: 30 * time.Second,
-		Control:   control,
-	}
 	r.Client = &http.Client{
-		Timeout: 8 * time.Second,
-		Transport: &http.Transport{
-			DialContext:           dialer.DialContext,
-			ForceAttemptHTTP2:     true,
-			MaxIdleConns:          16,
-			IdleConnTimeout:       90 * time.Second,
-			TLSHandshakeTimeout:   10 * time.Second,
-			ExpectContinueTimeout: time.Second,
-		},
+		Timeout:   8 * time.Second,
+		Transport: newDoHTransport(protect),
 	}
 }
 
+func (r *DoHResolver) dnsCache() *dnsCache {
+	r.cacheOnce.Do(func() {
+		if r.cache == nil {
+			r.cache = newDNSCache(DNSCacheMaxEntries)
+		}
+	})
+	return r.cache
+}
+
 // Query asks the DoH endpoint for records of qtype belonging to name.
+// Successful answers are cached in memory for their (clamped) TTL.
 func (r *DoHResolver) Query(ctx context.Context, name string, qtype int) ([]DNSRecord, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return nil, fmt.Errorf("empty DNS name")
 	}
+	cache := r.dnsCache()
+	if cached, ok := cache.get(name, qtype); ok {
+		return cached, nil
+	}
+
 	u, err := url.Parse(r.Endpoint)
 	if err != nil {
 		return nil, fmt.Errorf("invalid DoH URL: %w", err)
@@ -151,32 +199,89 @@ func (r *DoHResolver) Query(ctx context.Context, name string, qtype int) ([]DNSR
 	if out.Status != 0 {
 		return nil, &DNSError{Name: name, Type: qtype, RCode: out.Status}
 	}
+	if len(out.Answer) > 0 {
+		cache.put(name, qtype, out.Answer)
+	}
 	return out.Answer, nil
 }
 
+type lookupResult struct {
+	qtype   int
+	records []DNSRecord
+	err     error
+}
+
 // LookupIP resolves host to A and AAAA addresses. Literal IP addresses are
-// returned unchanged without a network query.
+// returned unchanged without a network query. The two queries run in parallel
+// and a cached answer returns without touching the network.
 func (r *DoHResolver) LookupIP(ctx context.Context, host string) ([]net.IP, error) {
 	host = strings.Trim(strings.TrimSpace(host), "[]")
 	if ip := net.ParseIP(host); ip != nil {
 		return []net.IP{ip}, nil
 	}
 
-	var ips []net.IP
+	lookupCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	qtypes := []int{TypeA, TypeAAAA}
+	ch := make(chan lookupResult, len(qtypes))
+	for _, qt := range qtypes {
+		go func(qtype int) {
+			records, err := r.Query(lookupCtx, host, qtype)
+			ch <- lookupResult{qtype: qtype, records: records, err: err}
+		}(qt)
+	}
+
+	perType := make(map[int][]net.IP, len(qtypes))
 	var firstErr error
-	for _, qtype := range []int{TypeA, TypeAAAA} {
-		records, err := r.Query(ctx, host, qtype)
-		if err != nil {
-			if firstErr == nil {
-				firstErr = err
-			}
-			continue
+	gotAddresses := false
+	var grace <-chan time.Time
+	var graceTimer *time.Timer
+	defer func() {
+		if graceTimer != nil {
+			graceTimer.Stop()
 		}
-		for _, rec := range records {
-			if ip := net.ParseIP(strings.TrimSpace(rec.Data)); ip != nil {
-				ips = append(ips, ip)
+	}()
+
+	for pending := len(qtypes); pending > 0; {
+		select {
+		case res := <-ch:
+			pending--
+			if res.err != nil {
+				if firstErr == nil {
+					firstErr = res.err
+				}
+				continue
 			}
+			for _, rec := range res.records {
+				if ip := net.ParseIP(strings.TrimSpace(rec.Data)); ip != nil {
+					perType[res.qtype] = append(perType[res.qtype], ip)
+				}
+			}
+			if len(perType[res.qtype]) > 0 {
+				gotAddresses = true
+				if grace == nil && pending > 0 {
+					graceTimer = time.NewTimer(LookupGraceWindow)
+					grace = graceTimer.C
+				}
+			}
+		case <-grace:
+			pending = 0
+		case <-ctx.Done():
+			if gotAddresses {
+				pending = 0
+				break
+			}
+			return nil, ctx.Err()
 		}
+		if gotAddresses && pending == 0 {
+			break
+		}
+	}
+
+	var ips []net.IP
+	for _, qt := range qtypes {
+		ips = append(ips, perType[qt]...)
 	}
 	if len(ips) == 0 {
 		if firstErr != nil {

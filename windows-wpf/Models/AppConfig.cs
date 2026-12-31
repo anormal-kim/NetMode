@@ -14,6 +14,10 @@ public sealed class AppConfig
     public const int MinSplitSize = 2;
     public const int MaxSplitSize = 64;
     public const int DefaultProxyPort = 8080;
+    public const int DefaultSplitDelayMs = 1;
+    public const int MinSplitDelayMs = 0;
+    public const int MaxSplitDelayMs = 1000;
+    public const string DefaultThemeMode = "light";
 
     [JsonPropertyName("schema")]
     public int Schema { get; set; } = 1;
@@ -29,6 +33,17 @@ public sealed class AppConfig
 
     [JsonPropertyName("proxy_port")]
     public int ProxyPort { get; set; } = DefaultProxyPort;
+
+    [JsonPropertyName("split_delay_ms")]
+    public int SplitDelayMs { get; set; } = DefaultSplitDelayMs;
+
+    /// <summary>"light" (default sky blue), "dark" (sky-night) or "system".</summary>
+    [JsonPropertyName("theme_mode")]
+    public string ThemeMode { get; set; } = DefaultThemeMode;
+
+    /// <summary>Silently checks GitHub for a newer release shortly after launch.</summary>
+    [JsonPropertyName("auto_update_check")]
+    public bool AutoUpdateCheck { get; set; } = true;
 
     [JsonPropertyName("welcome_completed")]
     public bool WelcomeCompleted { get; set; }

@@ -66,6 +66,7 @@ public partial class App : Application
         CoreProcessService.KillStaleCores();
 
         AppConfig config = ConfigService.Load();
+        ThemeService.Apply(config.ThemeMode);
         _mainWindow = new MainWindow(config);
         MainWindow = _mainWindow;
         if (!config.StartMinimized)

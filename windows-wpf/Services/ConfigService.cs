@@ -92,6 +92,13 @@ public static class ConfigService
         {
             config.ProxyPort = AppConfig.DefaultProxyPort;
         }
+
+        if (config.SplitDelayMs < AppConfig.MinSplitDelayMs || config.SplitDelayMs > AppConfig.MaxSplitDelayMs)
+        {
+            config.SplitDelayMs = AppConfig.DefaultSplitDelayMs;
+        }
+
+        config.ThemeMode = ThemeService.Normalize(config.ThemeMode);
     }
 
     public static bool IsValidDoHUrl(string? raw)

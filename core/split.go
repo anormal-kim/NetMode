@@ -320,6 +320,6 @@ func relaySplitTunnel(client net.Conn, upstream net.Conn, opts SplitOptions) err
 	if err != nil {
 		return err
 	}
-	_, err = io.Copy(upstream, client)
+	_, err = copyBuffered(upstream, client)
 	return err
 }

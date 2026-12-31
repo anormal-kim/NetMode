@@ -1,0 +1,127 @@
+#!/bin/sh
+# netmode-proxy - point the GNOME desktop HTTP/HTTPS proxy at NetMode
+# (127.0.0.1:<port>) and restore the previous settings cleanly.
+#
+# Usage:
+#   netmode-proxy on [port]   Save the current proxy, then enable 127.0.0.1:<port>
+#   netmode-proxy off         Restore the saved proxy settings
+#   netmode-proxy toggle      Switch between on and off
+#   netmode-proxy status      Show the current GNOME proxy mode
+#
+# Settings are stored per user in ~/.config/netmode/proxy-backup. The backup is
+# used for restore and is also left in place if the script crashes so the next
+# "netmode-proxy off" can recover the original settings.
+set -eu
+
+PORT_DEFAULT=8080
+CONF_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/netmode"
+BACKUP="$CONF_DIR/proxy-backup"
+
+have_gsettings() {
+    command -v gsettings >/dev/null 2>&1
+}
+
+require_gsettings() {
+    if ! have_gsettings; then
+        echo "netmode-proxy: gsettings was not found. GNOME desktop is required for this helper." >&2
+        exit 1
+    fi
+}
+
+get_val() {
+    gsettings get "$1" "$2" 2>/dev/null | sed "s/^'//; s/'$//"
+}
+
+save_backup() {
+    mkdir -p "$CONF_DIR"
+    if [ -f "$BACKUP" ]; then
+        return
+    fi
+    {
+        echo "MODE=$(get_val org.gnome.system.proxy mode)"
+        echo "HTTP_HOST=$(get_val org.gnome.system.proxy.http host)"
+        echo "HTTP_PORT=$(get_val org.gnome.system.proxy.http port)"
+        echo "HTTPS_HOST=$(get_val org.gnome.system.proxy.https host)"
+        echo "HTTPS_PORT=$(get_val org.gnome.system.proxy.https port)"
+        echo "FTP_HOST=$(get_val org.gnome.system.proxy.ftp host)"
+        echo "FTP_PORT=$(get_val org.gnome.system.proxy.ftp port)"
+        echo "SOCKS_HOST=$(get_val org.gnome.system.proxy.socks host)"
+        echo "SOCKS_PORT=$(get_val org.gnome.system.proxy.socks port)"
+    } > "$BACKUP"
+    chmod 600 "$BACKUP"
+}
+
+enable_proxy() {
+    require_gsettings
+    port="${1:-$PORT_DEFAULT}"
+    case "$port" in
+        ''|*[!0-9]*) echo "netmode-proxy: port must be a number" >&2; exit 2 ;;
+    esac
+    save_backup
+    gsettings set org.gnome.system.proxy mode 'manual'
+    gsettings set org.gnome.system.proxy.http host '127.0.0.1'
+    gsettings set org.gnome.system.proxy.http port "$port"
+    gsettings set org.gnome.system.proxy.https host '127.0.0.1'
+    gsettings set org.gnome.system.proxy.https port "$port"
+    echo "NetMode proxy enabled for GNOME: 127.0.0.1:$port (HTTP + HTTPS)"
+    echo "Start the engine with: systemctl --user start netmode.service"
+}
+
+restore_proxy() {
+    require_gsettings
+    if [ ! -f "$BACKUP" ]; then
+        echo "netmode-proxy: no saved proxy settings; turning manual proxy off."
+        gsettings set org.gnome.system.proxy mode 'none'
+        return
+    fi
+    # shellcheck disable=SC1090
+    . "$BACKUP"
+    gsettings set org.gnome.system.proxy.http host "${HTTP_HOST:-}"
+    gsettings set org.gnome.system.proxy.http port "${HTTP_PORT:-0}"
+    gsettings set org.gnome.system.proxy.https host "${HTTPS_HOST:-}"
+    gsettings set org.gnome.system.proxy.https port "${HTTPS_PORT:-0}"
+    gsettings set org.gnome.system.proxy.ftp host "${FTP_HOST:-}"
+    gsettings set org.gnome.system.proxy.ftp port "${FTP_PORT:-0}"
+    gsettings set org.gnome.system.proxy.socks host "${SOCKS_HOST:-}"
+    gsettings set org.gnome.system.proxy.socks port "${SOCKS_PORT:-0}"
+    gsettings set org.gnome.system.proxy mode "${MODE:-none}"
+    rm -f "$BACKUP"
+    echo "Previous GNOME proxy settings restored."
+}
+
+status_proxy() {
+    require_gsettings
+    echo "mode: $(get_val org.gnome.system.proxy mode)"
+    echo "http: $(get_val org.gnome.system.proxy.http host):$(get_val org.gnome.system.proxy.http port)"
+    echo "https: $(get_val org.gnome.system.proxy.https host):$(get_val org.gnome.system.proxy.https port)"
+    if [ -f "$BACKUP" ]; then
+        echo "backup: $BACKUP"
+    else
+        echo "backup: none"
+    fi
+}
+
+action="${1:-status}"
+case "$action" in
+    on|start)
+        enable_proxy "${2:-$PORT_DEFAULT}"
+        ;;
+    off|stop|restore)
+        restore_proxy
+        ;;
+    toggle)
+        require_gsettings
+        if [ "$(get_val org.gnome.system.proxy mode)" = "manual" ]; then
+            restore_proxy
+        else
+            enable_proxy "${2:-$PORT_DEFAULT}"
+        fi
+        ;;
+    status)
+        status_proxy
+        ;;
+    *)
+        echo "Usage: netmode-proxy on [port] | off | toggle | status" >&2
+        exit 2
+        ;;
+esac
