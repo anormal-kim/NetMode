@@ -22,7 +22,31 @@ public enum UpdateStatus
     Error,
 }
 
-public sealed record UpdateResult(UpdateStatus Status, string? Latest, string? ReleaseUrl, string? Message, string? SetupUrl = null);
+public sealed record UpdateResult(
+    UpdateStatus Status,
+    string? Latest,
+    string? ReleaseUrl,
+    string? Message,
+    string? SetupUrl = null,
+    string? SetupSha256 = null);
+
+/// <summary>Outcome of downloading (and verifying) the update installer.</summary>
+public enum InstallerDownloadStatus
+{
+    Ok,
+    InvalidUrl,
+    DownloadFailed,
+    TooSmall,
+    MissingExpectedChecksum,
+    ChecksumMismatch,
+}
+
+/// <summary>
+/// Result of <see cref="UpdateService.DownloadInstallerAsync"/>. Path is set
+/// only for Ok; on every failure the partially/fully downloaded file has
+/// already been deleted and must never be executed.
+/// </summary>
+public sealed record InstallerDownloadResult(InstallerDownloadStatus Status, string? Path = null);
 
 /// <summary>
 /// GitHub Releases update check for the WPF app. The only URL it will ever open
@@ -114,8 +138,16 @@ public static class UpdateService
             string? tag = null;
             string? htmlUrl = null;
             string? setupUrl = null;
+            string? setupDigest = null;
+            string? releaseBody = null;
             if (document.RootElement.ValueKind == JsonValueKind.Object)
             {
+                if (document.RootElement.TryGetProperty("body", out JsonElement bodyElement)
+                    && bodyElement.ValueKind == JsonValueKind.String)
+                {
+                    releaseBody = bodyElement.GetString();
+                }
+
                 if (document.RootElement.TryGetProperty("tag_name", out JsonElement tagElement)
                     && tagElement.ValueKind == JsonValueKind.String)
                 {
@@ -150,6 +182,13 @@ public static class UpdateService
                             && IsAllowedDownloadUrl(url))
                         {
                             setupUrl = url;
+                            // GitHub's asset "digest" field is the primary
+                            // trusted checksum ("sha256:<64 hex>"); the
+                            // release body is only a fallback.
+                            setupDigest = asset.TryGetProperty("digest", out JsonElement digestElement)
+                                && digestElement.ValueKind == JsonValueKind.String
+                                ? digestElement.GetString()
+                                : null;
                             break;
                         }
                     }
@@ -163,7 +202,11 @@ public static class UpdateService
 
             if (CompareVersions(tag!, CurrentVersion) > 0)
             {
-                return new UpdateResult(UpdateStatus.Available, tag, htmlUrl, null, setupUrl);
+                // Expected SHA-256 for the installer: asset digest first, then
+                // a checksum line in the release body naming the exact asset.
+                string? expectedSha256 = UpdateIntegrity.ParseAssetDigest(setupDigest)
+                    ?? UpdateIntegrity.ParseChecksumFromReleaseBody(releaseBody, InstallerAssetName);
+                return new UpdateResult(UpdateStatus.Available, tag, htmlUrl, null, setupUrl, expectedSha256);
             }
 
             return new UpdateResult(UpdateStatus.UpToDate, tag, htmlUrl, null);
@@ -294,17 +337,33 @@ public static class UpdateService
     }
 
     /// <summary>
-    /// Downloads the allowlisted installer to the temp folder, verifies it is
-    /// non-empty and returns its path. Returns null on any failure (offline,
-    /// HTTP error, disallowed URL) without touching the user's machine.
+    /// Downloads the allowlisted installer to the temp folder and verifies its
+    /// SHA-256 checksum BEFORE it can be executed. The expected digest must be
+    /// present (from the GitHub release asset digest or release body); when it
+    /// is missing, the download fails, the file is too small or the checksum
+    /// does not match, the downloaded file is deleted and the status explains
+    /// why. Nothing is ever launched from here.
     /// </summary>
-    public static async Task<string?> DownloadInstallerAsync(string? url, CancellationToken cancellationToken = default)
+    public static async Task<InstallerDownloadResult> DownloadInstallerAsync(
+        string? url,
+        string? expectedSha256,
+        CancellationToken cancellationToken = default)
     {
         if (!IsAllowedDownloadUrl(url))
         {
-            return null;
+            return new InstallerDownloadResult(InstallerDownloadStatus.InvalidUrl);
         }
 
+        string? expected = UpdateIntegrity.NormalizeSha256Hex(expectedSha256);
+        if (expected == null)
+        {
+            // No published checksum: refuse to download or run anything.
+            return new InstallerDownloadResult(InstallerDownloadStatus.MissingExpectedChecksum);
+        }
+
+        string target = Path.Combine(
+            Path.GetTempPath(),
+            "NetMode-Setup-" + CurrentVersion.TrimStart('v') + ".exe");
         try
         {
             using var handler = new SocketsHttpHandler
@@ -323,12 +382,9 @@ public static class UpdateService
                 .ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
-                return null;
+                return new InstallerDownloadResult(InstallerDownloadStatus.DownloadFailed);
             }
 
-            string target = Path.Combine(
-                Path.GetTempPath(),
-                "NetMode-Setup-" + CurrentVersion.TrimStart('v') + ".exe");
             await using (Stream input = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
             await using (var output = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None, 81920, true))
             {
@@ -338,15 +394,39 @@ public static class UpdateService
             var info = new FileInfo(target);
             if (!info.Exists || info.Length < 1024 * 1024)
             {
-                try { File.Delete(target); } catch { }
-                return null;
+                TryDeleteFile(target);
+                return new InstallerDownloadResult(InstallerDownloadStatus.TooSmall);
             }
 
-            return target;
+            // Verify the SHA-256 of what was actually written to disk, before
+            // the file is ever handed to the launcher.
+            if (!UpdateIntegrity.VerifyFileSha256(target, expected))
+            {
+                TryDeleteFile(target);
+                return new InstallerDownloadResult(InstallerDownloadStatus.ChecksumMismatch);
+            }
+
+            return new InstallerDownloadResult(InstallerDownloadStatus.Ok, target);
         }
         catch
         {
-            return null;
+            TryDeleteFile(target);
+            return new InstallerDownloadResult(InstallerDownloadStatus.DownloadFailed);
+        }
+    }
+
+    private static void TryDeleteFile(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch
+        {
+            // Best effort: the caller never executes a failed download anyway.
         }
     }
 

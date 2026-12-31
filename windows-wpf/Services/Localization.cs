@@ -192,6 +192,16 @@ public static class Localization
         Add("Saved.", "저장되었습니다.", "保存しました。");
         Add("Saved and applied.", "저장하고 적용했습니다.", "保存して適用しました。");
         Add("Could not start the installer. Opening the release page instead.", "설치 프로그램을 시작하지 못해 릴리스 페이지를 엽니다.", "インストーラーを開始できなかったため、リリースページを開きます。");
+        // v0.5.8: SHA-256 installer verification messages
+        Add("The update could not be verified because no SHA-256 checksum was published for it, so it was not run. Opening the release page instead.",
+            "업데이트 파일의 SHA-256 체크섬이 게시되어 있지 않아 확인할 수 없으므로 실행하지 않았어요. 대신 릴리스 페이지를 엽니다.",
+            "SHA-256 チェックサムが公開されていないため更新ファイルを確認できず、実行しませんでした。代わりにリリースページを開きます。");
+        Add("The update file failed its SHA-256 checksum verification and was deleted. It was not run. Opening the release page instead.",
+            "업데이트 파일이 SHA-256 체크섬 확인을 통과하지 못해 삭제했고 실행하지 않았어요. 대신 릴리스 페이지를 엽니다.",
+            "更新ファイルは SHA-256 チェックサムの検証に失敗したため削除し、実行しませんでした。代わりにリリースページを開きます。");
+        Add("The update download was incomplete or failed, so it was not run. Opening the release page instead.",
+            "업데이트 다운로드가 불완전하거나 실패해서 실행하지 않았어요. 대신 릴리스 페이지를 엽니다.",
+            "更新のダウンロードが不完全か失敗したため実行しませんでした。代わりにリリースページを開きます。");
         Add("A new version of NetMode is available ({0}).\nYou are currently running {1}.\n\nOpen the download page now?",
             "새 NetMode 버전({0})이 있습니다.\n현재 실행 중인 버전은 {1}입니다.\n\n지금 다운로드 페이지를 열까요?",
             "新しいNetMode（{0}）が利用可能です。\n現在実行中のバージョンは{1}です。\n\n今すぐダウンロードページを開きますか？");

@@ -2608,11 +2608,24 @@ public partial class MainWindow : Window
             return;
         }
 
-        string? installer = await UpdateService.DownloadInstallerAsync(result.SetupUrl);
-        if (string.IsNullOrEmpty(installer))
+        InstallerDownloadResult download = await UpdateService.DownloadInstallerAsync(result.SetupUrl, result.SetupSha256);
+        if (download.Status != InstallerDownloadStatus.Ok || string.IsNullOrEmpty(download.Path))
         {
-            // No installer asset on the release (or the download failed): fall
-            // back to opening the allowlisted release page in the browser.
+            // v0.5.8: the installer is only executed after its SHA-256 has been
+            // verified. A missing checksum, incomplete download or checksum
+            // mismatch refuses to run the file (it has been deleted) and
+            // shows a clear message before falling back to the release page.
+            string reason = download.Status switch
+            {
+                InstallerDownloadStatus.MissingExpectedChecksum => Localization.T(
+                    "The update could not be verified because no SHA-256 checksum was published for it, so it was not run. Opening the release page instead."),
+                InstallerDownloadStatus.ChecksumMismatch => Localization.T(
+                    "The update file failed its SHA-256 checksum verification and was deleted. It was not run. Opening the release page instead."),
+                InstallerDownloadStatus.DownloadFailed or InstallerDownloadStatus.TooSmall => Localization.T(
+                    "The update download was incomplete or failed, so it was not run. Opening the release page instead."),
+                _ => Localization.T("Could not start the installer. Opening the release page instead."),
+            };
+            ShowToast(reason);
             if (UpdateService.IsAllowedUrl(result.ReleaseUrl))
             {
                 UpdateService.OpenInBrowser(result.ReleaseUrl!);
@@ -2621,7 +2634,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        LaunchInstallerAndExit(installer);
+        LaunchInstallerAndExit(download.Path!);
     }
 
     private void LaunchInstallerAndExit(string installerPath)
