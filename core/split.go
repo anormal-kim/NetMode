@@ -116,9 +116,11 @@ func SplitHelloWithOptions(hello []byte, opts SplitOptions) ([][]byte, []time.Du
 // pattern: the first cut lands at a random position inside the SNI host name
 // (or the middle third of the record when no SNI is present), the chunk count
 // varies slightly around the configured split size (2-4 chunks for the default
-// two-segment split) and each gap gets a small 0-2 ms random jitter on top of
-// opts.Delay. Every chunk is a slice of the original record, so reassembling
-// them reproduces hello byte for byte.
+// two-segment split) and each gap gets only a tiny sub-millisecond random
+// jitter (0-249 µs, v0.5.8 — previously 0-2 ms) on top of opts.Delay, so the
+// randomized split no longer adds milliseconds of delay per connection. Every
+// chunk is a slice of the original record, so reassembling them reproduces
+// hello byte for byte.
 func SplitHelloRandomized(hello []byte, opts SplitOptions) ([][]byte, []time.Duration) {
 	opts = opts.normalized()
 	n := len(hello)
@@ -157,7 +159,10 @@ func SplitHelloRandomized(hello []byte, opts SplitOptions) ([][]byte, []time.Dur
 	chunks = append(chunks, hello[prev:])
 	delays := make([]time.Duration, len(chunks)-1)
 	for i := range delays {
-		delays[i] = opts.Delay + time.Duration(rand.IntN(3))*time.Millisecond
+		// v0.5.8: keep the timing slightly variable but cut the old 0-2 ms
+		// extra jitter down to 0-249 µs so the randomized split does not add
+		// milliseconds to every connection.
+		delays[i] = opts.Delay + time.Duration(rand.IntN(250))*time.Microsecond
 	}
 	return chunks, delays
 }

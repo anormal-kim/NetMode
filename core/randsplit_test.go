@@ -16,6 +16,7 @@ func TestRandomizedSplitVariesAndReassembles(t *testing.T) {
 
 	layouts := make(map[string]bool)
 	counts := make(map[int]bool)
+	jitterValues := make(map[time.Duration]bool)
 	for run := 0; run < 60; run++ {
 		chunks, delays := SplitHelloRandomized(hello, SplitOptions{Segments: 2, Delay: time.Millisecond, Randomize: true})
 		if len(chunks) < 2 || len(chunks) > 4 {
@@ -33,9 +34,12 @@ func TestRandomizedSplitVariesAndReassembles(t *testing.T) {
 			joined = append(joined, chunk...)
 			sig += strconv.Itoa(len(chunk)) + ","
 			if i > 0 {
-				if delays[i-1] < time.Millisecond || delays[i-1] > 3*time.Millisecond {
-					t.Fatalf("run %d: delay %d = %s, want 1-3 ms (1 ms base + 0-2 ms jitter)", run, i-1, delays[i-1])
+				// v0.5.8: 1 ms base delay + 0-249 µs jitter (the old 0-2 ms
+				// jitter that added up to ~3 ms per connection is gone).
+				if delays[i-1] < time.Millisecond || delays[i-1] >= time.Millisecond+250*time.Microsecond {
+					t.Fatalf("run %d: delay %d = %s, want 1 ms + 0-249 µs jitter", run, i-1, delays[i-1])
 				}
+				jitterValues[delays[i-1]-time.Millisecond] = true
 			}
 		}
 		if !bytes.Equal(joined, hello) {
@@ -53,6 +57,16 @@ func TestRandomizedSplitVariesAndReassembles(t *testing.T) {
 	}
 	if len(counts) < 2 {
 		t.Fatalf("chunk counts never varied: %v", counts)
+	}
+	if len(jitterValues) < 2 {
+		t.Fatalf("timing jitter never varied: %v", jitterValues)
+	}
+	// The old 0-2 ms jitter is gone: no gap may exceed 1.25 ms with the 1 ms
+	// default delay, while the base delay itself is untouched.
+	for d := range jitterValues {
+		if d >= 250*time.Microsecond {
+			t.Fatalf("jitter %s is not sub-millisecond (v0.5.8 caps it at 249 µs)", d)
+		}
 	}
 }
 
