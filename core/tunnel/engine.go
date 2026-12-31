@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/netip"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -30,6 +31,7 @@ const (
 	tunnelNICID         = tcpip.NICID(1)
 	maxTCPInFlight      = 4096
 	tunnelHTTPSPort     = 443
+	dnsOverTLSPort      = 853
 	linkQueueSize       = 1024
 	udpBufferSize       = 65535
 	tunnelIPv4Address   = "10.0.0.254"
@@ -59,6 +61,7 @@ type dialContextFunc func(ctx context.Context, network, address string) (net.Con
 // Engine is NetMode's userspace TUN packet forwarder.
 type Engine struct {
 	cfg         Config
+	dnsAddr     netip.Addr
 	resolver    *core.DoHResolver
 	dialContext dialContextFunc
 	udpDial     dialContextFunc
@@ -95,7 +98,11 @@ func New(cfg Config) (*Engine, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
-	e := &Engine{cfg: cfg}
+	dnsAddr, err := netip.ParseAddr(cfg.DNSAddress)
+	if err != nil || !dnsAddr.Unmap().Is4() {
+		return nil, fmt.Errorf("invalid tunnel DNS address %q", cfg.DNSAddress)
+	}
+	e := &Engine{cfg: cfg, dnsAddr: dnsAddr.Unmap()}
 	bestEffortProtect := cfg.BestEffortProtect
 	if protect := cfg.Protect; protect != nil {
 		// Wrap the callback so every refusal is counted and recorded for the
@@ -431,10 +438,39 @@ func (e *Engine) answerDNSQuery(q udpDNSPacket, query []byte) {
 	e.writeDevice(buildUDPDNSPacket(q, resp))
 }
 
+// isVirtualDNSPort853 reports whether a flow targets port 853 on the tunnel's
+// virtual DNS address (cfg.DNSAddress).
+//
+// Android's opportunistic Private DNS probe sends DNS-over-TLS (TCP/853) and
+// DNS-over-QUIC (UDP/853) probes to the DNS server address advertised by the
+// VPN. Nothing listens on the virtual DNS address, so dialing it out would
+// stall until the upstream dial times out. Rejecting these probes at once lets
+// Android fall back to plain DNS on port 53, which NetMode answers from its
+// cached DoH resolver. Port 853 traffic to any other address (for example
+// 1.1.1.1:853 or dns.google:853 for strict Private DNS hostnames) is left
+// untouched. IPv4-mapped IPv6 addresses are compared after unmapping.
+func (e *Engine) isVirtualDNSPort853(id stack.TransportEndpointID) bool {
+	if id.LocalPort != dnsOverTLSPort {
+		return false
+	}
+	addr, ok := netip.AddrFromSlice(id.LocalAddress.AsSlice())
+	if !ok {
+		return false
+	}
+	return addr.Unmap() == e.dnsAddr
+}
+
 // handleTCP is called by gVisor's TCP forwarder (in its own goroutine) for
 // every incoming SYN.
 func (e *Engine) handleTCP(r *tcp.ForwarderRequest) {
 	id := r.ID()
+	if e.isVirtualDNSPort853(id) {
+		// Complete(true) without CreateEndpoint sends a TCP RST, so the
+		// client gets an immediate connection refused instead of waiting
+		// for a dial timeout. This is an expected probe, not a dial error.
+		r.Complete(true)
+		return
+	}
 	e.tcpFlows.Add(1)
 
 	var wq waiter.Queue
@@ -613,6 +649,11 @@ func (e *Engine) handleUDP(r *udp.ForwarderRequest) bool {
 	id := r.ID()
 	if id.LocalPort == 53 {
 		// DNS packets are intercepted before reaching the netstack.
+		return false
+	}
+	if e.isVirtualDNSPort853(id) {
+		// Drop DNS-over-QUIC probes to the virtual DNS address instead of
+		// dialing out and stalling until timeout.
 		return false
 	}
 	e.udpFlows.Add(1)
