@@ -470,9 +470,9 @@ section[id] { scroll-margin-top: calc(var(--header-h) + 12px); }
 .downloads { background: #fff; padding-top: 78px; padding-bottom: 88px; }
 .download-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 22px;
-  max-width: 1040px;
+  max-width: 1180px;
   margin: 0 auto;
   align-items: stretch;
 }
@@ -511,6 +511,11 @@ section[id] { scroll-margin-top: calc(var(--header-h) + 12px); }
   color: #0A6B3A;
   background: #E9FBF0;
   border-color: rgba(30, 212, 90, .35);
+}
+.platform-pill-linux {
+  color: #5B3E96;
+  background: #F3EEFF;
+  border-color: rgba(120, 80, 200, .25);
 }
 .download-card h3 {
   margin: 20px 0 0;
@@ -562,6 +567,7 @@ section[id] { scroll-margin-top: calc(var(--header-h) + 12px); }
 }
 .download-card .checksum-hash { flex: 1 1 auto; }
 .download-actions { margin-top: 18px; }
+.download-actions .btn + .btn { margin-top: 10px; }
 .btn-block { width: 100%; }
 .download-card .honest-note { margin-top: 16px; }
 .downloads-foot {

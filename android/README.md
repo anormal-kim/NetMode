@@ -2,7 +2,7 @@
 
 Native Android app (Kotlin + AndroidX, `minSdk 26`, `targetSdk 35`) that brings NetMode's three modes — **DoH**, **SNI Split** and **ECH** — to Android phones through a `VpnService`, backed by the same dependency-free Go core (`../core`) that the Windows app uses, bound with `gomobile bind`.
 
-The UI mirrors the desktop app: first-launch **Welcome to Net. MODE** screen, sky-blue main screen with the `NET. Mode` mark, the signature line that morphs from an arch into a flowing mint dashed line, the circular **Connect** button (with haptic feedback), the mode pill (`DoH` / `SNI Split` / `ECH`), the live `00:00:00` timer with a live latency label (`· 42 ms`), and the `home` / `menu` bottom bar over an edge-to-edge transparent system navigation bar that continues the sky-blue gradient with no white stripe. A Quick Settings tile (`NetModeTileService`) and a 2×1 home screen widget (`NetModeWidgetProvider`) show and toggle the connection. Everything is in English and the app stores nothing but its own settings on the device.
+The UI mirrors the desktop app: first-launch **Welcome to Net. MODE** screen, sky-blue main screen with the `NET. Mode` mark, the signature line that morphs from an arch into a flowing mint dashed line, the circular **Connect** button (with haptic feedback), the mode pill (`DoH` / `SNI Split` / `ECH`), the live `00:00:00` timer with a live latency label (`· 42 ms`), and the `home` / `menu` bottom bar over an edge-to-edge transparent system navigation bar that continues the sky-blue gradient with no white stripe. A **Light / Dark / System** theme switch keeps the sky-blue default, adds the sky-night palette, or follows the device setting. The menu is built for everyday users — Theme, updates, About and links up front, with all technical controls in one collapsed **Advanced options** section — and a silent launch-time update check (with an **Auto-check updates on launch** toggle) only speaks up when a newer version exists. A Quick Settings tile (`NetModeTileService`) and a 2×1 home screen widget (`NetModeWidgetProvider`) show and toggle the connection. Everything is in English and the app stores nothing but its own settings on the device.
 
 ---
 
@@ -34,7 +34,7 @@ VpnService.Builder.setHttpProxy(ProxyInfo.buildDirectProxy("127.0.0.1", port))  
 - **Haptics** — the Connect / Disconnect action and mode changes trigger light tactile feedback (`HapticFeedbackConstants.CONFIRM` on API 30+, `VIRTUAL_KEY` fallback).
 - **Clean cleanup** — pressing **Disconnect** (in the app, in the notification, from the tile or widget), revoking the VPN in system settings, choosing another VPN, or swiping the app away from Recents stops the Go engine, closes the TUN file descriptor, removes the notification and resets the state.
 - **Changing mode or settings while connected** restarts the engine in place with the new settings.
-- **No logs, no telemetry.** Settings live in a private `SharedPreferences` file and are excluded from cloud backup and device transfer. The only requests the app itself makes are the GitHub release check when you press **Check for updates** (`https://api.github.com/repos/anormal-kim/NetMode/releases/latest`, user agent `NetMode-Android/<version>`) and the latency probe through the local proxy; a release page is only opened for `https://github.com/anormal-kim/NetMode/...` URLs.
+- **No logs, no telemetry.** Settings live in a private `SharedPreferences` file and are excluded from cloud backup and device transfer. The only requests the app itself makes are the GitHub release check — manual via **Check for updates**, and a silent launch-time check when **Auto-check updates on launch** is on (`https://api.github.com/repos/anormal-kim/NetMode/releases/latest`, user agent `NetMode-Android/<version>`) — and the latency probe through the local proxy; a release page is only opened for `https://github.com/anormal-kim/NetMode/...` URLs.
 
 ---
 
@@ -52,7 +52,7 @@ android/
 │       │   ├── NetModeVpnService.kt     # VpnService + Go engine + persistent foreground notification
 │       │   ├── NetModeTileService.kt    # Quick Settings tile
 │       │   ├── NetModeWidgetProvider.kt # 2x1 home screen widget
-│       │   ├── NetModeConfig.kt         # SharedPreferences settings (mode, DoH URL, split size, port)
+│       │   ├── NetModeConfig.kt         # SharedPreferences settings (mode, theme, DoH URL, split size/delay, port, auto-update)
 │       │   ├── NetModeState.kt          # connection state shared by service and UI
 │       │   ├── SignatureLineView.kt     # arch <-> flowing mint dashed line (560 x 262 geometry)
 │       │   ├── ConnectButtonView.kt     # frosted circle, mint ring, pulse rings, labels
@@ -109,7 +109,7 @@ The debug APK is signed with the standard Android debug key and can be installed
 
 No keystore or password is stored in the repository. Release signing is read only from environment variables (`ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`); when any of them is missing, or the keystore file does not exist, the release variant simply stays unsigned.
 
-The `v0.4.1` release is the first **release-signed** APK, and the latest released `v0.4.2` APK (`versionCode 2`, `versionName 0.4.2`) is signed with the same release key — so v0.4.2 installs in place over v0.4.1. It is signed with **APK Signature Scheme v2** using a 4096-bit RSA key. The self-signed public certificate is:
+The `v0.4.1` release is the first **release-signed** APK, and the latest released `v0.4.3` APK (`versionCode 3`, `versionName 0.4.3`) is signed with the same release key — so v0.4.3 installs in place over v0.4.1 or v0.4.2. It is signed with **APK Signature Scheme v2** using a 4096-bit RSA key. The self-signed public certificate is:
 
 - Distinguished Name: `CN=NetMode, O=NetMode, C=US`
 - SHA-256 fingerprint: `58:06:E8:B6:AA:B5:BF:BA:92:3D:22:1A:C5:24:1D:05:6E:4A:D3:23:D0:DD:43:36:82:3A:E6:AC:7C:1A:1C:77`
@@ -130,6 +130,6 @@ You can check an APK yourself with `apksigner verify --verbose --print-certs Net
 ## Privacy
 
 - No analytics, no crash reporting, no remote logging.
-- Settings (`mode`, `doh_url`, `split_size`, `proxy_port`, `welcome_completed`) are stored in the app's private `SharedPreferences` and excluded from backups.
-- The update check only runs when you press **Check for updates** and sends nothing but the standard GitHub API request with a `NetMode-Android/<version>` user agent.
+- Settings (`mode`, `theme_mode`, `doh_url`, `split_size`, `split_delay_ms`, `proxy_port`, `auto_update_check`, `welcome_completed`) are stored in the app's private `SharedPreferences` and excluded from backups.
+- The update check runs when you press **Check for updates**, and silently at launch when **Auto-check updates on launch** is on (default); it sends nothing but the standard GitHub API request with a `NetMode-Android/<version>` user agent.
 - The latency probe (`https://cp.cloudflare.com/generate_204`) goes through the active local NetMode proxy and sends no identifiers; its result is shown only on screen and never logged or stored.

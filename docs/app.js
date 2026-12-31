@@ -1,8 +1,9 @@
 /* ==========================================================================
    NetMode — official site script
-   - Live GitHub Releases lookup for both platform assets (NetMode-Setup.exe
-     and NetMode.apk) with a static v0.4.2 fallback and /releases/latest links
-   - Copyable SHA-256 checksums, one per platform
+   - Live GitHub Releases lookup for platform assets (NetMode-Setup.exe,
+     NetMode.apk, and the Linux .deb packages) with a static v0.4.3 fallback
+     and /releases/latest links
+   - Copyable SHA-256 checksums, one per asset
    - Header scroll state, scroll-spy, and scroll reveal
    No dependencies. No trackers. No cookies.
    ========================================================================== */
@@ -16,29 +17,43 @@
 
   // Static fallback so the page works offline and when the API is rate-limited.
   const FALLBACK = {
-    version: 'v0.4.2',
-    name: 'NetMode v0.4.2',
-    publishedAt: '2026-12-30T23:29:07Z',
+    version: 'v0.4.3',
+    name: 'NetMode v0.4.3',
+    publishedAt: '2026-12-31T00:26:03Z',
     windows: {
-      size: 50100736,
-      sha256: 'fd0a4464d0b7f7cf5c888bdd9c41a3deba3cdc351ff64feef7570e228c5821f6',
-      url: `https://github.com/${REPO}/releases/download/v0.4.2/NetMode-Setup.exe`,
+      size: 50121750,
+      sha256: '965d998d99e4ca5f981239e34d95266ba1fd0af8e3b400cf75e2a27d81fb885f',
+      url: `https://github.com/${REPO}/releases/download/v0.4.3/NetMode-Setup.exe`,
     },
     android: {
-      size: 17557176,
-      sha256: 'e4f25a754f6d70dd3f3b6ae1fea92d3f450e43b29c35413d4f66f64ad759b395',
-      url: `https://github.com/${REPO}/releases/download/v0.4.2/NetMode.apk`,
+      size: 17629176,
+      sha256: 'c3fba368ff0dcba033c7599504e11fe0eeb0f62bb7e961cd0fca7bc20676b994',
+      url: `https://github.com/${REPO}/releases/download/v0.4.3/NetMode.apk`,
+    },
+    'linux-amd64': {
+      size: 2145544,
+      sha256: 'cf7fed15375af32b733b09d1a944094ee35a93e8437aafe02ffba720e3cde2ac',
+      url: `https://github.com/${REPO}/releases/download/v0.4.3/netmode_0.4.3_amd64.deb`,
+    },
+    'linux-arm64': {
+      size: 1857276,
+      sha256: '22cc048752670e2d8ad5300ba67c40933bb74a96c90ce983cbf440f48a266ac5',
+      url: `https://github.com/${REPO}/releases/download/v0.4.3/netmode_0.4.3_arm64.deb`,
     },
   };
 
-  const PLATFORMS = ['windows', 'android'];
+  const PLATFORMS = ['windows', 'android', 'linux-amd64', 'linux-arm64'];
   const ASSET_PATTERNS = {
     windows: /^NetMode-Setup\.exe$/i,
     android: /^NetMode\.apk$/i,
+    'linux-amd64': /^netmode_.*_amd64\.deb$/i,
+    'linux-arm64': /^netmode_.*_arm64\.deb$/i,
   };
   const ASSET_NAMES = {
     windows: 'NetMode-Setup.exe',
     android: 'NetMode.apk',
+    'linux-amd64': 'netmode amd64 .deb',
+    'linux-arm64': 'netmode arm64 .deb',
   };
 
   const release = {
@@ -47,6 +62,8 @@
     publishedAt: FALLBACK.publishedAt,
     windows: { ...FALLBACK.windows, version: FALLBACK.version },
     android: { ...FALLBACK.android, version: FALLBACK.version },
+    'linux-amd64': { ...FALLBACK['linux-amd64'], version: FALLBACK.version },
+    'linux-arm64': { ...FALLBACK['linux-arm64'], version: FALLBACK.version },
   };
 
   const $ = (sel, root = document) => root.querySelector(sel);
@@ -118,7 +135,9 @@
     const assets = Array.isArray(api.assets) ? api.assets : [];
     const windows = assetFrom(assets, 'windows', tag);
     const android = assetFrom(assets, 'android', tag);
-    if (!windows && !android) return null;
+    const linuxAmd64 = assetFrom(assets, 'linux-amd64', tag);
+    const linuxArm64 = assetFrom(assets, 'linux-arm64', tag);
+    if (!windows && !android && !linuxAmd64 && !linuxArm64) return null;
 
     return {
       version: tag,
@@ -126,6 +145,8 @@
       publishedAt: typeof api.published_at === 'string' ? api.published_at : '',
       windows,
       android,
+      'linux-amd64': linuxAmd64,
+      'linux-arm64': linuxArm64,
     };
   }
 
@@ -237,7 +258,7 @@
         prependReleaseNote(rel);
       }
     } catch (_) {
-      /* Offline or rate-limited — the static v0.4.2 fallback stays in place. */
+      /* Offline or rate-limited — the static v0.4.3 fallback stays in place. */
     } finally {
       clearTimeout(timer);
     }
