@@ -65,23 +65,23 @@
           <h1>Simple network privacy, <span class="hl">one click away.</span></h1>
 
           <p class="hero-sub">
-            A full-device TUN tunnel on Windows, Android and Linux — DNS-over-HTTPS with real-time DNS switching, built-in ad &amp; tracker blocking, randomized TLS SNI Split, and ECH checks — plus automatic system proxy setup on Windows, a VpnService tunnel with per-app Bypass apps (and HTTP proxy fallback) on Android, and a native GTK 3 desktop app with Debian/Ubuntu .deb packages on Linux. Available in English, Korean and Japanese — now with a one-tap Protection self-check, automatic reconnect when your network changes, an in-memory Live stats mini graph and an ad-block allowlist (Allowed sites). Free, open source, zero accounts.
+            A full-device TUN tunnel on Windows, Android and Linux — DNS-over-HTTPS with real-time DNS switching, built-in ad &amp; tracker blocking, randomized TLS SNI Split, and ECH checks — plus automatic system proxy setup on Windows, a VpnService tunnel with per-app Bypass apps (and HTTP proxy fallback) on Android, and a native GTK 3 desktop app with Debian/Ubuntu .deb packages on Linux. Available in English, Korean and Japanese — now with a one-tap Protection self-check, automatic reconnect when your network changes, an in-memory Live stats mini graph, an ad-block allowlist (Allowed sites), deep CNAME cloaking inspection, a Recent blocks log with one-tap Allow, Ads / Tracking / Malware &amp; Scam category switches with My Blocklist, IPv6 fast-fail, crash recovery and an Android battery exemption shortcut. Free, open source, zero accounts.
           </p>
 
           <div class="hero-cta">
-            <a class="btn btn-primary" data-download-windows href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.5/NetMode-Setup.exe">
+            <a class="btn btn-primary" data-download-windows href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.6/NetMode-Setup.exe">
               <span class="btn-ic" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
               </span>
               <span>Download for Windows</span>
             </a>
-            <a class="btn btn-secondary btn-with-ic" data-download-android href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.5/NetMode.apk">
+            <a class="btn btn-secondary btn-with-ic" data-download-android href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.6/NetMode.apk">
               <span class="btn-ic" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
               </span>
               <span>Download for Android</span>
             </a>
-            <a class="btn btn-secondary btn-with-ic" data-download-linux-amd64 href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.5/netmode_0.5.5_amd64.deb">
+            <a class="btn btn-secondary btn-with-ic" data-download-linux-amd64 href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.6/netmode_0.5.6_amd64.deb">
               <span class="btn-ic" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
               </span>
@@ -92,7 +92,7 @@
           <p class="hero-meta">
             <strong>NetMode</strong>
             <span class="dot-sep" aria-hidden="true">·</span>
-            <span data-version>v0.5.5</span>
+            <span data-version>v0.5.6</span>
             <span class="dot-sep" aria-hidden="true">·</span>
             <span>MIT License</span>
             <span class="dot-sep" aria-hidden="true">·</span>
@@ -104,11 +104,11 @@
       </div>
     </section>
 
-    <!-- ============================== Full-device TUN tunnel (v0.5.0, fixes in v0.5.1, v0.5.2 additions, v0.5.3 ad blocking & speed, v0.5.4 self-check & auto-reconnect, v0.5.5 live stats & ad-block allowlist) ============================== -->
+    <!-- ============================== Full-device TUN tunnel (v0.5.0, fixes in v0.5.1, v0.5.2 additions, v0.5.3 ad blocking & speed, v0.5.4 self-check & auto-reconnect, v0.5.5 live stats & ad-block allowlist, v0.5.6 CNAME cloaking, Recent blocks, categories, IPv6 fast-fail & crash recovery) ============================== -->
     <section class="section tunnel-band" id="tunnel">
       <div class="container">
         <div class="section-head reveal">
-          <span class="eyebrow">v0.5.0 tunnel · v0.5.2 privacy · v0.5.3 ad blocking &amp; speed · v0.5.4 self-check &amp; auto-reconnect · v0.5.5 live stats &amp; allowlist</span>
+          <span class="eyebrow">v0.5.0 tunnel · v0.5.2 privacy · v0.5.3 ad blocking &amp; speed · v0.5.4 self-check &amp; auto-reconnect · v0.5.5 live stats &amp; allowlist · v0.5.6 CNAME inspection, categories &amp; crash recovery</span>
           <h2>One tunnel engine. Every flow on the device.</h2>
           <p class="section-sub">A full-device TUN tunnel built on one shared userspace engine (<code>core/tunnel</code>, gVisor netstack, Apache-2.0) — commercial-safe, with zero GPL/AGPL/LGPL/NC dependencies and no logs.</p>
         </div>
@@ -148,13 +148,19 @@
           <li><strong>Auto-reconnect on network switches (v0.5.4)</strong> — when the underlying network changes (Wi-Fi ↔ 5G/LTE on Android, or a new interface on desktop), NetMode drops the stale DNS winner and pooled DoH connections, re-races Cloudflare / Google / Quad9 from scratch and restarts the tunnel core on the live VPN interface if its socket dropped — keeping the VPN interface and notification alive.</li>
           <li><strong>Live stats mini graph (v0.5.5)</strong> — a <strong>Live stats</strong> button and a compact summary row (<code>DNS N · ads N · N ms</code>) show this session's total DNS queries, blocked ads and allowlist exceptions, plus a DNS response-time sparkline and an ads-blocked bar chart (last 2 min) drawn natively on Android Canvas, Windows WPF and Linux GTK 3 Cairo — kept in memory only, with zero browsing history written to disk.</li>
           <li><strong>Ad-block allowlist — Allowed sites (v0.5.5)</strong> — an exception list in Advanced options on Android, Windows and Linux that unblocks any domain and its subdomains (allowing <code>example.com</code> also allows <code>sub.example.com</code>). Changes apply to the running engine immediately with no reconnect — via <code>Mobile.setAdBlockAllowlist</code> on Android and an authenticated loopback control endpoint (<code>X-NetMode-Token</code>) on Windows and Linux — and the list is persisted locally on your device.</li>
+          <li><strong>Deep CNAME cloaking inspection (v0.5.6)</strong> — many trackers hide behind a first-party CNAME: the host you opened looks innocent, but the upstream answer is a CNAME to a tracker domain. NetMode follows the CNAME chain of every DNS answer it resolves and blocks the query when any CNAME target is on the blocklist or <strong>My Blocklist</strong> (on both the wire and JSON DoH paths) — the blocked answer is never cached as real, and an allowed site is never blocked through its CNAME chain. Recent blocks shows the matched target as <code>via CNAME → target</code>.</li>
+          <li><strong>Recent blocks log with one-tap Allow (v0.5.6)</strong> — a <strong>Recent blocks</strong> dialog lists the last <strong>100</strong> blocked queries, newest first: domain, category (Ads / Tracking / Malware &amp; Scam / My Blocklist / CNAME), CNAME target and time. Each row has an <strong>Allow</strong> button that adds the domain to <strong>Allowed sites</strong> and applies it live — no reconnect needed. The ring buffer is kept <strong>in memory only</strong>, never written to disk, and cleared on disconnect.</li>
+          <li><strong>Blocklist categories, My Blocklist &amp; list updates (v0.5.6)</strong> — three <strong>Ads</strong> / <strong>Tracking</strong> / <strong>Malware &amp; Scam</strong> switches pick which built-in lists are enforced (all on by default) and apply immediately; <strong>My Blocklist</strong> is your own custom denylist, always blocked on top of the categories with subdomain matching; <strong>Check blocklist updates</strong> downloads the same four ShadowWhisperer BlockLists raw files (<strong>Unlicense</strong>), validates each file and saves the merged list atomically on the device — offline or on any error the bundled 200,118-domain list keeps working. Android also checks at most once every 24 hours in the background; the CLI exposes <code>--refresh-blocklist</code>. Zero new dependencies and zero GPL/AGPL/LGPL/NC content.</li>
+          <li><strong>IPv6 <code>ENETUNREACH</code> fast-fail (v0.5.6)</strong> — on IPv4-only networks, when an IPv6 dial fails with <code>ENETUNREACH</code> / <code>EHOSTUNREACH</code> the engine marks IPv6 unreachable for <strong>45 seconds</strong> and fails further IPv6 TCP/UDP dials fast without calling the dialer (no more repeated UDP 443 dial errors), answers AAAA with an empty NOERROR while active, leaves IPv4 untouched, and lifts the block on TTL expiry, a successful IPv6 dial or a network change.</li>
+          <li><strong>Crash recovery on Windows and Linux (v0.5.6)</strong> — a <strong>session marker</strong> (<code>session-marker.json</code>) is written atomically before any system change is made and removed on a clean stop. The new CLI flag <strong><code>--recover</code></strong> restores Linux TUN interface, policy rules, routes and <code>resolv.conf</code>, and cleans up Windows Wintun routes, DNS and the marker; the WPF app (startup, disconnect, exit, error) and the Linux GTK 3 app (startup) run it automatically alongside the existing proxy backup restore.</li>
+          <li><strong>Android battery optimization exemption shortcut (v0.5.6)</strong> — a new Advanced options row shows whether NetMode is already exempt (<em>Already unrestricted</em> / <em>Tap to allow background VPN</em>) and opens the system exemption dialog in one tap (falling back to the battery optimization settings screen), refreshing every time the app resumes. Uses the standard <code>REQUEST_IGNORE_BATTERY_OPTIMIZATIONS</code> permission.</li>
           <li><strong>Memory-only counters</strong> — no logs, no telemetry, no packet captures on disk.</li>
           <li><strong>Commercial-safe licenses</strong> — <code>THIRD_PARTY_NOTICES.md</code> lists every component; zero GPL/AGPL/LGPL/NC dependencies.</li>
         </ul>
 
         <div class="honest-note tunnel-honest reveal">
           <span class="honest-label">Honest testing note</span>
-          <p>The tunnel engine is covered by Go unit tests, every build passes CI, and the fallback paths were exercised on real Ubuntu WSL. v0.5.1 fixes the Android/Linux TUN Stop() hang and the Android Private DNS port 853 timeout, and bundles the official <code>wintun.dll</code> 0.14.1 on Windows; v0.5.2 added Android Bypass apps, real-time DNS switching, the randomized TLS split pattern, the stale-while-revalidate DNS cache and DoH prewarm; v0.5.3 adds built-in Ad &amp; tracker blocking, three speed optimizations and English / Korean / Japanese with desktop Advanced options parity; v0.5.4 adds the one-tap Protection self-check, automatic reconnect on network switches and Windows WPF CTA and navigation fixes; v0.5.5 adds the in-memory Live stats mini graph and the ad-block allowlist (Allowed sites) on all three platforms. Post-fix verification on a physical phone and a Windows/Linux TUN device is still in progress. NetMode is not a remote VPN — the tunnel terminates locally and never changes your public IP address.</p>
+          <p>The tunnel engine is covered by Go unit tests, every build passes CI, and the fallback paths were exercised on real Ubuntu WSL. v0.5.1 fixes the Android/Linux TUN Stop() hang and the Android Private DNS port 853 timeout, and bundles the official <code>wintun.dll</code> 0.14.1 on Windows; v0.5.2 added Android Bypass apps, real-time DNS switching, the randomized TLS split pattern, the stale-while-revalidate DNS cache and DoH prewarm; v0.5.3 adds built-in Ad &amp; tracker blocking, three speed optimizations and English / Korean / Japanese with desktop Advanced options parity; v0.5.4 adds the one-tap Protection self-check, automatic reconnect on network switches and Windows WPF CTA and navigation fixes; v0.5.5 adds the in-memory Live stats mini graph and the ad-block allowlist (Allowed sites) on all three platforms; v0.5.6 adds deep CNAME cloaking inspection, the Recent blocks log with one-tap Allow, Ads / Tracking / Malware &amp; Scam category switches with My Blocklist and list updates, IPv6 fast-fail on IPv4-only networks, session-marker crash recovery on Windows and Linux, and the Android battery optimization exemption shortcut. Post-fix verification on a physical phone and a Windows/Linux TUN device is still in progress. NetMode is not a remote VPN — the tunnel terminates locally and never changes your public IP address.</p>
         </div>
       </div>
     </section>
@@ -291,19 +297,19 @@
             </div>
             <h3>NetMode for Windows</h3>
             <p class="download-sub">Native WPF desktop app</p>
-            <p class="download-desc">A self-contained installer with the Go engine bundled inside — the v0.5.5 full-device Wintun tunnel with the official signed <code>wintun.dll</code> 0.14.1 bundled and an in-app Administrator Permission dialog (<strong>Browser only</strong> or <strong>Allow (full protection)</strong>), otherwise automatic fallback to the system proxy; plus automatic Windows system proxy with crash-safe restore, system tray with hide-on-close, welcome screen, Light / Dark / System themes, a collapsed Advanced options drawer, and a launch-time update check. Since v0.5.3: <strong>Ad &amp; tracker blocking</strong> with a live <strong>Blocked: N</strong> counter, <strong>Real-time DNS switching</strong> with a <code>● Live</code> readout, the <strong>Random split pattern</strong> toggle in Advanced options, and an <strong>English / Korean / Japanese</strong> interface with the two-step onboarding and Language picker. Since v0.5.4: the one-tap <strong>Protection self-check</strong>, automatic reconnect when the network changes, a fixed <strong>Continue</strong> button on the language step, and translated <strong>home</strong> / <strong>menu</strong> bottom tabs. New in v0.5.5: the <strong>Live stats</strong> dialog (in-memory DNS / ads / ms sparkline and bar chart) and the <strong>Allowed sites</strong> ad-block allowlist window in Advanced options, applied live without reconnecting.</p>
+            <p class="download-desc">A self-contained installer with the Go engine bundled inside — the v0.5.6 full-device Wintun tunnel with the official signed <code>wintun.dll</code> 0.14.1 bundled and an in-app Administrator Permission dialog (<strong>Browser only</strong> or <strong>Allow (full protection)</strong>), otherwise automatic fallback to the system proxy; plus automatic Windows system proxy with crash-safe restore, system tray with hide-on-close, welcome screen, Light / Dark / System themes, a collapsed Advanced options drawer, and a launch-time update check. Since v0.5.3: <strong>Ad &amp; tracker blocking</strong> with a live <strong>Blocked: N</strong> counter, <strong>Real-time DNS switching</strong> with a <code>● Live</code> readout, the <strong>Random split pattern</strong> toggle in Advanced options, and an <strong>English / Korean / Japanese</strong> interface with the two-step onboarding and Language picker. Since v0.5.4: the one-tap <strong>Protection self-check</strong>, automatic reconnect when the network changes, a fixed <strong>Continue</strong> button on the language step, and translated <strong>home</strong> / <strong>menu</strong> bottom tabs. Since v0.5.5: the <strong>Live stats</strong> dialog (in-memory DNS / ads / ms sparkline and bar chart) and the <strong>Allowed sites</strong> ad-block allowlist window in Advanced options, applied live without reconnecting. New in v0.5.6: the <strong>Recent blocks</strong> window with one-tap <strong>Allow</strong>, the <strong>Ads</strong> / <strong>Tracking</strong> / <strong>Malware &amp; Scam</strong> category switches, <strong>My Blocklist</strong> and <strong>Check blocklist updates</strong> in Advanced options, deep <strong>CNAME cloaking inspection</strong>, and automatic crash recovery (<code>netmode-core --recover</code>) at startup, disconnect, exit and error.</p>
 
             <p class="file-line">
               <code class="file-name">NetMode-Setup.exe</code>
               <span class="dot-sep" aria-hidden="true">·</span>
-              <span data-version-windows>v0.5.5</span>
+              <span data-version-windows>v0.5.6</span>
               <span class="dot-sep" aria-hidden="true">·</span>
-              <span data-size-windows>50.2 MB</span>
+              <span data-size-windows>50.3 MB</span>
             </p>
 
             <div class="checksum" role="group" aria-label="SHA-256 checksum of NetMode-Setup.exe">
               <span class="checksum-label">SHA-256</span>
-              <code class="checksum-hash" data-sha-windows>ece4b590118e8671cf1599860852b7b689116ac886bcf0302a38c71007e38711</code>
+              <code class="checksum-hash" data-sha-windows>538b4f1384b87f271987c2eea67715dc7cb370c455970caa97f8cc5e18b98d87</code>
               <button type="button" class="copy-btn" data-copy="windows" aria-label="Copy SHA-256 checksum of NetMode-Setup.exe">
                 <svg class="ic-copy" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5.5 15.5V6.5A2.5 2.5 0 0 1 8 4h8.5"/></svg>
                 <svg class="ic-check" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.4 4.4L19 7.5"/></svg>
@@ -312,7 +318,7 @@
             </div>
 
             <div class="download-actions">
-              <a class="btn btn-primary btn-block" data-download-windows href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.5/NetMode-Setup.exe">
+              <a class="btn btn-primary btn-block" data-download-windows href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.6/NetMode-Setup.exe">
                 <span class="btn-ic" aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
                 </span>
@@ -335,19 +341,19 @@
             </div>
             <h3>NetMode for Android</h3>
             <p class="download-sub">Native Kotlin app · VpnService</p>
-            <p class="download-desc">The same Go core bound with gomobile, wrapped in a native Android app: a real <code>VpnService</code> full-device TUN tunnel (<code>0.0.0.0/0</code> + <code>::/0</code>, default ON, with automatic fallback to the local HTTP proxy), immediate port 853 rejection so Private DNS falls back to port 53 / cached DoH, background persistence (<code>START_STICKY</code>, <code>stopWithTask="false"</code>, persistent notification), a live tunnel diagnostics readout in Advanced options, a mobile UI, a Quick Settings tile, a 2&times;1 home screen widget, a live latency indicator, Light / Dark / System themes, and the same three modes. Since v0.5.2: <strong>Bypass apps</strong> (per-app split tunneling without <code>QUERY_ALL_PACKAGES</code>), <strong>real-time DNS switching</strong> with a live resolver URL and latency readout (default ON), a <strong>random split pattern</strong> toggle (default ON), the stale-while-revalidate DNS cache and DoH prewarm, plus F-Droid metadata. Since v0.5.3: <strong>Ad &amp; tracker blocking</strong> (default ON) with a live <strong>Blocked: N</strong> counter, the three speed optimizations, and an <strong>English / Korean / Japanese</strong> interface with the two-step onboarding and Language picker. Since v0.5.4: the one-tap <strong>Protection self-check</strong> in the Menu and automatic reconnect on Wi-Fi ↔ mobile data switches (DoH re-raced from scratch, tunnel core restarted on the live VPN interface if its socket dropped). New in v0.5.5: the <strong>Live stats</strong> dialog (session DNS / ads counters, DNS response-time sparkline and blocked-ads bar chart, kept in memory only) and <strong>Allowed sites</strong> (ad-block exceptions that apply immediately without reconnecting).</p>
+            <p class="download-desc">The same Go core bound with gomobile, wrapped in a native Android app: a real <code>VpnService</code> full-device TUN tunnel (<code>0.0.0.0/0</code> + <code>::/0</code>, default ON, with automatic fallback to the local HTTP proxy), immediate port 853 rejection so Private DNS falls back to port 53 / cached DoH, background persistence (<code>START_STICKY</code>, <code>stopWithTask="false"</code>, persistent notification), a live tunnel diagnostics readout in Advanced options, a mobile UI, a Quick Settings tile, a 2&times;1 home screen widget, a live latency indicator, Light / Dark / System themes, and the same three modes. Since v0.5.2: <strong>Bypass apps</strong> (per-app split tunneling without <code>QUERY_ALL_PACKAGES</code>), <strong>real-time DNS switching</strong> with a live resolver URL and latency readout (default ON), a <strong>random split pattern</strong> toggle (default ON), the stale-while-revalidate DNS cache and DoH prewarm, plus F-Droid metadata. Since v0.5.3: <strong>Ad &amp; tracker blocking</strong> (default ON) with a live <strong>Blocked: N</strong> counter, the three speed optimizations, and an <strong>English / Korean / Japanese</strong> interface with the two-step onboarding and Language picker. Since v0.5.4: the one-tap <strong>Protection self-check</strong> in the Menu and automatic reconnect on Wi-Fi ↔ mobile data switches (DoH re-raced from scratch, tunnel core restarted on the live VPN interface if its socket dropped). Since v0.5.5: the <strong>Live stats</strong> dialog (session DNS / ads counters, DNS response-time sparkline and blocked-ads bar chart, kept in memory only) and <strong>Allowed sites</strong> (ad-block exceptions that apply immediately without reconnecting). New in v0.5.6: the <strong>Recent blocks</strong> dialog with one-tap <strong>Allow</strong>, <strong>Ads</strong> / <strong>Tracking</strong> / <strong>Malware &amp; Scam</strong> category switches, <strong>My Blocklist</strong>, <strong>Check blocklist updates</strong> (plus a once-a-day background check), deep <strong>CNAME cloaking inspection</strong>, and the <strong>Battery optimization exemption</strong> shortcut in Advanced options.</p>
 
             <p class="file-line">
               <code class="file-name">NetMode.apk</code>
               <span class="dot-sep" aria-hidden="true">·</span>
-              <span data-version-android>v0.5.5</span>
+              <span data-version-android>v0.5.6</span>
               <span class="dot-sep" aria-hidden="true">·</span>
-              <span data-size-android>25.2 MB</span>
+              <span data-size-android>25.6 MB</span>
             </p>
 
             <div class="checksum" role="group" aria-label="SHA-256 checksum of NetMode.apk">
               <span class="checksum-label">SHA-256</span>
-              <code class="checksum-hash" data-sha-android>a2246e23b85a0f11ba0a5f5da25d06b4b2023fba2cb0018e3a643d2e5b51d326</code>
+              <code class="checksum-hash" data-sha-android>42a0365d92af98e8ef180924d7ccbbea5b2ea1b5bedf2407c2b5ef09d7f1d5f4</code>
               <button type="button" class="copy-btn" data-copy="android" aria-label="Copy SHA-256 checksum of NetMode.apk">
                 <svg class="ic-copy" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5.5 15.5V6.5A2.5 2.5 0 0 1 8 4h8.5"/></svg>
                 <svg class="ic-check" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.4 4.4L19 7.5"/></svg>
@@ -361,7 +367,7 @@
             </div>
 
             <div class="download-actions">
-              <a class="btn btn-primary btn-block" data-download-android href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.5/NetMode.apk">
+              <a class="btn btn-primary btn-block" data-download-android href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.6/NetMode.apk">
                 <span class="btn-ic" aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
                 </span>
@@ -371,7 +377,7 @@
 
             <div class="honest-note">
               <span class="honest-label">Heads-up</span>
-              <p>Release-signed APK (APK Signature Scheme v2, <code>versionCode 11</code>, <code>versionName 0.5.5</code>) — allow &ldquo;Install unknown apps&rdquo; for your browser or file manager. v0.5.5 is signed with the same release key as v0.4.1, v0.4.2, v0.4.3, v0.4.4, v0.5.0, v0.5.1, v0.5.2, v0.5.3 and v0.5.4, so it installs in place as an update over any of them. If you installed the debug-signed v0.4.0 APK, uninstall it once first &mdash; Android will not update across a different signing key. The app installs on Android 8.0+, but the VpnService tunnel needs Android 10+. The full-device tunnel is ON by default and can be turned off in Advanced options to use the system HTTP proxy, where apps that ignore the Android system HTTP proxy bypass NetMode.</p>
+              <p>Release-signed APK (APK Signature Scheme v2, <code>versionCode 12</code>, <code>versionName 0.5.6</code>) — allow &ldquo;Install unknown apps&rdquo; for your browser or file manager. v0.5.6 is signed with the same release key as v0.4.1 through v0.5.5, so it installs in place as an update over any of them. If you installed the debug-signed v0.4.0 APK, uninstall it once first &mdash; Android will not update across a different signing key. The app installs on Android 8.0+, but the VpnService tunnel needs Android 10+. The full-device tunnel is ON by default and can be turned off in Advanced options to use the system HTTP proxy, where apps that ignore the Android system HTTP proxy bypass NetMode.</p>
             </div>
           </article>
 
@@ -384,18 +390,18 @@
             </div>
             <h3>NetMode for Linux</h3>
             <p class="download-sub">Native GTK 3 GUI + Go core · .deb package</p>
-            <p class="download-desc">A native GTK 3 desktop app (<code>netmode-gui</code>) plus the same fast v0.5.5 Go core, packaged for Debian and Ubuntu: a real <code>/dev/net/tun</code> full-device tunnel (<code>--tunnel</code>, switch in Advanced options, default ON, non-blocking descriptor so Disconnect never hangs, automatic fallback to the system proxy), the Administrator Permission dialog (<strong>Browser only</strong> or <strong>Allow (full protection)</strong>), welcome screen, Light / Dark / System themes, animated signature line, the three modes, live timer with milliseconds, collapsed Advanced options and GNOME proxy restore — with the <code>netmode</code> CLI engine, <code>netmode-proxy</code> helper, systemd user service, desktop entry and icon included. Since v0.5.3: <strong>Ad &amp; tracker blocking</strong> with a live <strong>Blocked: N</strong> counter, <strong>Real-time DNS switching</strong> with a <code>● Live</code> readout, the <strong>Random split pattern</strong> toggle, an <strong>English / Korean / Japanese</strong> interface with the two-step onboarding and Language picker, and a responsive two-column / stacked layout that scales instead of stretching when the window is resized. Since v0.5.4: the one-tap <strong>Protection self-check</strong> in the Menu and automatic reconnect when the network interfaces change. New in v0.5.5: the <strong>Live stats</strong> dialog (in-memory counters, DNS response-time sparkline, blocked-ads bar chart) and the <strong>Allowed sites</strong> ad-block allowlist editor in Advanced options.</p>
+            <p class="download-desc">A native GTK 3 desktop app (<code>netmode-gui</code>) plus the same fast v0.5.6 Go core, packaged for Debian and Ubuntu: a real <code>/dev/net/tun</code> full-device tunnel (<code>--tunnel</code>, switch in Advanced options, default ON, non-blocking descriptor so Disconnect never hangs, automatic fallback to the system proxy), the Administrator Permission dialog (<strong>Browser only</strong> or <strong>Allow (full protection)</strong>), welcome screen, Light / Dark / System themes, animated signature line, the three modes, live timer with milliseconds, collapsed Advanced options and GNOME proxy restore — with the <code>netmode</code> CLI engine, <code>netmode-proxy</code> helper, systemd user service, desktop entry and icon included. Since v0.5.3: <strong>Ad &amp; tracker blocking</strong> with a live <strong>Blocked: N</strong> counter, <strong>Real-time DNS switching</strong> with a <code>● Live</code> readout, the <strong>Random split pattern</strong> toggle, an <strong>English / Korean / Japanese</strong> interface with the two-step onboarding and Language picker, and a responsive two-column / stacked layout that scales instead of stretching when the window is resized. Since v0.5.4: the one-tap <strong>Protection self-check</strong> in the Menu and automatic reconnect when the network interfaces change. Since v0.5.5: the <strong>Live stats</strong> dialog (in-memory counters, DNS response-time sparkline, blocked-ads bar chart) and the <strong>Allowed sites</strong> ad-block allowlist editor in Advanced options. New in v0.5.6: the <strong>Recent blocks</strong> dialog with one-tap <strong>Allow</strong>, the <strong>Ads</strong> / <strong>Tracking</strong> / <strong>Malware &amp; Scam</strong> category switches, <strong>My Blocklist</strong> and <strong>Check blocklist updates</strong> editors, deep <strong>CNAME cloaking inspection</strong>, and startup crash recovery (<code>netmode --recover</code>).</p>
 
             <p class="file-line">
-              <code class="file-name">netmode_0.5.5_amd64.deb</code>
+              <code class="file-name">netmode_0.5.6_amd64.deb</code>
               <span class="dot-sep" aria-hidden="true">·</span>
               <span data-size-linux-amd64>4.8 MB</span>
             </p>
 
-            <div class="checksum" role="group" aria-label="SHA-256 checksum of netmode_0.5.5_amd64.deb">
+            <div class="checksum" role="group" aria-label="SHA-256 checksum of netmode_0.5.6_amd64.deb">
               <span class="checksum-label">SHA-256</span>
-              <code class="checksum-hash" data-sha-linux-amd64>33d7477c4aeebe49336737b4a0ce4d7db864cf90456bbf715757587dfa2f6262</code>
-              <button type="button" class="copy-btn" data-copy="linux-amd64" aria-label="Copy SHA-256 checksum of netmode_0.5.5_amd64.deb">
+              <code class="checksum-hash" data-sha-linux-amd64>9e6a38075c8bed1f184631c8193f8ad1ace293fa484a209f74d9fffd6442c97f</code>
+              <button type="button" class="copy-btn" data-copy="linux-amd64" aria-label="Copy SHA-256 checksum of netmode_0.5.6_amd64.deb">
                 <svg class="ic-copy" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5.5 15.5V6.5A2.5 2.5 0 0 1 8 4h8.5"/></svg>
                 <svg class="ic-check" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.4 4.4L19 7.5"/></svg>
                 <span class="copy-label">Copy</span>
@@ -403,15 +409,15 @@
             </div>
 
             <p class="file-line">
-              <code class="file-name">netmode_0.5.5_arm64.deb</code>
+              <code class="file-name">netmode_0.5.6_arm64.deb</code>
               <span class="dot-sep" aria-hidden="true">·</span>
               <span data-size-linux-arm64>4.4 MB</span>
             </p>
 
-            <div class="checksum" role="group" aria-label="SHA-256 checksum of netmode_0.5.5_arm64.deb">
+            <div class="checksum" role="group" aria-label="SHA-256 checksum of netmode_0.5.6_arm64.deb">
               <span class="checksum-label">SHA-256</span>
-              <code class="checksum-hash" data-sha-linux-arm64>ad0eec7a9ea8d09325453792a9dd69cd1e2b87abc849a09ddd475e04313845d0</code>
-              <button type="button" class="copy-btn" data-copy="linux-arm64" aria-label="Copy SHA-256 checksum of netmode_0.5.5_arm64.deb">
+              <code class="checksum-hash" data-sha-linux-arm64>f8f58f8e1a2c9e9acbce2a88f074085280fb85e59042f73409452b3a2e7050c9</code>
+              <button type="button" class="copy-btn" data-copy="linux-arm64" aria-label="Copy SHA-256 checksum of netmode_0.5.6_arm64.deb">
                 <svg class="ic-copy" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5.5 15.5V6.5A2.5 2.5 0 0 1 8 4h8.5"/></svg>
                 <svg class="ic-check" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.4 4.4L19 7.5"/></svg>
                 <span class="copy-label">Copy</span>
@@ -419,13 +425,13 @@
             </div>
 
             <div class="download-actions">
-              <a class="btn btn-primary btn-block" data-download-linux-amd64 href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.5/netmode_0.5.5_amd64.deb">
+              <a class="btn btn-primary btn-block" data-download-linux-amd64 href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.6/netmode_0.5.6_amd64.deb">
                 <span class="btn-ic" aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
                 </span>
                 <span>Download .deb (amd64)</span>
               </a>
-              <a class="btn btn-secondary btn-block btn-with-ic" data-download-linux-arm64 href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.5/netmode_0.5.5_arm64.deb">
+              <a class="btn btn-secondary btn-block btn-with-ic" data-download-linux-arm64 href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.6/netmode_0.5.6_arm64.deb">
                 <span class="btn-ic" aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
                 </span>
@@ -435,7 +441,7 @@
 
             <div class="honest-note">
               <span class="honest-label">Heads-up</span>
-              <p>Install with <code>sudo apt install ./netmode_0.5.5_amd64.deb</code> (or <code>sudo dpkg -i netmode_0.5.5_amd64.deb</code>; use the arm64 package on ARM). The full-device tunnel needs root or <code>CAP_NET_ADMIN</code>, <code>/dev/net/tun</code> and <code>iproute2</code> — run <code>sudo netmode-gui</code> or <code>sudo netmode --tunnel</code> (the GTK 3 app asks with the Administrator Permission dialog); without privileges the GTK 3 app, CLI and GNOME proxy helper fall back to the system proxy, and command-line tools need <code>http_proxy</code>/<code>https_proxy</code> set manually.</p>
+              <p>Install with <code>sudo apt install ./netmode_0.5.6_amd64.deb</code> (or <code>sudo dpkg -i netmode_0.5.6_amd64.deb</code>; use the arm64 package on ARM). The full-device tunnel needs root or <code>CAP_NET_ADMIN</code>, <code>/dev/net/tun</code> and <code>iproute2</code> — run <code>sudo netmode-gui</code> or <code>sudo netmode --tunnel</code> (the GTK 3 app asks with the Administrator Permission dialog); without privileges the GTK 3 app, CLI and GNOME proxy helper fall back to the system proxy, and command-line tools need <code>http_proxy</code>/<code>https_proxy</code> set manually.</p>
             </div>
           </article>
         </div>
@@ -461,21 +467,21 @@
             <span class="step-num" aria-hidden="true">1</span>
             <div class="step-body">
               <h3>Download for your platform</h3>
-              <p><span class="mono-strong">NetMode-Setup.exe</span> for Windows, <span class="mono-strong">NetMode.apk</span> for Android, or the <span class="mono-strong">.deb</span> for Linux · <span data-version>v0.5.5</span></p>
+              <p><span class="mono-strong">NetMode-Setup.exe</span> for Windows, <span class="mono-strong">NetMode.apk</span> for Android, or the <span class="mono-strong">.deb</span> for Linux · <span data-version>v0.5.6</span></p>
               <div class="step-links">
-                <a class="text-link" data-download-windows href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.5/NetMode-Setup.exe">
+                <a class="text-link" data-download-windows href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.6/NetMode-Setup.exe">
                   Windows installer
                   <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14m0 0l-5.5-5.5M19 12l-5.5 5.5"/></svg>
                 </a>
-                <a class="text-link" data-download-android href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.5/NetMode.apk">
+                <a class="text-link" data-download-android href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.6/NetMode.apk">
                   Android APK
                   <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14m0 0l-5.5-5.5M19 12l-5.5 5.5"/></svg>
                 </a>
-                <a class="text-link" data-download-linux-amd64 href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.5/netmode_0.5.5_amd64.deb">
+                <a class="text-link" data-download-linux-amd64 href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.6/netmode_0.5.6_amd64.deb">
                   Linux .deb (amd64)
                   <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14m0 0l-5.5-5.5M19 12l-5.5 5.5"/></svg>
                 </a>
-                <a class="text-link" data-download-linux-arm64 href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.5/netmode_0.5.5_arm64.deb">
+                <a class="text-link" data-download-linux-arm64 href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.6/netmode_0.5.6_arm64.deb">
                   Linux .deb (arm64)
                   <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14m0 0l-5.5-5.5M19 12l-5.5 5.5"/></svg>
                 </a>
@@ -486,14 +492,14 @@
             <span class="step-num" aria-hidden="true">2</span>
             <div class="step-body">
               <h3>Install</h3>
-              <p>On Windows 10 or 11 (64-bit), run the installer — no .NET runtime needed. On Android 10+, allow installation from your browser or file manager, then open the APK. On Debian / Ubuntu, install the package with <code>sudo apt install ./netmode_0.5.5_amd64.deb</code> (or <code>sudo dpkg -i netmode_0.5.5_amd64.deb</code>) and launch NetMode from your applications menu or with <code>netmode-gui</code>.</p>
+              <p>On Windows 10 or 11 (64-bit), run the installer — no .NET runtime needed. On Android 10+, allow installation from your browser or file manager, then open the APK. On Debian / Ubuntu, install the package with <code>sudo apt install ./netmode_0.5.6_amd64.deb</code> (or <code>sudo dpkg -i netmode_0.5.6_amd64.deb</code>) and launch NetMode from your applications menu or with <code>netmode-gui</code>.</p>
             </div>
           </li>
           <li class="step reveal">
             <span class="step-num" aria-hidden="true">3</span>
             <div class="step-body">
               <h3>Press Connect</h3>
-              <p>Open NetMode, pick a mode, hit Connect. Since v0.5.0 NetMode uses the full-device TUN tunnel when it can — on Android by default (with Private DNS falling back smoothly to port 53 / cached DoH since v0.5.1), on Linux with root or <code>CAP_NET_ADMIN</code> (<code>sudo netmode-gui</code>), on Windows with the bundled official signed <code>wintun.dll</code> 0.14.1 and Administrator rights (choose <strong>Allow (full protection)</strong> in the Administrator Permission dialog) — and otherwise falls back automatically to the system proxy: on Windows applied for you, on Android published through VpnService, on Linux through the GNOME proxy helper. v0.5.2 added real-time DNS switching and a randomized TLS split pattern in the shared core, and Android Bypass apps for apps that should connect directly; v0.5.3 adds built-in ad &amp; tracker blocking, three speed optimizations and English / Korean / Japanese with a two-step onboarding; v0.5.4 adds the one-tap Protection self-check (0–100) and automatic reconnect when the network changes; v0.5.5 adds the Live stats mini graph and the Allowed sites ad-block allowlist.</p>
+              <p>Open NetMode, pick a mode, hit Connect. Since v0.5.0 NetMode uses the full-device TUN tunnel when it can — on Android by default (with Private DNS falling back smoothly to port 53 / cached DoH since v0.5.1), on Linux with root or <code>CAP_NET_ADMIN</code> (<code>sudo netmode-gui</code>), on Windows with the bundled official signed <code>wintun.dll</code> 0.14.1 and Administrator rights (choose <strong>Allow (full protection)</strong> in the Administrator Permission dialog) — and otherwise falls back automatically to the system proxy: on Windows applied for you, on Android published through VpnService, on Linux through the GNOME proxy helper. v0.5.2 added real-time DNS switching and a randomized TLS split pattern in the shared core, and Android Bypass apps for apps that should connect directly; v0.5.3 adds built-in ad &amp; tracker blocking, three speed optimizations and English / Korean / Japanese with a two-step onboarding; v0.5.4 adds the one-tap Protection self-check (0–100) and automatic reconnect when the network changes; v0.5.5 adds the Live stats mini graph and the Allowed sites ad-block allowlist; v0.5.6 adds deep CNAME cloaking inspection, the Recent blocks log with one-tap Allow, Ads / Tracking / Malware &amp; Scam category switches, My Blocklist, blocklist updates, IPv6 fast-fail on IPv4-only networks, crash recovery on Windows and Linux, and the Android battery optimization exemption shortcut.</p>
             </div>
           </li>
         </ol>
@@ -591,6 +597,30 @@
           </div>
 
           <ul class="feature-list">
+            <li class="reveal">
+              <span class="check" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M5 12.5l4.4 4.4L19 7.5"/></svg></span>
+              <div><strong>Deep CNAME cloaking inspection (v0.5.6)</strong><span>Many trackers hide behind a first-party CNAME — the host you opened looks innocent, but the upstream DNS answer is a CNAME to a tracker domain. NetMode now follows the CNAME chain of every answer it resolves and blocks the query when any CNAME target matches the blocklist or <strong>My Blocklist</strong> (on the wire-format and JSON DoH paths, in the proxy and TUN engine). The blocked answer is never cached as real, an allowed site is never blocked through its chain, and Recent blocks shows the matched target as <code>via CNAME → target</code>. It inspects DNS answers only — no HTTPS interception.</span></div>
+            </li>
+            <li class="reveal">
+              <span class="check" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M5 12.5l4.4 4.4L19 7.5"/></svg></span>
+              <div><strong>Recent blocks log with one-tap Allow (v0.5.6)</strong><span>A <strong>Recent blocks</strong> dialog lists the last <strong>100</strong> blocked queries, newest first: domain, category (Ads / Tracking / Malware &amp; Scam / My Blocklist / CNAME), CNAME target and time. Every row has an <strong>Allow</strong> button that adds the domain to <strong>Allowed sites</strong> and applies it live — <strong>no reconnect needed</strong>. The ring buffer is kept <strong>in memory only</strong>, never written to disk, and cleared on disconnect.</span></div>
+            </li>
+            <li class="reveal">
+              <span class="check" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M5 12.5l4.4 4.4L19 7.5"/></svg></span>
+              <div><strong>Blocklist categories, My Blocklist &amp; list updates (v0.5.6)</strong><span>Three switches — <strong>Ads</strong>, <strong>Tracking</strong> and <strong>Malware &amp; Scam</strong> — choose which built-in ShadowWhisperer lists are enforced (all on by default; saved as <code>ad_block_categories</code>). <strong>My Blocklist</strong> is your own custom denylist (<code>ad_block_blocklist</code>), always blocked on top of the categories with subdomain matching. <strong>Check blocklist updates</strong> downloads the same four ShadowWhisperer raw files (<strong>Unlicense / public domain</strong>), validates every file and saves the merged list atomically on the device — offline or on any error the bundled 200,118-domain list keeps working. Android also checks at most once every 24 hours in the background; the CLI exposes <code>--refresh-blocklist</code>. Zero new dependencies; no GPL/AGPL/LGPL/NC list or code.</span></div>
+            </li>
+            <li class="reveal">
+              <span class="check" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M5 12.5l4.4 4.4L19 7.5"/></svg></span>
+              <div><strong>IPv6 <code>ENETUNREACH</code> fast-fail (v0.5.6)</strong><span>On IPv4-only networks the TUN engine used to keep dialing IPv6 and logging <em>network is unreachable</em>. Now, when an IPv6 dial fails with <code>ENETUNREACH</code> / <code>EHOSTUNREACH</code>, IPv6 is marked unreachable for <strong>45 seconds</strong>: further IPv6 TCP/UDP dials fail fast without calling the dialer (no repeated UDP 443 dial errors), AAAA queries get an empty NOERROR while active, IPv4 is completely unaffected, and the block lifts on TTL expiry, a successful IPv6 dial or a network change.</span></div>
+            </li>
+            <li class="reveal">
+              <span class="check" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M5 12.5l4.4 4.4L19 7.5"/></svg></span>
+              <div><strong>Crash recovery on Windows and Linux (v0.5.6)</strong><span>A <strong>session marker</strong> (<code>session-marker.json</code>) is written atomically before any system change and removed on a clean stop. The new CLI flag <strong><code>--recover</code></strong> restores the Linux TUN interface, policy rules, routes and <code>resolv.conf</code> from the recorded state, and cleans up Windows Wintun routes, DNS and the marker. The WPF app runs it at startup, disconnect, exit and on error; the Linux GTK 3 app runs it at startup alongside the proxy restore.</span></div>
+            </li>
+            <li class="reveal">
+              <span class="check" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M5 12.5l4.4 4.4L19 7.5"/></svg></span>
+              <div><strong>Android battery optimization exemption shortcut (v0.5.6)</strong><span>A new row in Android Advanced options shows whether NetMode is already exempt (<em>Already unrestricted</em> / <em>Tap to allow background VPN</em>) and opens the system exemption dialog in one tap (falling back to the battery optimization settings screen), refreshing every time the app resumes. It adds the standard <code>REQUEST_IGNORE_BATTERY_OPTIMIZATIONS</code> permission so some phones do not pause the background VPN to save battery.</span></div>
+            </li>
             <li class="reveal">
               <span class="check" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M5 12.5l4.4 4.4L19 7.5"/></svg></span>
               <div><strong>Live stats mini graph (v0.5.5)</strong><span>A <strong>Live stats</strong> button and a compact summary row (<code>DNS N · ads N · N ms</code>) open a dialog with <strong>Total DNS</strong>, <strong>Ads Blocked</strong> and <strong>Allowed Exceptions</strong> counters, a <strong>DNS response time (ms)</strong> sparkline from the last 24 DoH round-trip samples, and an <strong>Ads blocked (last 2 min)</strong> bar chart from 24 five-second buckets. The charts are drawn natively — Android Canvas, Windows WPF <code>DrawingContext</code>, Linux GTK 3 Cairo — and kept <strong>in memory only</strong>: no visited domain is stored and zero browsing history is saved. Fed by <code>core/stats.go</code> through the <code>[NetMode] STATUS</code> JSON, the loopback <code>GET /stats</code> endpoint and Android's <code>Mobile.getStatsJSON()</code>.</span></div>
@@ -726,10 +756,25 @@
         </div>
 
         <div class="release-list" id="release-list">
+          <article class="release reveal" data-release="v0.5.6">
+            <div class="release-meta">
+              <span class="release-tag" data-release-tag>v0.5.6</span>
+              <span class="release-badge" data-latest-badge>Latest</span>
+              <time datetime="2026-12-31">2026-12-31</time>
+            </div>
+            <div class="release-body">
+              <h3>Deep CNAME cloaking inspection, Recent blocks log, blocklist categories, IPv6 fast-fail and crash recovery</h3>
+              <p>A protection and visibility release across the shared Go core and the Windows, Android and Linux builds. Deep CNAME cloaking inspection follows the CNAME chain of every DNS answer NetMode resolves and blocks the query when a hidden CNAME target is on the blocklist or My Blocklist (allowed sites are never blocked through their chain). A Recent blocks dialog lists the last 100 blocked queries — domain, category, CNAME target and time — kept in memory only, with one-tap Allow that adds the domain to Allowed sites and applies live without reconnecting. Three blocklist category switches (Ads, Tracking, Malware &amp; Scam) plus My Blocklist (custom denylist with subdomain matching) apply immediately, and Check blocklist updates refreshes the four ShadowWhisperer BlockLists raw files (Unlicense) atomically, keeping the bundled 200,118-domain list working offline on any error. IPv6 ENETUNREACH fast-fail stops repeated IPv6 dial errors on IPv4-only networks (45-second unreachable window, empty NOERROR for AAAA while active, IPv4 untouched). A session marker plus netmode --recover restores Linux TUN routes / resolv.conf and cleans up Windows Wintun routes and DNS after a crash. Android adds a Battery optimization exemption shortcut in Advanced options, and all new strings are in English, Korean and Japanese. Zero new dependencies; Android versionCode 12 / versionName 0.5.6, same release key as v0.4.1 through v0.5.5; the three modes and the pinned default Cloudflare DoH server are unchanged.</p>
+            </div>
+            <a class="release-link" href="https://github.com/anormal-kim/NetMode/releases/tag/v0.5.6" target="_blank" rel="noopener">
+              <span>Release notes</span>
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14m0 0l-5.5-5.5M19 12l-5.5 5.5"/></svg>
+            </a>
+          </article>
+
           <article class="release reveal" data-release="v0.5.5">
             <div class="release-meta">
               <span class="release-tag" data-release-tag>v0.5.5</span>
-              <span class="release-badge" data-latest-badge>Latest</span>
               <time datetime="2026-12-31">2026-12-31</time>
             </div>
             <div class="release-body">
@@ -959,7 +1004,7 @@
             </summary>
             <div class="faq-answer">
               <p>It is one userspace packet engine (<code>core/tunnel</code>, built on gVisor's Apache-2.0 netstack) shared by all three platforms. It takes IP packets from the operating system's TUN device, answers DNS (UDP/TCP port 53) through NetMode's cached DoH resolver, re-dials TCP flows with the selected mode (DoH dial, SNI Split on TCP 443, ECH advertisement check), and relays other UDP (games, QUIC/HTTP-3, voice) through protected sockets. Only in-memory counters are kept — no logs, no telemetry, nothing written to disk.</p>
-              <p>It is <strong>not a remote VPN</strong>: it terminates locally on your device and does not change your public IP address. If the tunnel cannot start, NetMode falls back automatically to the HTTP proxy mode. v0.5.1 fixes the Android/Linux TUN Stop() hang and the Android Private DNS port 853 timeout, v0.5.2 added Android Bypass apps, real-time DNS switching, the randomized split pattern, the SWR DNS cache and DoH prewarm, and v0.5.3 adds built-in Ad &amp; tracker blocking, three speed optimizations and English / Korean / Japanese with desktop Advanced options parity, v0.5.4 adds the one-tap Protection self-check and auto-reconnect on network switches, and v0.5.5 adds the in-memory Live stats mini graph and the Allowed sites ad-block allowlist on all three platforms; post-fix real-device verification is still in progress.</p>
+              <p>It is <strong>not a remote VPN</strong>: it terminates locally on your device and does not change your public IP address. If the tunnel cannot start, NetMode falls back automatically to the HTTP proxy mode. v0.5.1 fixes the Android/Linux TUN Stop() hang and the Android Private DNS port 853 timeout, v0.5.2 added Android Bypass apps, real-time DNS switching, the randomized split pattern, the SWR DNS cache and DoH prewarm, and v0.5.3 adds built-in Ad &amp; tracker blocking, three speed optimizations and English / Korean / Japanese with desktop Advanced options parity, v0.5.4 adds the one-tap Protection self-check and auto-reconnect on network switches, v0.5.5 adds the in-memory Live stats mini graph and the Allowed sites ad-block allowlist on all three platforms, and v0.5.6 adds deep CNAME cloaking inspection, the Recent blocks log, category switches with My Blocklist and list updates, IPv6 fast-fail on IPv4-only networks, crash recovery and the Android battery exemption shortcut; post-fix real-device verification is still in progress.</p>
               <p>Windows needs Administrator rights; the installer has bundled the official signed <code>wintun.dll</code> 0.14.1 next to <code>NetMode.exe</code> since v0.5.1. Linux needs root or <code>CAP_NET_ADMIN</code> and <code>/dev/net/tun</code>. Every dependency is commercial-safe — see <code>THIRD_PARTY_NOTICES.md</code> (no GPL/AGPL/LGPL/NC).</p>
             </div>
           </details>
@@ -1001,7 +1046,7 @@
             </summary>
             <div class="faq-answer">
               <p>Download <code>NetMode.apk</code> on an Android 10+ device, allow &ldquo;Install unknown apps&rdquo; for your browser or file manager, then open the APK. From v0.4.1 it is release-signed (APK Signature Scheme v2, certificate <code>CN=NetMode, O=NetMode, C=US</code>), so the system will ask you to confirm the install.</p>
-              <p>v0.5.5 uses the same release key as v0.4.1, v0.4.2, v0.4.3, v0.4.4, v0.5.0, v0.5.1, v0.5.2, v0.5.3 and v0.5.4, so it installs in place over any of them — no uninstall needed.</p>
+              <p>v0.5.6 uses the same release key as v0.4.1 through v0.5.5, so it installs in place over any of them — no uninstall needed.</p>
               <p>If you installed the debug-signed v0.4.0 APK, uninstall it once first — Android will not update an app across a different signing key.</p>
               <p>The app installs on Android 8.0+, but the VpnService tunnel needs Android 10 (API 29) or newer — on an older device NetMode tells you when you press Connect. Since v0.5.4 the full-device tunnel is ON by default and can be switched off in Advanced options.</p>
             </div>
@@ -1034,7 +1079,7 @@
               <span class="faq-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M6 9l6 6 6-6"/></svg></span>
             </summary>
             <div class="faq-answer">
-              <p>When <strong>Ad &amp; tracker blocking</strong> is on (the default in Advanced options on Android, Windows and Linux), NetMode checks the domain names it resolves against an embedded blocklist and answers blocked <code>A</code> queries with <code>0.0.0.0</code> and blocked <code>AAAA</code> queries with <code>::</code> (TTL 60). The list is a deduplicated snapshot of the ShadowWhisperer BlockLists Ads, Tracking, Malware and Scam lists — 200,118 unique domains, 1.36 MiB gzipped inside the app, released under The Unlicense (public domain) — matched by NetMode's own MIT-licensed Go engine (<code>core/adblock.go</code>) with no external dependencies. It works offline from the first launch, and a live <strong>Blocked: N</strong> counter shows how many lookups were blocked in the session.</p>
+              <p>When <strong>Ad &amp; tracker blocking</strong> is on (the default in Advanced options on Android, Windows and Linux), NetMode checks the domain names it resolves against an embedded blocklist and answers blocked <code>A</code> queries with <code>0.0.0.0</code> and blocked <code>AAAA</code> queries with <code>::</code> (TTL 60). The list is a deduplicated snapshot of the ShadowWhisperer BlockLists Ads, Tracking, Malware and Scam lists — 200,118 unique domains, 1.36 MiB gzipped inside the app, released under The Unlicense (public domain) — matched by NetMode's own MIT-licensed Go engine (<code>core/adblock.go</code>) with no external dependencies. It works offline from the first launch, and a live <strong>Blocked: N</strong> counter shows how many lookups were blocked in the session. Since v0.5.6 you can pick which categories are enforced (<strong>Ads</strong> / <strong>Tracking</strong> / <strong>Malware &amp; Scam</strong>), add your own domains to <strong>My Blocklist</strong>, refresh the lists from the same Unlicense source, and inspect hidden trackers behind a first-party CNAME with <strong>deep CNAME cloaking inspection</strong>.</p>
               <p>It is domain-level DNS filtering: it does not inspect page content, cannot block ads served from the same domain as the page, and in <strong>Browser only</strong> / system proxy mode a browser that resolves DNS itself is not filtered. Turn the switch off to disable it completely.</p>
             </div>
           </details>
@@ -1056,6 +1101,66 @@
             </summary>
             <div class="faq-answer">
               <p>Allowed sites (under Advanced options on Android, Windows and Linux) is the ad-block allowlist: domains you add are never blocked by ad blocking, so a game or page that breaks under DNS filtering can be fixed site by site. Matching is normalized on the domain boundary, so allowing <code>example.com</code> also allows <code>sub.example.com</code>. Changes apply to the running engine immediately with no reconnect, and the list is saved only on your device. Allowing a site only skips ad blocking — DNS encryption, the tunnel and SNI protection stay on.</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span>What is deep CNAME cloaking inspection (v0.5.6)?</span>
+              <span class="faq-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M6 9l6 6 6-6"/></svg></span>
+            </summary>
+            <div class="faq-answer">
+              <p>Trackers often hide behind a <strong>CNAME</strong>: the page you opened looks like the domain being queried, but the upstream DNS answer is a CNAME pointing at a tracker domain. NetMode now follows the CNAME chain in the DNS answer and blocks the query when any CNAME target is on the blocklist or in <strong>My Blocklist</strong> — on the wire-format and JSON DoH paths and in the proxy and TUN engine. The blocked answer is never cached as a real answer, and a site on the <strong>Allowed sites</strong> list is never blocked through its CNAME chain. Recent blocks shows the matched target as <code>via CNAME → target</code>. It only inspects DNS answers — NetMode does not intercept HTTPS traffic.</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span>What is the Recent blocks log (v0.5.6)?</span>
+              <span class="faq-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M6 9l6 6 6-6"/></svg></span>
+            </summary>
+            <div class="faq-answer">
+              <p>Recent blocks shows the last <strong>100</strong> blocked queries of this session, newest first — the domain, its category (Ads / Tracking / Malware &amp; Scam / My Blocklist / CNAME), the CNAME target when there was one, and the time. Each row has an <strong>Allow</strong> button: one tap adds the domain to <strong>Allowed sites</strong> and applies it to the running engine immediately, with no reconnect. It is kept <strong>in memory only</strong>, never written to disk, and cleared when you disconnect.</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span>What are the blocklist categories, My Blocklist and blocklist updates (v0.5.6)?</span>
+              <span class="faq-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M6 9l6 6 6-6"/></svg></span>
+            </summary>
+            <div class="faq-answer">
+              <p>Three switches — <strong>Ads</strong>, <strong>Tracking</strong> and <strong>Malware &amp; Scam</strong> — pick which built-in ShadowWhisperer lists are enforced (all on by default) and apply immediately and persist locally. <strong>My Blocklist</strong> is your own custom denylist: domains you add are always blocked on top of the categories, subdomains included, applied right away and saved on your device. <strong>Check blocklist updates</strong> downloads the same four ShadowWhisperer BlockLists raw files (Unlicense / public domain) from GitHub, validates each file and saves the merged list atomically on the device — offline or on any error the bundled 200,118-domain list keeps working. Android also does a throttled background check at most once every 24 hours, and the CLI has <code>--refresh-blocklist</code>. No new dependencies; still zero GPL/AGPL/LGPL/NC list or code.</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span>What does IPv6 fast-fail do (v0.5.6)?</span>
+              <span class="faq-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M6 9l6 6 6-6"/></svg></span>
+            </summary>
+            <div class="faq-answer">
+              <p>On IPv4-only networks the TUN engine used to keep dialing IPv6 and logging <em>network is unreachable</em> over and over. Now, when an IPv6 dial fails with <code>ENETUNREACH</code> or <code>EHOSTUNREACH</code>, IPv6 is marked unreachable for <strong>45 seconds</strong>: further IPv6 TCP/UDP dials fail fast without calling the dialer (no repeated UDP 443 dial errors), AAAA queries get an empty NOERROR while the window is active, and IPv4 is completely unaffected. The block lifts automatically on TTL expiry, the first successful IPv6 dial, or a network change — so behavior on real IPv6 networks is unchanged.</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span>What happens if NetMode crashes — is there crash recovery (v0.5.6)?</span>
+              <span class="faq-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M6 9l6 6 6-6"/></svg></span>
+            </summary>
+            <div class="faq-answer">
+              <p>Yes. On Windows and Linux a <strong>session marker</strong> (<code>session-marker.json</code>) is written atomically before any system change and removed on a clean stop. The new CLI flag <code>--recover</code> restores the Linux TUN interface, policy rules, routes and <code>resolv.conf</code> from the recorded state, and cleans up Windows Wintun routes, DNS and the marker. The Windows WPF app runs it at startup, disconnect, exit and on error, and the Linux GTK 3 app runs it at startup — together with the existing proxy backup restore.</p>
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>
+              <span>What is the Android battery optimization exemption shortcut (v0.5.6)?</span>
+              <span class="faq-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M6 9l6 6 6-6"/></svg></span>
+            </summary>
+            <div class="faq-answer">
+              <p>A row under Android <strong>Advanced options</strong> shows whether NetMode is already exempt from battery optimization (<em>Already unrestricted</em> / <em>Tap to allow background VPN</em>) and opens the system exemption dialog in one tap, falling back to the battery optimization settings screen if the dialog cannot open; the status refreshes every time the app resumes. It uses the standard <code>REQUEST_IGNORE_BATTERY_OPTIMIZATIONS</code> permission — some phones pause background VPNs to save battery, and exempting NetMode keeps the connection alive.</p>
             </div>
           </details>
 
@@ -1131,7 +1236,7 @@
               <span class="faq-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M6 9l6 6 6-6"/></svg></span>
             </summary>
             <div class="faq-answer">
-              <p>Linux: yes — the v0.5.5 release includes Debian / Ubuntu <code>.deb</code> packages for amd64 and arm64 with a native GTK 3 desktop app (<code>netmode-gui</code>) that has a Full-device tunnel (TUN) switch, Real-time DNS switching, Random split pattern, Ad &amp; tracker blocking, a Protection self-check (v0.5.4), a Live stats dialog and Allowed sites allowlist editor (v0.5.5), a Language picker (English / Korean / Japanese) and the Administrator Permission dialog, the <code>netmode</code> CLI engine with <code>--tunnel</code> and <code>--adblock</code>, a GNOME proxy toggle helper, a systemd user service template and a desktop entry. The full-device tunnel needs root or <code>CAP_NET_ADMIN</code>, <code>/dev/net/tun</code> and <code>iproute2</code>; without them NetMode falls back to the system proxy.</p>
+              <p>Linux: yes — the v0.5.6 release includes Debian / Ubuntu <code>.deb</code> packages for amd64 and arm64 with a native GTK 3 desktop app (<code>netmode-gui</code>) that has a Full-device tunnel (TUN) switch, Real-time DNS switching, Random split pattern, Ad &amp; tracker blocking, a Protection self-check (v0.5.4), a Live stats dialog and Allowed sites allowlist editor (v0.5.5), a Recent blocks dialog, blocklist category switches, My Blocklist, blocklist update check and startup crash recovery (v0.5.6), a Language picker (English / Korean / Japanese) and the Administrator Permission dialog, the <code>netmode</code> CLI engine with <code>--tunnel</code> and <code>--adblock</code>, a GNOME proxy toggle helper, a systemd user service template and a desktop entry. The full-device tunnel needs root or <code>CAP_NET_ADMIN</code>, <code>/dev/net/tun</code> and <code>iproute2</code>; without them NetMode falls back to the system proxy.</p>
               <p>macOS: no longer — macOS support was sunset after v0.4.3, so v0.4.4 and later ship for Windows, Android and Linux only. The last macOS disk image (<code>NetMode-macOS.dmg</code>) remains preserved in the v0.4.3 release for anyone who still needs it, and is no longer updated.</p>
             </div>
           </details>
@@ -1150,19 +1255,19 @@
           </div>
           <div class="cta-actions">
             <div class="cta-buttons">
-              <a class="btn btn-navy" data-download-windows href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.5/NetMode-Setup.exe">
+              <a class="btn btn-navy" data-download-windows href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.6/NetMode-Setup.exe">
                 <span class="btn-ic btn-ic-mint" aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
                 </span>
                 <span>Download for Windows</span>
               </a>
-              <a class="btn btn-navy" data-download-android href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.5/NetMode.apk">
+              <a class="btn btn-navy" data-download-android href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.6/NetMode.apk">
                 <span class="btn-ic btn-ic-mint" aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
                 </span>
                 <span>Download for Android</span>
               </a>
-              <a class="btn btn-navy" data-download-linux-amd64 href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.5/netmode_0.5.5_amd64.deb">
+              <a class="btn btn-navy" data-download-linux-amd64 href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.6/netmode_0.5.6_amd64.deb">
                 <span class="btn-ic btn-ic-mint" aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
                 </span>
@@ -1178,9 +1283,9 @@
               <span class="dot-sep" aria-hidden="true">·</span>
               <strong>NetMode.apk</strong>
               <span class="dot-sep" aria-hidden="true">·</span>
-              <strong>netmode_0.5.5_amd64.deb</strong>
+              <strong>netmode_0.5.6_amd64.deb</strong>
               <span class="dot-sep" aria-hidden="true">·</span>
-              <span data-version>v0.5.5</span>
+              <span data-version>v0.5.6</span>
             </p>
           </div>
         </div>
