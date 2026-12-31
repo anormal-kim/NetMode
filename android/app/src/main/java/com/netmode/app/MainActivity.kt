@@ -85,12 +85,14 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
     private lateinit var tvUpdateStatus: TextView
     private lateinit var tvVersion: TextView
     private lateinit var switchAutoUpdate: SwitchCompat
+    private lateinit var switchTunnelMode: SwitchCompat
 
     private var menuOpen = false
     private var autoUpdatePromptShown = false
     private var advancedExpanded = false
     private var pendingSplitSize = NetModeConfig.DEFAULT_SPLIT_SIZE
     private var pendingSplitDelayMs = NetModeConfig.DEFAULT_SPLIT_DELAY_MS
+    private var pendingTunnelMode = true
     private var updateBusy = false
     private var pendingConnectRequest = false
     private var latencyActive = false
@@ -119,7 +121,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
             val generation = latencyGeneration
             val port = snapshot.port
             latencyExecutor.execute {
-                val result = measureLatency(port)
+                val result = measureLatency(port, snapshot.fullTunnel)
                 main.post {
                     if (!latencyActive || generation != latencyGeneration) return@post
                     if (NetModeState.snapshot.phase != NetModeState.Phase.CONNECTED) return@post
@@ -263,6 +265,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         tvUpdateStatus = findViewById(R.id.tvUpdateStatus)
         tvVersion = findViewById(R.id.tvVersion)
         switchAutoUpdate = findViewById(R.id.switchAutoUpdate)
+        switchTunnelMode = findViewById(R.id.switchTunnelMode)
     }
 
     @Suppress("DEPRECATION")
@@ -341,6 +344,9 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
                 config.autoUpdateCheck = checked
             }
         }
+        switchTunnelMode.setOnCheckedChangeListener { _, checked ->
+            pendingTunnelMode = checked
+        }
         findViewById<View>(R.id.tvOpenReleases).setOnClickListener { openUrl(UpdateChecker.RELEASES_URL) }
         findViewById<View>(R.id.tvGithub).setOnClickListener { openUrl(UpdateChecker.REPO_URL) }
         findViewById<View>(R.id.btnResetWelcome).setOnClickListener {
@@ -401,7 +407,11 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
                 connectButton.setPhase(ConnectButtonView.Phase.CONNECTING)
                 statusText.text = getString(R.string.status_connecting)
                 detailText.visibility = View.VISIBLE
-                detailText.text = getString(R.string.detail_local_proxy_fmt, snapshot.port)
+                detailText.text = if (snapshot.fullTunnel) {
+                    getString(R.string.detail_full_tunnel)
+                } else {
+                    getString(R.string.detail_local_proxy_fmt, snapshot.port)
+                }
                 connectButton.contentDescription = getString(R.string.cd_connect_button)
                 timerChip.visibility = View.GONE
                 stopTimer()
@@ -412,7 +422,11 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
                 connectButton.setPhase(ConnectButtonView.Phase.CONNECTED)
                 statusText.text = getString(R.string.status_connected_fmt, modeLabel)
                 detailText.visibility = View.VISIBLE
-                detailText.text = getString(R.string.detail_local_proxy_fmt, snapshot.port)
+                detailText.text = when {
+                    snapshot.fullTunnel -> getString(R.string.detail_full_tunnel)
+                    snapshot.fallbackFromTunnel -> getString(R.string.detail_proxy_fallback_fmt, snapshot.port)
+                    else -> getString(R.string.detail_local_proxy_fmt, snapshot.port)
+                }
                 connectButton.contentDescription = getString(R.string.cd_disconnect_button)
                 timerChip.visibility = View.VISIBLE
                 startTimer()
@@ -572,13 +586,17 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
      * proxy) to a lightweight 204 endpoint. Returns milliseconds or null.
      * Nothing is logged or stored.
      */
-    private fun measureLatency(port: Int): Int? {
+    private fun measureLatency(port: Int, fullTunnel: Boolean): Int? {
         var connection: HttpURLConnection? = null
         return try {
-            val proxy = Proxy(Proxy.Type.HTTP, InetSocketAddress("127.0.0.1", port))
             val url = URL(LATENCY_PROBE_URL)
             val started = System.nanoTime()
-            connection = url.openConnection(proxy) as HttpURLConnection
+            connection = if (fullTunnel) {
+                url.openConnection() as HttpURLConnection
+            } else {
+                val proxy = Proxy(Proxy.Type.HTTP, InetSocketAddress("127.0.0.1", port))
+                url.openConnection(proxy) as HttpURLConnection
+            }
             connection.requestMethod = "GET"
             connection.connectTimeout = LATENCY_TIMEOUT_MS
             connection.readTimeout = LATENCY_TIMEOUT_MS
@@ -629,6 +647,8 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         etSplitDelay.setText(config.splitDelayMs.toString())
         etSplitDelay.error = null
         switchAutoUpdate.isChecked = config.autoUpdateCheck
+        pendingTunnelMode = config.tunnelMode
+        switchTunnelMode.isChecked = pendingTunnelMode
         advancedExpanded = false
         applyAdvancedVisibility(animate = false)
         refreshMenuSelection()
@@ -740,12 +760,14 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         val changed = config.dohUrl != dohUrl ||
             config.splitSize != pendingSplitSize ||
             config.splitDelayMs != splitDelay ||
-            config.proxyPort != port
+            config.proxyPort != port ||
+            config.tunnelMode != pendingTunnelMode
 
         config.dohUrl = dohUrl
         config.splitSize = pendingSplitSize
         config.splitDelayMs = splitDelay
         config.proxyPort = port
+        config.tunnelMode = pendingTunnelMode
 
         closeMenu()
         showToast(getString(R.string.toast_settings_saved))

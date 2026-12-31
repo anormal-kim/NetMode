@@ -11,7 +11,8 @@ NetMode's Go core is a self-contained static binary for Linux (`amd64` and
   bundled engine and GNOME proxy helper for you.
 - `/usr/local/bin/netmode` — the NetMode CLI proxy engine
   (`--mode doh|split|ech`, `--listen 127.0.0.1:8080`, `--doh-url`,
-  `--split-size`, `--split-delay-ms`, `--check <domain>`, `--version`, `--help`)
+  `--split-size`, `--split-delay-ms`, `--tunnel`, `--check <domain>`,
+  `--version`, `--help`)
 - `/usr/local/bin/netmode-proxy` — toggles the GNOME desktop HTTP/HTTPS proxy
   to `127.0.0.1:<port>` (`on`/`off`/`toggle`/`status`) and restores the
   previous settings from `~/.config/netmode/proxy-backup`
@@ -30,21 +31,21 @@ logs, no telemetry, no telemetry endpoints.
 ## Build
 
 ```bash
-./linux/build-deb.sh            # netmode_0.4.4_amd64.deb + netmode_0.4.4_arm64.deb
+./linux/build-deb.sh            # netmode_0.5.0_amd64.deb + netmode_0.5.0_arm64.deb
 ./linux/build-deb.sh amd64      # one architecture only
 ```
 
 Output goes to `linux/dist/`. Inspect a package with:
 
 ```bash
-dpkg-deb --info linux/dist/netmode_0.4.4_amd64.deb
-dpkg-deb --contents linux/dist/netmode_0.4.4_amd64.deb
+dpkg-deb --info linux/dist/netmode_0.5.0_amd64.deb
+dpkg-deb --contents linux/dist/netmode_0.5.0_amd64.deb
 ```
 
 ## Install
 
 ```bash
-sudo dpkg -i netmode_0.4.4_amd64.deb     # or arm64 on ARM machines
+sudo dpkg -i netmode_0.5.0_amd64.deb     # or arm64 on ARM machines
 netmode --version
 ```
 
@@ -56,6 +57,16 @@ system install them with:
 ```bash
 sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-cairo
 ```
+
+### WSL (Ubuntu) note
+
+On WSL, make sure the desktop dependencies from the hint above are installed
+(they are recommended by the `.deb` but not pulled in by a minimal WSL image)
+and that WSLg is available for the GTK 3 window. The full-device tunnel also
+needs the `ip` command (`sudo apt install iproute2`) and root or
+`CAP_NET_ADMIN`; without them NetMode falls back to the GNOME/HTTP proxy mode
+and reports that in the status line. Run `sudo netmode-gui` when you want the
+full-device tunnel on WSL, or use `netmode --tunnel` directly from a terminal.
 
 ## Desktop app (GUI)
 
@@ -77,6 +88,16 @@ the signature line above the logo flows as a mint dashed stream.
   **Advanced options**: DoH server URL, SNI split pieces, split delay, local
   port and the GNOME system proxy toggle. Press **Save changes** to apply;
   if you are connected the app reconnects with the new settings.
+- **Full-device tunnel (TUN)** — enabled by default in the collapsed
+  **Advanced options**. The GUI starts `netmode --tunnel`, which opens
+  `/dev/net/tun` (`IFF_TUN | IFF_NO_PI`), hands it to the NetMode userspace
+  engine (all TCP/UDP flows + DNS via cached DoH) and routes the device with
+  policy rules while keeping NetMode's own sockets on the physical interface
+  via `SO_MARK`. It needs root or `CAP_NET_ADMIN`; `/etc/resolv.conf` and the
+  policy rules are saved atomically and restored on disconnect, `SIGINT`,
+  `SIGTERM`, or the next launch after a crash. Without privileges the CLI and
+  GUI automatically fall back to the system HTTP proxy mode and say so in the
+  status line.
 - **System proxy** — when enabled, the app calls
   `netmode-proxy on <port>` on connect and `netmode-proxy off` on disconnect,
   quit, `SIGINT` or `SIGTERM`. A leftover backup in

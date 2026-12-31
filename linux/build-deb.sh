@@ -10,7 +10,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-VERSION="${NETMODE_VERSION:-0.4.4}"
+VERSION="${NETMODE_VERSION:-0.5.0}"
 DIST="$ROOT/linux/dist"
 WORK="$DIST/work"
 
@@ -80,15 +80,16 @@ Architecture: ${ARCH}
 Maintainer: anormal-kim <https://github.com/anormal-kim/NetMode>
 Installed-Size: ${SIZE_KB}
 Depends: libc6
-Recommends: python3, python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, python3-cairo
+Recommends: python3, python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, python3-cairo, iproute2
 Homepage: https://github.com/anormal-kim/NetMode
-Description: Local DNS-over-HTTPS and TLS privacy proxy
- NetMode runs a loopback-only HTTP CONNECT proxy on 127.0.0.1:8080 with
- three modes: doh (DNS-over-HTTPS), split (SNI ClientHello splitting) and
- ech (HTTPS/SVCB ECH advertisement check). This package installs the
- netmode CLI, the native GTK 3 desktop app (netmode-gui), a systemd user
- service template (netmode.service), a GNOME proxy toggle helper
- (netmode-proxy), a desktop entry and icons.
+Description: Local DNS-over-HTTPS, TLS privacy proxy and full-device tunnel
+ NetMode runs a loopback-only HTTP CONNECT proxy on 127.0.0.1:8080 and can
+ also route all device traffic through a full-device TUN tunnel (--tunnel,
+ needs root or CAP_NET_ADMIN) with three modes: doh (DNS-over-HTTPS), split
+ (SNI ClientHello splitting) and ech (HTTPS/SVCB ECH advertisement check).
+ This package installs the netmode CLI, the native GTK 3 desktop app
+ (netmode-gui), a systemd user service template (netmode.service), a GNOME
+ proxy toggle helper (netmode-proxy), a desktop entry and icons.
 EOF
   chmod 0644 "$PKG/DEBIAN/control"
 

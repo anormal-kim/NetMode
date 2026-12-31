@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Security.Principal;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -63,6 +64,8 @@ public partial class MainWindow : Window
     private bool _loadingFields;
     private bool _updateBusy;
     private bool _autoUpdatePrompted;
+    private bool _activeTunnel;
+    private bool _tunnelFallback;
     private int _latencyGeneration;
     private DateTime _connectedAt = DateTime.MinValue;
 
@@ -812,6 +815,59 @@ public partial class MainWindow : Window
         await ConnectAsync();
     }
 
+    /// <summary>
+    /// True when the full-device Wintun tunnel can run: NetMode is elevated
+    /// and the official wintun.dll sits next to NetMode.exe.
+    /// </summary>
+    private static bool TunnelPrerequisitesMet()
+    {
+        if (!File.Exists(System.IO.Path.Combine(AppContext.BaseDirectory, "wintun.dll")))
+        {
+            return false;
+        }
+
+        try
+        {
+            using WindowsIdentity identity = WindowsIdentity.GetCurrent();
+            var principal = new WindowsPrincipal(identity);
+            return principal.IsInRole(WindowsBuiltInRole.Administrator);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Starts the Go core in full-device tunnel mode when requested and
+    /// possible, falling back to the HTTP proxy + system proxy mode otherwise.
+    /// </summary>
+    private async Task<CoreStartResult> StartCoreWithFallbackAsync()
+    {
+        bool wantTunnel = _config.TunnelEnabled;
+        _tunnelFallback = false;
+        if (wantTunnel && !TunnelPrerequisitesMet())
+        {
+            wantTunnel = false;
+            _tunnelFallback = true;
+        }
+
+        CoreStartResult result = await Task.Run(() => _core.Start(_config, _config.ProxyPort, wantTunnel));
+        if (!result.Ok && wantTunnel)
+        {
+            wantTunnel = false;
+            _tunnelFallback = true;
+            result = await Task.Run(() => _core.Start(_config, _config.ProxyPort, false));
+            if (result.Ok)
+            {
+                ShowToast("Full-device tunnel could not start; using the Windows system HTTP proxy mode.");
+            }
+        }
+
+        _activeTunnel = result.Ok && wantTunnel;
+        return result;
+    }
+
     private async Task ConnectAsync()
     {
         _busy = true;
@@ -822,14 +878,14 @@ public partial class MainWindow : Window
             SystemProxyService.Restore();
             SetState(ConnectionState.Connecting);
 
-            CoreStartResult result = await Task.Run(() => _core.Start(_config, _config.ProxyPort));
+            CoreStartResult result = await StartCoreWithFallbackAsync();
             if (!result.Ok)
             {
                 FailConnect(result.Error ?? "Could not start the local proxy.");
                 return;
             }
 
-            if (_config.SystemProxyEnabled)
+            if (!_activeTunnel && _config.SystemProxyEnabled)
             {
                 if (!SystemProxyService.Apply(_config.ProxyPort, out string? proxyError))
                 {
@@ -871,6 +927,7 @@ public partial class MainWindow : Window
             // Ignore.
         }
 
+        _activeTunnel = false;
         SetState(ConnectionState.Disconnected);
         ShowToast(message);
     }
@@ -895,6 +952,8 @@ public partial class MainWindow : Window
             // Ignore.
         }
 
+        _activeTunnel = false;
+        _tunnelFallback = false;
         SetState(ConnectionState.Disconnected);
     }
 
@@ -915,14 +974,14 @@ public partial class MainWindow : Window
             SystemProxyService.Restore();
             SetState(ConnectionState.Connecting);
 
-            CoreStartResult result = await Task.Run(() => _core.Start(_config, _config.ProxyPort));
+            CoreStartResult result = await StartCoreWithFallbackAsync();
             if (!result.Ok)
             {
                 FailConnect(result.Error ?? "Could not restart the local proxy.");
                 return;
             }
 
-            if (_config.SystemProxyEnabled)
+            if (!_activeTunnel && _config.SystemProxyEnabled)
             {
                 if (!SystemProxyService.Apply(_config.ProxyPort, out string? proxyError))
                 {
@@ -965,8 +1024,18 @@ public partial class MainWindow : Window
             StatusText.Text = "Not connected...";
         }
 
-        StatusSubText.Text = "Local proxy \u00B7 127.0.0.1:" + _config.ProxyPort
-            + (connected && SystemProxyService.IsApplied ? " \u00B7 System proxy on" : string.Empty);
+        if (connected && _activeTunnel)
+        {
+            StatusSubText.Text = "Full-device tunnel \u00B7 DNS 10.0.0.2";
+        }
+        else
+        {
+            string detailPrefix = _tunnelFallback
+                ? "System HTTP proxy (full-device tunnel unavailable) \u00B7 127.0.0.1:"
+                : "Local proxy \u00B7 127.0.0.1:";
+            StatusSubText.Text = detailPrefix + _config.ProxyPort
+                + (connected && SystemProxyService.IsApplied ? " \u00B7 System proxy on" : string.Empty);
+        }
         StatusSubText.Opacity = connected ? 1.0 : 0.0;
 
         // ---- Live timer ----
@@ -1477,6 +1546,7 @@ public partial class MainWindow : Window
         SplitSizeBox.Text = _config.SplitSize.ToString();
         SplitDelayBox.Text = _config.SplitDelayMs.ToString();
         PortBox.Text = _config.ProxyPort.ToString();
+        TunnelToggle.IsChecked = _config.TunnelEnabled;
         SystemProxyToggle.IsChecked = _config.SystemProxyEnabled;
         StartMinimizedToggle.IsChecked = _config.StartMinimized;
         AutoUpdateToggle.IsChecked = _config.AutoUpdateCheck;
@@ -1629,6 +1699,7 @@ public partial class MainWindow : Window
             return;
         }
 
+        bool tunnelOn = TunnelToggle.IsChecked == true;
         bool systemProxyOn = SystemProxyToggle.IsChecked == true;
         bool startMinimized = StartMinimizedToggle.IsChecked == true;
 
@@ -1636,6 +1707,7 @@ public partial class MainWindow : Window
             || split != _config.SplitSize
             || splitDelay != _config.SplitDelayMs
             || port != _config.ProxyPort
+            || tunnelOn != _config.TunnelEnabled
             || systemProxyOn != _config.SystemProxyEnabled
             || startMinimized != _config.StartMinimized;
 
@@ -1643,6 +1715,7 @@ public partial class MainWindow : Window
         _config.SplitSize = split;
         _config.SplitDelayMs = splitDelay;
         _config.ProxyPort = port;
+        _config.TunnelEnabled = tunnelOn;
         _config.SystemProxyEnabled = systemProxyOn;
         _config.StartMinimized = startMinimized;
         ConfigService.Save(_config);
@@ -1670,16 +1743,21 @@ public partial class MainWindow : Window
 
         int generation = ++_latencyGeneration;
         int port = _config.ProxyPort;
+        bool tunnelActive = _activeTunnel;
         int? result = await Task.Run(() =>
         {
             try
             {
                 var handler = new HttpClientHandler
                 {
-                    Proxy = new WebProxy("http://127.0.0.1:" + port),
-                    UseProxy = true,
                     AllowAutoRedirect = false,
                 };
+                if (!tunnelActive)
+                {
+                    handler.Proxy = new WebProxy("http://127.0.0.1:" + port);
+                    handler.UseProxy = true;
+                }
+
                 using var client = new HttpClient(handler)
                 {
                     Timeout = TimeSpan.FromSeconds(4),

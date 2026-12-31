@@ -81,7 +81,7 @@ public sealed class CoreProcessService : IDisposable
     /// Starts netmode-core.exe with the selected mode and waits until the local
     /// proxy is listening on 127.0.0.1:&lt;port&gt;.
     /// </summary>
-    public CoreStartResult Start(AppConfig config, int port)
+    public CoreStartResult Start(AppConfig config, int port, bool tunnel = false)
     {
         Stop();
         lock (_gate)
@@ -95,7 +95,7 @@ public sealed class CoreProcessService : IDisposable
             return new CoreStartResult(false, "netmode-core.exe was not found next to NetMode.exe. Reinstall NetMode.");
         }
 
-        if (IsPortListening(port))
+        if (!tunnel && IsPortListening(port))
         {
             return new CoreStartResult(false, $"Port {port} is already in use. Pick another local proxy port in the menu.");
         }
@@ -123,6 +123,13 @@ public sealed class CoreProcessService : IDisposable
             startInfo.ArgumentList.Add("--split-delay-ms");
             startInfo.ArgumentList.Add(config.SplitDelayMs.ToString());
             startInfo.ArgumentList.Add("--no-update-check");
+            if (tunnel)
+            {
+                startInfo.ArgumentList.Add("--tunnel");
+                // Exit with code 3 instead of silently running as a proxy when
+                // wintun.dll is missing or the tunnel setup fails.
+                startInfo.Environment["NETMODE_TUNNEL_STRICT"] = "1";
+            }
 
             var process = new Process
             {
@@ -152,7 +159,7 @@ public sealed class CoreProcessService : IDisposable
                 _process = process;
             }
 
-            DateTime deadline = DateTime.UtcNow + TimeSpan.FromSeconds(8);
+            DateTime deadline = DateTime.UtcNow + TimeSpan.FromSeconds(tunnel ? 1.5 : 8);
             while (DateTime.UtcNow < deadline)
             {
                 bool exited;
@@ -184,7 +191,9 @@ public sealed class CoreProcessService : IDisposable
 
                     string detail = LastLogLine();
                     Stop();
-                    string message = $"The NetMode proxy engine stopped unexpectedly (exit code {exitCode}).";
+                    string message = tunnel
+                        ? $"The NetMode full-device tunnel stopped unexpectedly (exit code {exitCode})."
+                        : $"The NetMode proxy engine stopped unexpectedly (exit code {exitCode}).";
                     if (detail.Length > 0)
                     {
                         message += " " + detail;
@@ -193,12 +202,25 @@ public sealed class CoreProcessService : IDisposable
                     return new CoreStartResult(false, message);
                 }
 
+                if (tunnel)
+                {
+                    // The tunnel has no local listening port; staying alive past
+                    // the adapter setup window means it is running.
+                    Thread.Sleep(70);
+                    continue;
+                }
+
                 if (IsPortListening(port))
                 {
                     return new CoreStartResult(true, null);
                 }
 
                 Thread.Sleep(70);
+            }
+
+            if (tunnel)
+            {
+                return new CoreStartResult(true, null);
             }
 
             Stop();

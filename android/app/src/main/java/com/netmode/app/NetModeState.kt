@@ -17,7 +17,9 @@ object NetModeState {
         val mode: String = NetModeConfig.MODE_DOH,
         val port: Int = NetModeConfig.DEFAULT_PORT,
         val connectedAtElapsed: Long = 0L,
-        val message: String? = null
+        val message: String? = null,
+        val fullTunnel: Boolean = false,
+        val fallbackFromTunnel: Boolean = false
     )
 
     interface Listener {

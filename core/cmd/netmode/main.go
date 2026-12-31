@@ -19,7 +19,7 @@ import (
 	"github.com/anormal-kim/NetMode/core"
 )
 
-const usageText = `NetMode v0.4.4 - mode-selectable network utility (local HTTP CONNECT proxy)
+const usageText = `NetMode v0.5.0 - mode-selectable network utility (local HTTP CONNECT proxy / full-device TUN tunnel)
 
 On Windows, NetMode.exe (the desktop app) launches this proxy engine automatically.
 Run netmode from a console to use the proxy directly with the options below.
@@ -38,6 +38,7 @@ Options:
   --doh-url string         DoH endpoint URL (default "https://cloudflare-dns.com/dns-query")
   --split-size int         Number of TCP segments for the ClientHello, 2-64 (default 2)
   --split-delay-ms int     Delay between split segments in milliseconds (default 1)
+  --tunnel                 Route all device traffic through a full-device TUN tunnel (fallback: HTTP proxy)
   --check string           Inspect DNS (A/AAAA) and HTTPS/ECH support for a domain, then exit
   --headless               Accepted for v0.2 compatibility; the console proxy is always the mode
   --gui                    Accepted for v0.2 compatibility; the desktop UI is now NetMode.exe
@@ -47,6 +48,7 @@ Options:
 
 Examples:
   netmode --mode doh --listen 127.0.0.1:8080
+  sudo netmode --mode doh --tunnel
   netmode --mode split --split-size 2
   netmode --mode ech
   netmode --check example.com
@@ -86,6 +88,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	splitDelayFlag := fs.Int("split-delay-ms", int(core.DefaultSplitDelay/time.Millisecond), "")
 	checkFlag := fs.String("check", "", "")
 	noUpdateCheckFlag := fs.Bool("no-update-check", false, "")
+	tunnelFlag := fs.Bool("tunnel", false, "")
 	headlessFlag := fs.Bool("headless", false, "")
 	guiFlag := fs.Bool("gui", false, "")
 	versionFlag := fs.Bool("version", false, "")
@@ -136,6 +139,18 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 
 	out := &syncWriter{w: stdout}
+
+	if *tunnelFlag {
+		if handled, code := tryRunTunnel(cfg, out); handled {
+			return code
+		}
+		// The Linux GUI sets this when it wants to detect tunnel failure and
+		// switch to HTTP proxy mode itself with a clear status message.
+		if os.Getenv("NETMODE_TUNNEL_STRICT") == "1" {
+			return 3
+		}
+	}
+
 	p, err := core.NewProxy(cfg, log.New(out, "", 0))
 	if err != nil {
 		fmt.Fprintf(stderr, "[NetMode] Proxy configuration error: %v\n", err)

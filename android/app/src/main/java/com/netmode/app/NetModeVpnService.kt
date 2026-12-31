@@ -8,18 +8,22 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
+import android.net.IpPrefix
 import android.net.ProxyInfo
 import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
+import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.netmode.core.mobile.Mobile
 import com.netmode.core.mobile.Protector
+import org.json.JSONObject
 import java.io.FileInputStream
 import java.net.Inet4Address
+import java.net.InetAddress
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -27,24 +31,26 @@ import java.util.concurrent.TimeUnit
 /**
  * Whole-device entry point for NetMode on Android.
  *
- * How the traffic is routed (honest scope):
- *  - The VPN interface exists to advertise NetMode's local HTTP proxy to
- *    Android through [Builder.setHttpProxy] (Android 10 / API 29+).
- *  - Only an unused documentation-range /32 is routed into the TUN device.
- *    No packets are read from or forwarded out of the TUN, so every other
- *    connection keeps using the underlying network directly.
- *  - Apps that follow the system HTTP proxy (browsers, WebView, OkHttp,
- *    HttpURLConnection and most SDKs) send their HTTP/HTTPS traffic to
- *    127.0.0.1:<port>, where the Go core (bundled with gomobile) applies the
- *    selected mode: DoH resolution, TLS ClientHello (SNI) splitting or the
- *    ECH advertisement check.
- *  - The engine's own sockets are protected with [protect] so they always
- *    bypass the VPN interface.
+ * Two data paths are supported and selectable in Advanced options:
+ *
+ *  1. Full-device tunnel (default): a real 0.0.0.0/0 (+ ::/0) TUN interface is
+ *     created with DNS 10.0.0.2 and its file descriptor is handed to the Go
+ *     core's userspace netstack (`core/tunnel`). Every TCP/UDP flow from every
+ *     app enters the TUN; DNS is answered through NetMode's cached DoH engine,
+ *     TCP is re-dialed through protected sockets (with SNI split / ECH checks
+ *     in those modes) and UDP is relayed with idle cleanup. NetMode itself is
+ *     excluded from the VPN and every outbound socket is also passed to
+ *     VpnService.protect.
+ *  2. System HTTP proxy fallback: the original v0.4 behavior. An unused /32 is
+ *     routed into the VPN only to advertise 127.0.0.1:<port> via setHttpProxy.
+ *     Apps that follow the system proxy use it; others bypass it. This path is
+ *     used automatically when the full-device tunnel cannot start.
  */
 class NetModeVpnService : VpnService() {
 
     private var tun: ParcelFileDescriptor? = null
     private var drainThread: Thread? = null
+    private var engineRunning = false
     private val engineWorker = Executors.newSingleThreadExecutor()
     private var connectedSinceWallMs = 0L
     private var lastRepostWallMs = 0L
@@ -74,13 +80,10 @@ class NetModeVpnService : VpnService() {
         val config = NetModeConfig(this)
         val mode = config.mode
         val port = config.proxyPort
-        val dohUrl = config.dohUrl
-        val splitSize = config.splitSize
-        val splitDelayMs = config.splitDelayMs
         connectedSinceWallMs = 0L
 
         // startForeground() must be called promptly after startForegroundService().
-        if (!promoteToForeground(buildNotification(mode, port, connected = false, startWallMs = 0L))) {
+        if (!promoteToForeground(buildNotification(mode, port, connected = false, startWallMs = 0L, fullTunnel = config.tunnelMode))) {
             updateState(
                 NetModeState.Snapshot(
                     phase = NetModeState.Phase.ERROR,
@@ -98,14 +101,114 @@ class NetModeVpnService : VpnService() {
             return
         }
 
-        updateState(NetModeState.Snapshot(NetModeState.Phase.CONNECTING, mode, port))
+        updateState(
+            NetModeState.Snapshot(
+                phase = NetModeState.Phase.CONNECTING,
+                mode = mode,
+                port = port,
+                fullTunnel = config.tunnelMode
+            )
+        )
 
         // Changing settings or the mode while connected restarts in place.
-        if (tun != null || Mobile.isRunning()) {
+        if (tun != null || engineRunning || Mobile.isRunning() || Mobile.isTunnelRunning()) {
             stopEngineBlocking()
             closeTunnel()
         }
 
+        val protector = Protector { descriptor -> protect(descriptor.toInt()) }
+
+        if (config.tunnelMode) {
+            if (startFullTunnel(config, mode, protector)) {
+                markConnected(mode, port, fullTunnel = true, fallbackFromTunnel = false)
+                return
+            }
+            Log.w(TAG, "Full-device tunnel could not start; falling back to the system HTTP proxy mode")
+        }
+
+        if (startProxyTunnel(config, mode, port, protector)) {
+            markConnected(mode, port, fullTunnel = false, fallbackFromTunnel = config.tunnelMode)
+            return
+        }
+        fail(getString(R.string.error_all_modes_failed), mode, port)
+    }
+
+    /** Builds a 0.0.0.0/0 + ::/0 TUN interface and hands its FD to Go. */
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun startFullTunnel(config: NetModeConfig, mode: String, protector: Protector): Boolean {
+        val builder = Builder()
+            .setSession("NetMode")
+            .addAddress(VPN_TUN_ADDRESS, VPN_TUN_PREFIX)
+            .addRoute("0.0.0.0", 0)
+            .addAddress(VPN_TUN_IPV6_ADDRESS, VPN_TUN_IPV6_PREFIX)
+            .addRoute("::", 0)
+            .addDnsServer(VPN_TUN_DNS)
+            .setMtu(VPN_TUN_MTU)
+            .setMetered(false)
+            .setBlocking(true)
+
+        setConfigureIntent(builder)
+
+        // Keep local LAN traffic outside the VPN when possible. 10.0.0.0/24 is
+        // intentionally not excluded because the tunnel's own DNS server
+        // (10.0.0.2) lives there; other private 10/8 destinations still work
+        // through the tunnel because NetMode's upstream sockets are protected.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            for ((address, prefix) in LAN_EXCLUSIONS) {
+                try {
+                    builder.excludeRoute(IpPrefix(InetAddress.getByName(address), prefix))
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Could not exclude LAN route $address/$prefix", t)
+                }
+            }
+        }
+        try {
+            builder.addDisallowedApplication(packageName)
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not exclude NetMode from its own VPN", e)
+        }
+
+        val fd = try {
+            builder.establish()
+        } catch (t: Throwable) {
+            Log.e(TAG, "Full-device VPN establish failed", t)
+            null
+        } ?: return false
+
+        val rawFd = try {
+            fd.detachFd()
+        } catch (t: Throwable) {
+            Log.e(TAG, "Could not detach the TUN descriptor", t)
+            try {
+                fd.close()
+            } catch (_: Throwable) {
+            }
+            return false
+        }
+
+        val cfgJson = JSONObject().apply {
+            put("mode", config.mode)
+            put("doh_url", config.dohUrl)
+            put("split_size", config.splitSize)
+            put("split_delay_ms", config.splitDelayMs)
+            put("mtu", VPN_TUN_MTU)
+            put("dns_address", VPN_TUN_DNS)
+        }.toString()
+
+        return try {
+            Mobile.startTunnel(rawFd.toLong(), cfgJson, protector)
+            engineRunning = true
+            true
+        } catch (t: Throwable) {
+            Log.e(TAG, "NetMode full-device tunnel failed", t)
+            engineRunning = false
+            false
+        }
+    }
+
+    /** The v0.4 system HTTP proxy mode, kept as a rock-solid fallback. */
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun startProxyTunnel(config: NetModeConfig, mode: String, port: Int, protector: Protector): Boolean {
         val builder = Builder()
             .setSession("NetMode")
             .addAddress(VPN_ADDRESS, 32)
@@ -114,18 +217,8 @@ class NetModeVpnService : VpnService() {
             .setMetered(false)
             .setBlocking(true)
             .setHttpProxy(ProxyInfo.buildDirectProxy("127.0.0.1", port))
-        try {
-            builder.setConfigureIntent(
-                PendingIntent.getActivity(
-                    this,
-                    3,
-                    Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-            )
-        } catch (t: Throwable) {
-            Log.w(TAG, "Could not set the VPN configure intent", t)
-        }
+        setConfigureIntent(builder)
+
         // Keep DNS working for any socket bound to the VPN network: advertise
         // the underlying network's resolvers. No DNS traffic enters the TUN.
         for (server in underlyingDnsServers()) {
@@ -146,31 +239,45 @@ class NetModeVpnService : VpnService() {
         } catch (t: Throwable) {
             Log.e(TAG, "VPN establish failed", t)
             null
-        }
-        if (fd == null) {
-            fail(getString(R.string.error_vpn_permission), mode, port)
-            return
-        }
+        } ?: return false
         tun = fd
         startDrain(fd)
 
-        val protector = Protector { descriptor -> protect(descriptor.toInt()) }
-        try {
+        return try {
             Mobile.start(
                 mode,
                 "127.0.0.1:$port",
-                dohUrl,
-                splitSize.toLong(),
-                splitDelayMs.toLong(),
+                config.dohUrl,
+                config.splitSize.toLong(),
+                config.splitDelayMs.toLong(),
                 protector
             )
+            engineRunning = true
+            true
         } catch (t: Throwable) {
             Log.e(TAG, "NetMode engine failed to start", t)
+            engineRunning = false
             closeTunnel()
-            fail(t.message ?: "The NetMode engine could not start.", mode, port)
-            return
+            false
         }
+    }
 
+    private fun setConfigureIntent(builder: Builder) {
+        try {
+            builder.setConfigureIntent(
+                PendingIntent.getActivity(
+                    this,
+                    3,
+                    Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+            )
+        } catch (t: Throwable) {
+            Log.w(TAG, "Could not set the VPN configure intent", t)
+        }
+    }
+
+    private fun markConnected(mode: String, port: Int, fullTunnel: Boolean, fallbackFromTunnel: Boolean) {
         val startWallMs = System.currentTimeMillis()
         connectedSinceWallMs = startWallMs
         updateState(
@@ -178,10 +285,12 @@ class NetModeVpnService : VpnService() {
                 phase = NetModeState.Phase.CONNECTED,
                 mode = mode,
                 port = port,
-                connectedAtElapsed = SystemClock.elapsedRealtime()
+                connectedAtElapsed = SystemClock.elapsedRealtime(),
+                fullTunnel = fullTunnel,
+                fallbackFromTunnel = fallbackFromTunnel
             )
         )
-        notify(buildNotification(mode, port, connected = true, startWallMs = startWallMs))
+        notify(buildNotification(mode, port, connected = true, startWallMs = startWallMs, fullTunnel = fullTunnel))
     }
 
     /**
@@ -190,12 +299,20 @@ class NetModeVpnService : VpnService() {
      * is genuinely still connected, guarded against tight loops.
      */
     private fun repostNotification() {
-        if (connectedSinceWallMs <= 0L || tun == null) return
+        if (connectedSinceWallMs <= 0L || !engineRunning) return
         val now = System.currentTimeMillis()
         if (now - lastRepostWallMs < REPOST_MIN_INTERVAL_MS) return
         lastRepostWallMs = now
         val config = NetModeConfig(this)
-        notify(buildNotification(config.mode, config.proxyPort, connected = true, startWallMs = connectedSinceWallMs))
+        notify(
+            buildNotification(
+                config.mode,
+                config.proxyPort,
+                connected = true,
+                startWallMs = connectedSinceWallMs,
+                fullTunnel = config.tunnelMode
+            )
+        )
     }
 
     private fun fail(message: String, mode: String, port: Int) {
@@ -231,15 +348,21 @@ class NetModeVpnService : VpnService() {
         stopSelf()
     }
 
-    /** Stops the Go engine on a worker thread and waits briefly for it. */
+    /** Stops the Go proxy and/or tunnel engine on a worker thread and waits briefly. */
     private fun stopEngineBlocking() {
+        engineRunning = false
         val latch = CountDownLatch(1)
         try {
             engineWorker.execute {
                 try {
                     Mobile.stop()
                 } catch (t: Throwable) {
-                    Log.w(TAG, "Engine stop failed", t)
+                    Log.w(TAG, "Proxy engine stop failed", t)
+                }
+                try {
+                    Mobile.stopTunnel()
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Tunnel engine stop failed", t)
                 } finally {
                     latch.countDown()
                 }
@@ -260,7 +383,7 @@ class NetModeVpnService : VpnService() {
         tun = null
     }
 
-    /** Reads and discards anything that reaches the TUN so its queue never fills. */
+    /** Reads and discards anything that reaches the proxy-only TUN so its queue never fills. */
     private fun startDrain(pfd: ParcelFileDescriptor) {
         drainThread?.interrupt()
         drainThread = Thread({
@@ -344,7 +467,8 @@ class NetModeVpnService : VpnService() {
         mode: String,
         port: Int,
         connected: Boolean,
-        startWallMs: Long
+        startWallMs: Long,
+        fullTunnel: Boolean
     ): Notification {
         val openIntent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
@@ -368,13 +492,18 @@ class NetModeVpnService : VpnService() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val text = if (fullTunnel) {
+            getString(R.string.notif_text_tunnel_fmt, NetModeConfig.modeLabel(mode))
+        } else {
+            getString(R.string.notif_text_fmt, NetModeConfig.modeLabel(mode), port)
+        }
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_netmode)
             .setColor(0xFF102A7C.toInt())
             .setContentTitle(
                 getString(if (connected) R.string.notif_title_connected else R.string.notif_title_connecting)
             )
-            .setContentText(getString(R.string.notif_text_fmt, NetModeConfig.modeLabel(mode), port))
+            .setContentText(text)
             .setContentIntent(contentIntent)
             .setOngoing(true)
             .setAutoCancel(false)
@@ -409,9 +538,24 @@ class NetModeVpnService : VpnService() {
         private const val STOP_TIMEOUT_SECONDS = 4L
         private const val REPOST_MIN_INTERVAL_MS = 1000L
 
-        // The VPN only advertises the local HTTP proxy. Traffic to this unused
-        // documentation-range /32 (RFC 5737 TEST-NET-2) enters the TUN buffer
-        // and is dropped, so no real traffic is ever captured or forwarded.
+        // Full-device tunnel interface parameters (DNS 10.0.0.2 is intercepted
+        // by the Go userspace DoH engine; gVisor's internal address is 10.0.0.254).
+        private const val VPN_TUN_ADDRESS = "10.0.0.1"
+        private const val VPN_TUN_PREFIX = 24
+        private const val VPN_TUN_IPV6_ADDRESS = "fd00::1"
+        private const val VPN_TUN_IPV6_PREFIX = 64
+        private const val VPN_TUN_DNS = "10.0.0.2"
+        private const val VPN_TUN_MTU = 1500
+
+        private val LAN_EXCLUSIONS = listOf(
+            "192.168.0.0" to 16,
+            "172.16.0.0" to 12,
+            "169.254.0.0" to 16
+        )
+
+        // The system HTTP proxy fallback only advertises the local proxy.
+        // Traffic to this unused documentation-range /32 (RFC 5737 TEST-NET-2)
+        // enters the TUN buffer and is dropped.
         private const val VPN_ADDRESS = "198.51.100.2"
         private const val VPN_ROUTE = "198.51.100.0"
     }

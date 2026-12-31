@@ -43,6 +43,14 @@ class NetModeConfig(context: Context) {
         get() = prefs.getBoolean(KEY_AUTO_UPDATE_CHECK, true)
         set(value) = prefs.edit().putBoolean(KEY_AUTO_UPDATE_CHECK, value).apply()
 
+    /**
+     * True routes all device traffic through NetMode's full-device TUN engine
+     * (default). False keeps the system HTTP proxy fallback.
+     */
+    var tunnelMode: Boolean
+        get() = prefs.getBoolean(KEY_TUNNEL_MODE, true)
+        set(value) = prefs.edit().putBoolean(KEY_TUNNEL_MODE, value).apply()
+
     var welcomeCompleted: Boolean
         get() = prefs.getBoolean(KEY_WELCOME_COMPLETED, false)
         set(value) = prefs.edit().putBoolean(KEY_WELCOME_COMPLETED, value).apply()
@@ -79,6 +87,7 @@ class NetModeConfig(context: Context) {
         private const val KEY_PROXY_PORT = "proxy_port"
         private const val KEY_WELCOME_COMPLETED = "welcome_completed"
         private const val KEY_AUTO_UPDATE_CHECK = "auto_update_check"
+        private const val KEY_TUNNEL_MODE = "tunnel_mode"
 
         fun normalizeMode(raw: String?): String = when (raw?.lowercase()) {
             MODE_SPLIT -> MODE_SPLIT

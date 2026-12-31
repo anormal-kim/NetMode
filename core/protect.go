@@ -9,9 +9,10 @@ import (
 // socket file descriptor.
 var errProtectRejected = errors.New("netmode: socket protection was rejected")
 
-// protectControl adapts a Config.Protect callback to the Control function used
-// by net.Dialer. The callback runs before connect() is called on the socket.
-func protectControl(protect func(fd int) bool) func(network, address string, c syscall.RawConn) error {
+// ProtectControl adapts a protect callback to the Control function used by
+// net.Dialer and net.ListenConfig. The callback runs before connect()/bind()
+// on the socket. A nil callback returns nil so the default dialer is unchanged.
+func ProtectControl(protect func(fd int) bool) func(network, address string, c syscall.RawConn) error {
 	if protect == nil {
 		return nil
 	}
@@ -27,4 +28,9 @@ func protectControl(protect func(fd int) bool) func(network, address string, c s
 		}
 		return nil
 	}
+}
+
+// protectControl is the package-internal name kept for existing callers.
+func protectControl(protect func(fd int) bool) func(network, address string, c syscall.RawConn) error {
+	return ProtectControl(protect)
 }

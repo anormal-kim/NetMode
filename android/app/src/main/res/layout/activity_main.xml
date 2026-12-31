@@ -707,6 +707,24 @@
                             android:textSize="12sp"
                             android:textStyle="bold" />
 
+                        <androidx.appcompat.widget.SwitchCompat
+                            android:id="@+id/switchTunnelMode"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:minHeight="44dp"
+                            android:text="@string/label_tunnel_mode"
+                            android:textColor="@color/navy_ink"
+                            android:textSize="14.5sp" />
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/help_tunnel_mode"
+                            android:textColor="@color/muted"
+                            android:textSize="13sp" />
+
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"

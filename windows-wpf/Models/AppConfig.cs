@@ -49,8 +49,17 @@ public sealed class AppConfig
     public bool WelcomeCompleted { get; set; }
 
     /// <summary>
+    /// When ON (the default), Connect routes all device traffic through the
+    /// full-device Wintun tunnel (requires Administrator and wintun.dll next
+    /// to NetMode.exe; falls back to the system HTTP proxy otherwise).
+    /// </summary>
+    [JsonPropertyName("tunnel_enabled")]
+    public bool TunnelEnabled { get; set; } = true;
+
+    /// <summary>
     /// When ON (the default), Connect points the Windows system proxy at
     /// 127.0.0.1:&lt;port&gt; so browsers and WinINET-aware apps use NetMode.
+    /// Used when the full-device tunnel is off or unavailable.
     /// </summary>
     [JsonPropertyName("system_proxy_enabled")]
     public bool SystemProxyEnabled { get; set; } = true;

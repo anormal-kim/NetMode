@@ -10,13 +10,16 @@ package mobile
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
+	"os"
 	"sync"
 	"time"
 
 	"github.com/anormal-kim/NetMode/core"
+	"github.com/anormal-kim/NetMode/core/tunnel"
 )
 
 // Protector receives the file descriptor of every outbound socket the engine
@@ -31,7 +34,23 @@ var (
 	cancel  context.CancelFunc
 	done    chan struct{}
 	running bool
+
+	tunnelMu      sync.Mutex
+	tunnelEngine  *tunnel.Engine
+	tunnelRunning bool
 )
+
+// tunnelConfigJSON is the JSON configuration passed from Kotlin to
+// StartTunnel. Field names mirror core/tunnel.Config.
+type tunnelConfigJSON struct {
+	Mode             string `json:"mode"`
+	DoHURL           string `json:"doh_url"`
+	SplitSize        int    `json:"split_size"`
+	SplitDelayMs     int    `json:"split_delay_ms"`
+	MTU              int    `json:"mtu"`
+	DNSAddress       string `json:"dns_address"`
+	UDPIdleTimeoutMs int    `json:"udp_idle_timeout_ms"`
+}
 
 // Version returns the NetMode core version string.
 func Version() string {
@@ -130,4 +149,126 @@ func IsRunning() bool {
 	mu.Lock()
 	defer mu.Unlock()
 	return running
+}
+
+// StartTunnel starts NetMode's full-device userspace tunnel on an Android
+// VpnService TUN file descriptor (0.0.0.0/0 with DNS 10.0.0.2). The engine takes
+// ownership of fd and closes it when StopTunnel is called. Every outbound
+// socket is passed to protector (VpnService.protect) before it connects.
+func StartTunnel(fd int, cfgJson string, protector Protector) error {
+	if fd < 0 {
+		return errors.New("invalid TUN file descriptor")
+	}
+	// The engine takes ownership of fd immediately so every error path below
+	// closes the descriptor before returning to Kotlin.
+	file := os.NewFile(uintptr(fd), "netmode-tun")
+	if file == nil {
+		return errors.New("invalid TUN file descriptor")
+	}
+	var raw tunnelConfigJSON
+	if cfgJson != "" {
+		if err := json.Unmarshal([]byte(cfgJson), &raw); err != nil {
+			_ = file.Close()
+			return fmt.Errorf("invalid tunnel config: %w", err)
+		}
+	}
+	cfg := tunnel.DefaultConfig()
+	if raw.Mode != "" {
+		mode, err := core.ParseMode(raw.Mode)
+		if err != nil {
+			_ = file.Close()
+			return err
+		}
+		cfg.Mode = mode
+	}
+	if raw.DoHURL != "" {
+		cfg.DoHURL = raw.DoHURL
+	}
+	if raw.SplitSize != 0 {
+		cfg.SplitSize = raw.SplitSize
+	}
+	if raw.SplitDelayMs != 0 {
+		cfg.SplitDelay = time.Duration(raw.SplitDelayMs) * time.Millisecond
+	}
+	if raw.MTU != 0 {
+		cfg.MTU = raw.MTU
+	}
+	if raw.DNSAddress != "" {
+		cfg.DNSAddress = raw.DNSAddress
+	}
+	if raw.UDPIdleTimeoutMs > 0 {
+		cfg.UDPIdleTimeout = time.Duration(raw.UDPIdleTimeoutMs) * time.Millisecond
+	}
+	cfg.Normalize()
+	if protector != nil {
+		cfg.Protect = protector.Protect
+	}
+	if err := cfg.Validate(); err != nil {
+		_ = file.Close()
+		return err
+	}
+
+	tunnelMu.Lock()
+	defer tunnelMu.Unlock()
+	if tunnelRunning {
+		_ = file.Close()
+		return errors.New("NetMode tunnel is already running")
+	}
+
+	engine, err := tunnel.New(cfg)
+	if err != nil {
+		_ = file.Close()
+		return err
+	}
+	dev := tunnel.NewFDDevice(file)
+	if err := engine.Start(dev); err != nil {
+		_ = dev.Close()
+		return err
+	}
+	tunnelEngine = engine
+	tunnelRunning = true
+	return nil
+}
+
+// StopTunnel stops the full-device tunnel and closes its TUN descriptor. It is
+// safe to call when no tunnel is running.
+func StopTunnel() {
+	tunnelMu.Lock()
+	if !tunnelRunning {
+		tunnelMu.Unlock()
+		return
+	}
+	engine := tunnelEngine
+	tunnelEngine = nil
+	tunnelRunning = false
+	tunnelMu.Unlock()
+
+	if engine != nil {
+		_ = engine.Stop()
+	}
+}
+
+// IsTunnelRunning reports whether the full-device tunnel is currently active.
+func IsTunnelRunning() bool {
+	tunnelMu.Lock()
+	defer tunnelMu.Unlock()
+	return tunnelRunning
+}
+
+// TunnelStats returns the in-memory tunnel counters as a JSON object with
+// dns_queries, tcp_flows and udp_flows. Nothing is logged or persisted.
+func TunnelStats() string {
+	tunnelMu.Lock()
+	engine := tunnelEngine
+	running := tunnelRunning
+	tunnelMu.Unlock()
+	var stats tunnel.Stats
+	if running && engine != nil {
+		stats = engine.Stats()
+	}
+	out, err := json.Marshal(stats)
+	if err != nil {
+		return `{"dns_queries":0,"tcp_flows":0,"udp_flows":0}`
+	}
+	return string(out)
 }

@@ -13,6 +13,8 @@
     <string name="status_connecting">Connecting...</string>
     <string name="status_connected_fmt">Connected · %1$s</string>
     <string name="detail_local_proxy_fmt">Local proxy · 127.0.0.1:%1$d</string>
+    <string name="detail_proxy_fallback_fmt">System HTTP proxy (full-device tunnel unavailable) · 127.0.0.1:%1$d</string>
+    <string name="detail_full_tunnel">Full-device tunnel · DNS 10.0.0.2</string>
     <string name="detail_idle_fmt">Local proxy · 127.0.0.1:%1$d</string>
     <string name="btn_connect">Connect</string>
     <string name="btn_connecting">Connecting...</string>
@@ -45,11 +47,13 @@
     <string name="theme_system">System</string>
     <string name="help_theme">Light keeps the classic sky-blue look. Dark uses a calm sky-night palette. System follows your device setting.</string>
     <string name="advanced_title">Advanced options</string>
-    <string name="advanced_summary">Custom DNS server, split pieces, local port, and diagnostics</string>
+    <string name="advanced_summary">Tunnel or proxy mode, custom DNS server, split pieces, local port, and diagnostics</string>
     <string name="cd_advanced_toggle">Show or hide advanced options</string>
     <string name="section_advanced">ADVANCED</string>
     <string name="section_local_proxy">LOCAL PROXY</string>
     <string name="label_default_mode">Default mode</string>
+    <string name="label_tunnel_mode">Full-device tunnel</string>
+    <string name="help_tunnel_mode">On: every app, game and QUIC flow goes through the VPN TUN engine with private DoH DNS. Off: system HTTP proxy only (apps that ignore the proxy connect directly). Falls back automatically to the proxy if the tunnel cannot start.</string>
     <string name="label_doh_url">DoH server URL</string>
     <string name="hint_doh_url">https://cloudflare-dns.com/dns-query</string>
     <string name="help_doh_url">The DNS-over-HTTPS server used to look up website addresses. The default works everywhere.</string>
@@ -64,7 +68,7 @@
     <string name="hint_proxy_port">8080</string>
     <string name="help_proxy_port">Listens on 127.0.0.1 only. The VPN tells apps to use 127.0.0.1 : &lt;port&gt; as their HTTP proxy (1024–65535).</string>
     <string name="note_loopback">Loopback only — the proxy listens on 127.0.0.1 and is never exposed to your local network.</string>
-    <string name="note_android_scope">Android routes apps that follow the system HTTP proxy (browsers, WebView, OkHttp and other proxy-aware apps) through this VPN. Apps that ignore the system proxy connect directly; no raw packets are forwarded.</string>
+    <string name="note_android_scope">Full-device tunnel routes all apps, games and QUIC through NetMode\'s userspace TUN engine, with DNS 10.0.0.2 answered by the cached DoH resolver (no ISP DNS leaks). Turn the switch off to use the system HTTP proxy fallback, where only proxy-aware apps are covered.</string>
     <string name="btn_save">Save changes</string>
 
     <string name="section_updates">UPDATES</string>
@@ -79,7 +83,7 @@
     <string name="section_about">ABOUT</string>
     <string name="about_version_fmt">Version v%1$s · engine %2$s</string>
     <string name="about_privacy">No logs, no telemetry. Settings stay on this device.</string>
-    <string name="about_scope">NetMode is a local HTTPS CONNECT proxy. On Android the VPN only advertises that proxy to apps that use the system HTTP proxy setting — browsers, WebView, OkHttp and most SDKs. Games, raw-socket tools and QUIC-only traffic bypass it. ECH mode reports HTTPS/SVCB advertisement and connects with standard TLS.</string>
+    <string name="about_scope">NetMode on Android runs a full-device userspace TUN tunnel by default: TCP, UDP and DNS from every app are forwarded through protected sockets, DNS is resolved over DoH, SNI splitting is applied in split mode and ECH advertisement is checked in ECH mode. The system HTTP proxy mode remains available in Advanced options as a fallback.</string>
     <string name="btn_reset_welcome">Reset Welcome Screen</string>
     <string name="link_github">GitHub repository ↗</string>
 
@@ -101,7 +105,8 @@
     <string name="action_ok">OK</string>
     <string name="action_later">Later</string>
     <string name="error_vpn_permission">VPN permission was not granted.</string>
-    <string name="error_needs_android10">NetMode\'s whole-device proxy needs Android 10 (API 29) or newer.</string>
+    <string name="error_all_modes_failed">NetMode could not start the full-device tunnel or the system HTTP proxy fallback.</string>
+    <string name="error_needs_android10">NetMode\'s whole-device VPN needs Android 10 (API 29) or newer.</string>
 
     <!-- Notification -->
     <string name="notif_channel_name">NetMode connection</string>
@@ -109,6 +114,7 @@
     <string name="notif_title_connecting">NetMode · Connecting...</string>
     <string name="notif_title_connected">NetMode · Connected</string>
     <string name="notif_text_fmt">%1$s · VPN HTTP proxy 127.0.0.1:%2$d</string>
+    <string name="notif_text_tunnel_fmt">%1$s · Full-device tunnel</string>
     <string name="notif_action_disconnect">Disconnect</string>
 
     <!-- Quick Settings tile -->

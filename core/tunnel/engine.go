@@ -1,0 +1,639 @@
+package tunnel
+
+import (
+	"context"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"strconv"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/anormal-kim/NetMode/core"
+	"gvisor.dev/gvisor/pkg/buffer"
+	"gvisor.dev/gvisor/pkg/tcpip"
+	"gvisor.dev/gvisor/pkg/tcpip/adapters/gonet"
+	"gvisor.dev/gvisor/pkg/tcpip/header"
+	"gvisor.dev/gvisor/pkg/tcpip/link/channel"
+	"gvisor.dev/gvisor/pkg/tcpip/network/ipv4"
+	"gvisor.dev/gvisor/pkg/tcpip/network/ipv6"
+	"gvisor.dev/gvisor/pkg/tcpip/stack"
+	"gvisor.dev/gvisor/pkg/tcpip/transport/tcp"
+	"gvisor.dev/gvisor/pkg/tcpip/transport/udp"
+	"gvisor.dev/gvisor/pkg/waiter"
+)
+
+const (
+	tunnelNICID         = tcpip.NICID(1)
+	maxTCPInFlight      = 4096
+	tunnelHTTPSPort     = 443
+	linkQueueSize       = 1024
+	udpBufferSize       = 65535
+	tunnelIPv4Address   = "10.0.0.254"
+	tunnelIPv6Address   = "fd00::fffe"
+	echCheckTimeout     = 3 * time.Second
+	readPacketBufferLen = 65535
+)
+
+// Stats reports in-memory tunnel counters. Nothing is logged or persisted.
+type Stats struct {
+	DNSQueries uint64 `json:"dns_queries"`
+	TCPFlows   uint64 `json:"tcp_flows"`
+	UDPFlows   uint64 `json:"udp_flows"`
+}
+
+type dialContextFunc func(ctx context.Context, network, address string) (net.Conn, error)
+
+// Engine is NetMode's userspace TUN packet forwarder.
+type Engine struct {
+	cfg         Config
+	resolver    *core.DoHResolver
+	dialContext dialContextFunc
+	udpDial     dialContextFunc
+
+	ctx    context.Context
+	cancel context.CancelFunc
+
+	mu       sync.Mutex
+	started  bool
+	stopping bool
+	dev      Device
+	link     *channel.Endpoint
+	stack    *stack.Stack
+	closers  map[io.Closer]struct{}
+	wg       sync.WaitGroup
+
+	writeMu sync.Mutex
+
+	dnsQueries atomic.Uint64
+	tcpFlows   atomic.Uint64
+	udpFlows   atomic.Uint64
+}
+
+// New validates cfg and builds an Engine. Call Start with a Device to run it.
+func New(cfg Config) (*Engine, error) {
+	cfg.Normalize()
+	if err := cfg.Validate(); err != nil {
+		return nil, err
+	}
+	control := core.ProtectControl(cfg.Protect)
+	resolver := core.NewDoHResolver(cfg.DoHURL)
+	resolver.SetSocketProtector(cfg.Protect)
+	tcpDialer := &net.Dialer{
+		Timeout:   10 * time.Second,
+		KeepAlive: 30 * time.Second,
+		Control:   control,
+	}
+	udpDialer := &net.Dialer{
+		Timeout: 10 * time.Second,
+		Control: control,
+	}
+	return &Engine{
+		cfg:         cfg,
+		resolver:    resolver,
+		dialContext: tcpDialer.DialContext,
+		udpDial:     udpDialer.DialContext,
+	}, nil
+}
+
+// Start builds the netstack and begins forwarding packets between dev and
+// protected host sockets. The Engine takes ownership of dev and closes it on
+// Stop.
+func (e *Engine) Start(dev Device) error {
+	if dev == nil {
+		return errors.New("tunnel: nil device")
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.started {
+		return errors.New("tunnel: engine is already running")
+	}
+
+	s, link, err := e.buildStack()
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	e.ctx, e.cancel = ctx, cancel
+	e.stack, e.link, e.dev = s, link, dev
+	e.closers = make(map[io.Closer]struct{})
+	e.started = true
+	e.stopping = false
+
+	e.wg.Add(2)
+	go func() {
+		defer e.wg.Done()
+		e.readLoop(dev)
+	}()
+	go func() {
+		defer e.wg.Done()
+		e.writeLoop(ctx, link)
+	}()
+	return nil
+}
+
+// Stop tears the netstack down, closes the device and all active flows, and
+// waits for engine goroutines to finish. It is safe to call more than once.
+func (e *Engine) Stop() error {
+	e.mu.Lock()
+	if !e.started || e.stopping {
+		e.mu.Unlock()
+		return nil
+	}
+	e.stopping = true
+	cancel := e.cancel
+	dev := e.dev
+	link := e.link
+	st := e.stack
+	closers := make([]io.Closer, 0, len(e.closers))
+	for c := range e.closers {
+		closers = append(closers, c)
+	}
+	e.mu.Unlock()
+
+	if cancel != nil {
+		cancel()
+	}
+	if dev != nil {
+		_ = dev.Close()
+	}
+	for _, c := range closers {
+		_ = c.Close()
+	}
+	if link != nil {
+		link.Close()
+	}
+	if st != nil {
+		st.Close()
+		st.Wait()
+	}
+	e.wg.Wait()
+
+	e.mu.Lock()
+	e.started = false
+	e.stopping = false
+	e.dev = nil
+	e.link = nil
+	e.stack = nil
+	e.cancel = nil
+	e.closers = nil
+	e.mu.Unlock()
+	return nil
+}
+
+// Stats returns a snapshot of the in-memory counters.
+func (e *Engine) Stats() Stats {
+	return Stats{
+		DNSQueries: e.dnsQueries.Load(),
+		TCPFlows:   e.tcpFlows.Load(),
+		UDPFlows:   e.udpFlows.Load(),
+	}
+}
+
+func (e *Engine) buildStack() (*stack.Stack, *channel.Endpoint, error) {
+	s := stack.New(stack.Options{
+		NetworkProtocols:   []stack.NetworkProtocolFactory{ipv4.NewProtocol, ipv6.NewProtocol},
+		TransportProtocols: []stack.TransportProtocolFactory{tcp.NewProtocol, udp.NewProtocol},
+	})
+	link := channel.New(linkQueueSize, uint32(e.cfg.MTU), "")
+	if err := s.CreateNIC(tunnelNICID, link); err != nil {
+		return nil, nil, fmt.Errorf("tunnel: create NIC: %s", err)
+	}
+	if err := s.SetPromiscuousMode(tunnelNICID, true); err != nil {
+		return nil, nil, fmt.Errorf("tunnel: promiscuous mode: %s", err)
+	}
+	if err := s.SetSpoofing(tunnelNICID, true); err != nil {
+		return nil, nil, fmt.Errorf("tunnel: spoofing mode: %s", err)
+	}
+
+	addr4 := net.ParseIP(tunnelIPv4Address).To4()
+	if err := s.AddProtocolAddress(tunnelNICID, tcpip.ProtocolAddress{
+		Protocol: ipv4.ProtocolNumber,
+		AddressWithPrefix: tcpip.AddressWithPrefix{
+			Address:   tcpip.AddrFrom4Slice(addr4),
+			PrefixLen: 24,
+		},
+	}, stack.AddressProperties{}); err != nil {
+		return nil, nil, fmt.Errorf("tunnel: add IPv4 address: %s", err)
+	}
+	addr6 := net.ParseIP(tunnelIPv6Address).To16()
+	if err := s.AddProtocolAddress(tunnelNICID, tcpip.ProtocolAddress{
+		Protocol: ipv6.ProtocolNumber,
+		AddressWithPrefix: tcpip.AddressWithPrefix{
+			Address:   tcpip.AddrFrom16Slice(addr6),
+			PrefixLen: 64,
+		},
+	}, stack.AddressProperties{}); err != nil {
+		return nil, nil, fmt.Errorf("tunnel: add IPv6 address: %s", err)
+	}
+
+	s.SetRouteTable([]tcpip.Route{
+		{Destination: header.IPv4EmptySubnet, NIC: tunnelNICID},
+		{Destination: header.IPv6EmptySubnet, NIC: tunnelNICID},
+	})
+
+	tcpForwarder := tcp.NewForwarder(s, 0, maxTCPInFlight, e.handleTCP)
+	s.SetTransportProtocolHandler(tcp.ProtocolNumber, tcpForwarder.HandlePacket)
+	udpForwarder := udp.NewForwarder(s, e.handleUDP)
+	s.SetTransportProtocolHandler(udp.ProtocolNumber, udpForwarder.HandlePacket)
+
+	return s, link, nil
+}
+
+func (e *Engine) spawn(fn func()) bool {
+	e.mu.Lock()
+	if e.closers == nil || e.stopping {
+		e.mu.Unlock()
+		return false
+	}
+	e.wg.Add(1)
+	e.mu.Unlock()
+	go func() {
+		defer e.wg.Done()
+		fn()
+	}()
+	return true
+}
+
+func (e *Engine) trackCloser(c io.Closer) func() {
+	e.mu.Lock()
+	if e.closers != nil {
+		e.closers[c] = struct{}{}
+	}
+	e.mu.Unlock()
+	return func() {
+		e.mu.Lock()
+		if e.closers != nil {
+			delete(e.closers, c)
+		}
+		e.mu.Unlock()
+	}
+}
+
+func (e *Engine) writeDevice(pkt []byte) {
+	e.mu.Lock()
+	dev := e.dev
+	e.mu.Unlock()
+	if dev == nil {
+		return
+	}
+	e.writeMu.Lock()
+	_, _ = dev.WritePacket(pkt)
+	e.writeMu.Unlock()
+}
+
+// readLoop reads packets from the TUN device, intercepts UDP/53 DNS in
+// userspace and injects everything else into the netstack.
+func (e *Engine) readLoop(dev Device) {
+	buf := make([]byte, readPacketBufferLen)
+	for {
+		n, err := dev.ReadPacket(buf)
+		if err != nil {
+			return
+		}
+		if n <= 0 {
+			continue
+		}
+		pkt := buf[:n]
+		if q, ok := parseUDPDNSPacket(pkt); ok {
+			query := append([]byte(nil), q.payload...)
+			e.dnsQueries.Add(1)
+			e.spawn(func() { e.answerDNSQuery(q, query) })
+			continue
+		}
+		var proto tcpip.NetworkProtocolNumber
+		switch pkt[0] >> 4 {
+		case 4:
+			proto = header.IPv4ProtocolNumber
+		case 6:
+			proto = header.IPv6ProtocolNumber
+		default:
+			continue
+		}
+		// gVisor retains the packet buffer asynchronously, so hand it its own
+		// copy instead of the reused read buffer.
+		data := append([]byte(nil), pkt...)
+		pb := stack.NewPacketBuffer(stack.PacketBufferOptions{
+			Payload: buffer.MakeWithData(data),
+		})
+		e.link.InjectInbound(proto, pb)
+	}
+}
+
+// writeLoop drains packets emitted by the netstack and writes them to the TUN
+// device.
+func (e *Engine) writeLoop(ctx context.Context, link *channel.Endpoint) {
+	for {
+		pkt := link.ReadContext(ctx)
+		if pkt == nil {
+			return
+		}
+		view := pkt.ToView()
+		e.writeDevice(view.AsSlice())
+		view.Release()
+		pkt.DecRef()
+	}
+}
+
+func (e *Engine) answerDNSQuery(q udpDNSPacket, query []byte) {
+	resp, err := e.resolver.QueryWire(e.ctx, query)
+	if err != nil || len(resp) == 0 {
+		resp = servfailResponse(query)
+		if len(resp) == 0 {
+			return
+		}
+	}
+	maxSize := MaxDNSResponseSize
+	if limit := e.cfg.MTU - 48; limit < maxSize {
+		maxSize = limit
+	}
+	if maxSize < 512 {
+		maxSize = 512
+	}
+	if len(resp) > maxSize {
+		resp = truncateDNSResponse(resp)
+	}
+	e.writeDevice(buildUDPDNSPacket(q, resp))
+}
+
+// handleTCP is called by gVisor's TCP forwarder (in its own goroutine) for
+// every incoming SYN.
+func (e *Engine) handleTCP(r *tcp.ForwarderRequest) {
+	id := r.ID()
+	e.tcpFlows.Add(1)
+
+	var wq waiter.Queue
+	ep, terr := r.CreateEndpoint(&wq)
+	if terr != nil {
+		r.Complete(true)
+		return
+	}
+	r.Complete(false)
+	client := gonet.NewTCPConn(&wq, ep)
+
+	if id.LocalPort == 53 {
+		if !e.spawn(func() { e.serveTCPDNS(client) }) {
+			_ = client.Close()
+		}
+		return
+	}
+	applyMode := id.LocalPort == tunnelHTTPSPort
+	if !e.spawn(func() { e.serveTCP(client, id, applyMode) }) {
+		_ = client.Close()
+	}
+}
+
+func (e *Engine) serveTCP(client *gonet.TCPConn, id stack.TransportEndpointID, applyMode bool) {
+	untrackClient := e.trackCloser(client)
+	defer func() {
+		_ = client.Close()
+		untrackClient()
+	}()
+
+	dst := net.JoinHostPort(id.LocalAddress.String(), strconv.Itoa(int(id.LocalPort)))
+	upstream, err := e.dialContext(e.ctx, "tcp", dst)
+	if err != nil {
+		return
+	}
+	untrackUpstream := e.trackCloser(upstream)
+	defer func() {
+		_ = upstream.Close()
+		untrackUpstream()
+	}()
+	if tc, ok := upstream.(*net.TCPConn); ok {
+		_ = tc.SetNoDelay(true)
+	}
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		if applyMode && e.cfg.Mode != core.ModeDoH {
+			_ = e.forwardClientMode(client, upstream)
+		} else {
+			_, _ = copyBuffered(upstream, client)
+		}
+		closeWrite(upstream)
+	}()
+	go func() {
+		defer wg.Done()
+		_, _ = copyBuffered(client, upstream)
+		closeWrite(client)
+	}()
+	wg.Wait()
+}
+
+// serveTCPDNS answers DNS-over-TCP queries (2-byte length prefixed) using the
+// same cached DoH resolver as UDP DNS.
+func (e *Engine) serveTCPDNS(client *gonet.TCPConn) {
+	untrack := e.trackCloser(client)
+	defer func() {
+		_ = client.Close()
+		untrack()
+	}()
+	lengthBuf := make([]byte, 2)
+	for {
+		if _, err := io.ReadFull(client, lengthBuf); err != nil {
+			return
+		}
+		n := int(binary.BigEndian.Uint16(lengthBuf))
+		if n == 0 {
+			return
+		}
+		query := make([]byte, n)
+		if _, err := io.ReadFull(client, query); err != nil {
+			return
+		}
+		e.dnsQueries.Add(1)
+		resp, err := e.resolver.QueryWire(e.ctx, query)
+		if err != nil || len(resp) == 0 {
+			resp = servfailResponse(query)
+		}
+		if len(resp) == 0 || len(resp) > 65535 {
+			return
+		}
+		out := make([]byte, 2+len(resp))
+		binary.BigEndian.PutUint16(out[:2], uint16(len(resp)))
+		copy(out[2:], resp)
+		if _, err := client.Write(out); err != nil {
+			return
+		}
+	}
+}
+
+// forwardClientMode applies NetMode's split or ECH logic to the first TLS
+// record from the client, mirroring the HTTP CONNECT proxy.
+func (e *Engine) forwardClientMode(client net.Conn, upstream net.Conn) error {
+	first, isTLS, err := readFirstTLSRecord(client)
+	if len(first) > 0 {
+		if isTLS {
+			switch e.cfg.Mode {
+			case core.ModeSplit:
+				chunks := core.SplitHello(first, e.cfg.SplitSize)
+				for i, chunk := range chunks {
+					if i > 0 && e.cfg.SplitDelay > 0 {
+						time.Sleep(e.cfg.SplitDelay)
+					}
+					if _, werr := upstream.Write(chunk); werr != nil {
+						return werr
+					}
+				}
+			case core.ModeECH:
+				if host, herr := core.ParseClientHelloSNI(first); herr == nil && host != "" {
+					checkCtx, cancel := context.WithTimeout(e.ctx, echCheckTimeout)
+					_, _ = core.CheckECH(checkCtx, e.resolver, host)
+					cancel()
+				}
+				if _, werr := upstream.Write(first); werr != nil {
+					return werr
+				}
+			default:
+				if _, werr := upstream.Write(first); werr != nil {
+					return werr
+				}
+			}
+		} else if _, werr := upstream.Write(first); werr != nil {
+			return werr
+		}
+	}
+	if err != nil {
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		return err
+	}
+	_, err = copyBuffered(upstream, client)
+	return err
+}
+
+func readFirstTLSRecord(r io.Reader) ([]byte, bool, error) {
+	header := make([]byte, 5)
+	n, err := io.ReadFull(r, header)
+	if err != nil {
+		return header[:n], false, err
+	}
+	if header[0] != 0x16 || header[1] != 0x03 {
+		return header, false, nil
+	}
+	recLen := int(binary.BigEndian.Uint16(header[3:5]))
+	if recLen == 0 || recLen > 16384+2048 {
+		return header, false, nil
+	}
+	out := make([]byte, 5+recLen)
+	copy(out, header)
+	if _, err := io.ReadFull(r, out[5:]); err != nil {
+		return out, true, err
+	}
+	return out, true, nil
+}
+
+// handleUDP is passed to gVisor's UDP forwarder for every new UDP session.
+func (e *Engine) handleUDP(r *udp.ForwarderRequest) bool {
+	id := r.ID()
+	if id.LocalPort == 53 {
+		// DNS packets are intercepted before reaching the netstack.
+		return false
+	}
+	e.udpFlows.Add(1)
+	var wq waiter.Queue
+	ep, terr := r.CreateEndpoint(&wq)
+	if terr != nil {
+		return false
+	}
+	client := gonet.NewUDPConn(&wq, ep)
+	if !e.spawn(func() { e.serveUDP(client, id) }) {
+		_ = client.Close()
+	}
+	return true
+}
+
+func (e *Engine) serveUDP(client *gonet.UDPConn, id stack.TransportEndpointID) {
+	untrackClient := e.trackCloser(client)
+	dst := net.JoinHostPort(id.LocalAddress.String(), strconv.Itoa(int(id.LocalPort)))
+	hostConn, err := e.udpDial(e.ctx, "udp", dst)
+	if err != nil {
+		_ = client.Close()
+		untrackClient()
+		return
+	}
+	untrackHost := e.trackCloser(hostConn)
+	idle := e.cfg.UDPIdleTimeout
+	if idle <= 0 {
+		idle = DefaultUDPIdleTimeout
+	}
+
+	var once sync.Once
+	closeBoth := func() {
+		once.Do(func() {
+			_ = client.Close()
+			_ = hostConn.Close()
+		})
+	}
+	defer func() {
+		closeBoth()
+		untrackClient()
+		untrackHost()
+	}()
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		defer closeBoth()
+		buf := make([]byte, udpBufferSize)
+		for {
+			_ = client.SetReadDeadline(time.Now().Add(idle))
+			n, rerr := client.Read(buf)
+			if rerr != nil {
+				return
+			}
+			if n > 0 {
+				if _, werr := hostConn.Write(buf[:n]); werr != nil {
+					return
+				}
+			}
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		defer closeBoth()
+		buf := make([]byte, udpBufferSize)
+		for {
+			_ = hostConn.SetReadDeadline(time.Now().Add(idle))
+			n, rerr := hostConn.Read(buf)
+			if rerr != nil {
+				return
+			}
+			if n > 0 {
+				if _, werr := client.Write(buf[:n]); werr != nil {
+					return
+				}
+			}
+		}
+	}()
+	wg.Wait()
+}
+
+const relayBufSize = 256 * 1024
+
+var relayPool = sync.Pool{
+	New: func() any {
+		b := make([]byte, relayBufSize)
+		return &b
+	},
+}
+
+func copyBuffered(dst io.Writer, src io.Reader) (int64, error) {
+	bufp := relayPool.Get().(*[]byte)
+	defer relayPool.Put(bufp)
+	return io.CopyBuffer(dst, src, *bufp)
+}
+
+func closeWrite(conn net.Conn) {
+	if cw, ok := conn.(interface{ CloseWrite() error }); ok {
+		_ = cw.CloseWrite()
+	}
+}

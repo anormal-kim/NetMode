@@ -71,8 +71,10 @@ type DoHResolver struct {
 	Endpoint string
 	Client   *http.Client
 
-	cacheOnce sync.Once
-	cache     *dnsCache
+	cacheOnce     sync.Once
+	cache         *dnsCache
+	wireCacheOnce sync.Once
+	wireCache     *dnsWireCache
 }
 
 // LookupGraceWindow is how long LookupIP waits for the other address family
@@ -145,6 +147,15 @@ func (r *DoHResolver) dnsCache() *dnsCache {
 		}
 	})
 	return r.cache
+}
+
+func (r *DoHResolver) dnsWireCache() *dnsWireCache {
+	r.wireCacheOnce.Do(func() {
+		if r.wireCache == nil {
+			r.wireCache = newDNSWireCache(DNSCacheMaxEntries)
+		}
+	})
+	return r.wireCache
 }
 
 // Query asks the DoH endpoint for records of qtype belonging to name.
