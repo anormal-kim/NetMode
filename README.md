@@ -2,7 +2,7 @@
 
 [![Build](https://github.com/anormal-kim/NetMode/actions/workflows/build.yml/badge.svg)](https://github.com/anormal-kim/NetMode/actions/workflows/build.yml)
 
-**A mode-selectable network utility** — one dependency-free Go core with native Windows desktop and Android apps, for DNS-over-HTTPS, TLS ClientHello (SNI) splitting, and ECH advertisement checks.
+**A mode-selectable network utility** — one dependency-free Go core with native Windows, macOS, and Android apps plus Linux `.deb` packages, for DNS-over-HTTPS, TLS ClientHello (SNI) splitting, and ECH advertisement checks.
 
 **Website:** [https://netmode.dpdns.org](https://netmode.dpdns.org) — source in [`docs/`](docs/) (static HTML/CSS/JS, no trackers).
 
@@ -14,7 +14,7 @@
 >
 > **v0.4.2 (Android)** is a release-signed Android update (`versionCode 2`, `versionName 0.4.2`) signed with the same release key as v0.4.1, so it installs in place over v0.4.1. It adds the seamless sky-blue edge-to-edge system navigation bar, haptic feedback on Connect, a **Quick Settings tile**, a **2×1 home screen widget**, a live **latency (ms) indicator** beside the timer, an up-to-date/update dialog for the GitHub release check, and a persistent chronometer + **Disconnect** foreground notification that survives "Clear all" while the VPN is connected. `NetMode-Setup.exe` is unchanged in core behavior (the same v0.3.1+ WPF app), rebuilt from the same commit.
 
-> **v0.4.3 (latest release)** brings a faster `core/` (in-memory DNS TTL cache, parallel A + AAAA DoH lookups, Happy Eyeballs dialing, tuned HTTP/2 DoH connection pool, TCP_NODELAY, pooled 256 KiB relay buffers and a 1 ms default SNI split delay), a **Light / Dark / System** theme across Android, Windows WPF and macOS, a cleaner everyday-user menu with a collapsed **Advanced options** section, a silent launch-time auto-update check on Windows and Android (with an off toggle), new **Linux `.deb`** packages (amd64 / arm64), a macOS `.app` / `.dmg` source scaffold, a version sync fix so Windows reports `0.4.3` everywhere, and consistent `0.4.3` versions on every platform.
+> **v0.4.3 (latest release)** brings a faster `core/` (in-memory DNS TTL cache, parallel A + AAAA DoH lookups, Happy Eyeballs dialing, tuned HTTP/2 DoH connection pool, TCP_NODELAY, pooled 256 KiB relay buffers and a 1 ms default SNI split delay), a **Light / Dark / System** theme across Android, Windows WPF and macOS, a cleaner everyday-user menu with a collapsed **Advanced options** section, a silent launch-time auto-update check on Windows and Android (with an off toggle), new **Linux `.deb`** packages (amd64 / arm64), a **universal macOS disk image** (`NetMode-macOS.dmg` — Apple Silicon + Intel, ad-hoc signed), a version sync fix so Windows reports `0.4.3` everywhere, and consistent `0.4.3` versions on every platform.
 
 ## Latest Release — v0.4.3
 
@@ -24,10 +24,11 @@
 | --- | --- | --- | --- |
 | Android 10+ (release-signed, versionCode `3`, versionName `0.4.3`) | `NetMode.apk` | 17,629,176 bytes (16.81 MiB) | `c3fba368ff0dcba033c7599504e11fe0eeb0f62bb7e961cd0fca7bc20676b994` |
 | Windows 10/11 (x64) | `NetMode-Setup.exe` | 50,121,750 bytes (47.80 MiB) | `965d998d99e4ca5f981239e34d95266ba1fd0af8e3b400cf75e2a27d81fb885f` |
+| macOS 13+ (universal: Apple Silicon + Intel, ad-hoc signed) | `NetMode-macOS.dmg` | 7,326,997 bytes (6.99 MiB) | `c85827435baaaaaf415eee9f5c0077bda68fa8ee7a6c620b1e424752d80c2c41` |
 | Linux amd64 (Debian / Ubuntu) | `netmode_0.4.3_amd64.deb` | 2,145,544 bytes (2.05 MiB) | `cf7fed15375af32b733b09d1a944094ee35a93e8437aafe02ffba720e3cde2ac` |
 | Linux arm64 (Debian / Ubuntu) | `netmode_0.4.3_arm64.deb` | 1,857,276 bytes (1.77 MiB) | `22cc048752670e2d8ad5300ba67c40933bb74a96c90ce983cbf440f48a266ac5` |
 
-`NetMode.apk` is signed with **APK Signature Scheme v2** — certificate DN `CN=NetMode, O=NetMode, C=US`, SHA-256 fingerprint `58:06:E8:B6:AA:B5:BF:BA:92:3D:22:1A:C5:24:1D:05:6E:4A:D3:23:D0:DD:43:36:82:3A:E6:AC:7C:1A:1C:77`. It uses the same release key as v0.4.1 and v0.4.2, so v0.4.3 installs in place over either (only the debug-signed v0.4.0 APK needs a one-time uninstall). `NetMode-Setup.exe` now reports `0.4.3` everywhere (installer, manifest, About screen and update check). The Linux packages are built from the same commit with `linux/build-deb.sh` (see [`linux/README.md`](linux/README.md)); macOS ships the SwiftUI app source in [`macos/`](macos/) only — no prebuilt `.dmg` in this release.
+`NetMode.apk` is signed with **APK Signature Scheme v2** — certificate DN `CN=NetMode, O=NetMode, C=US`, SHA-256 fingerprint `58:06:E8:B6:AA:B5:BF:BA:92:3D:22:1A:C5:24:1D:05:6E:4A:D3:23:D0:DD:43:36:82:3A:E6:AC:7C:1A:1C:77`. It uses the same release key as v0.4.1 and v0.4.2, so v0.4.3 installs in place over either (only the debug-signed v0.4.0 APK needs a one-time uninstall). `NetMode-Setup.exe` now reports `0.4.3` everywhere (installer, manifest, About screen and update check). The Linux packages are built from the same commit with `linux/build-deb.sh` (see [`linux/README.md`](linux/README.md)); `NetMode-macOS.dmg` is a **universal** build (Apple Silicon arm64 + Intel x86_64, macOS 13+) of the native SwiftUI app in [`macos/`](macos/), **ad-hoc signed and not notarized** — on first launch right-click `NetMode.app` → **Open**, or run `xattr -cr /Applications/NetMode.app` once in Terminal.
 
 ### v0.4.3 highlights
 
@@ -38,7 +39,7 @@
 - **Everyday-user menu** — the main screen stays simple; the menu keeps Theme, updates, About and links up front, while the DoH URL, split size/delay, local port, system proxy and diagnostics live in a collapsed **Advanced options** section (closed by default).
 - **Windows version sync fix** — the WPF app reads its version dynamically from the assembly and reports `0.4.3` everywhere.
 - **Linux `.deb` packages** — amd64 and arm64 packages containing the `netmode` CLI engine, the GNOME `netmode-proxy` toggle helper, a systemd user service template, a desktop entry and an icon.
-- **macOS source scaffold** — SwiftUI app source and `macos/build-app.sh`; ad-hoc signed when built on a Mac, not compiled for this release.
+- **macOS disk image (`NetMode-macOS.dmg`)** — universal Apple Silicon + Intel build of the native SwiftUI app (macOS 13+, menu bar extra, `networksetup` system proxy with crash-recovery backup); ad-hoc signed and not notarized, so the first launch needs right-click → Open or `xattr -cr /Applications/NetMode.app`.
 - **Default DoH unchanged** — `https://cloudflare-dns.com/dns-query`; the three modes (`doh`, `split`, `ech`) are unchanged.
 
 ---
@@ -276,10 +277,10 @@ NetMode/
 │   ├── bind/                        # Go module binding ../core with gomobile (package mobile: Start/Stop/IsRunning/Protector)
 │   ├── scripts/build-core-aar.sh    # gomobile bind -> app/libs/netmode.aar (not checked in)
 │   └── README.md                    # Android architecture, honest scope and build steps
-├── macos/                           # v0.4.3 native SwiftUI macOS app (macos/build-app.sh -> NetMode.app / .dmg)
+├── macos/                           # v0.4.3 native SwiftUI macOS app -> NetMode-macOS.dmg (universal arm64 + x86_64, ad-hoc signed)
 ├── linux/                           # v0.4.3 Debian/Ubuntu packaging (build-deb.sh -> netmode_0.4.3_{amd64,arm64}.deb)
 ├── docs/                            # Official website (https://netmode.dpdns.org) — static HTML/CSS/JS, no trackers
-│   ├── index.html                   # Single-page site: hero, download cards (Windows + Android + Linux), modes, FAQ
+│   ├── index.html                   # Single-page site: hero, download cards (Windows + Android + macOS + Linux), modes, FAQ
 │   ├── styles.css / app.js          # Styles and GitHub Releases lookup (no dependencies, no cookies)
 │   └── assets/                      # Icons, illustrations, OG card, self-hosted Inter font
 ├── .gitignore
@@ -321,6 +322,11 @@ The public signing certificate of the release APKs (`v0.4.1` and later, includin
 Because tokens without the `workflow` scope cannot push files under `.github/workflows/`, the same file is distributed as **`NetMode-android-workflow.yml`**; add it as `.github/workflows/android-build.yml` through the GitHub web UI (Add file → Create new file → paste → Commit) to enable Android CI.
 
 Download: repository **[Actions](https://github.com/anormal-kim/NetMode/actions)** → latest **Android** run → **Artifacts** → `netmode-apk`.
+
+### macOS and Linux builds (`.github/workflows/macos-build.yml`, `.github/workflows/linux-build.yml`)
+
+- **macOS** (`macos-latest`): runs `macos/build-app.sh --dmg` to build the universal (arm64 + x86_64) SwiftUI app with the bundled Go core, verifies `netmode-core --version` → `NetMode v0.4.3`, and uploads the **`netmode-macos-dmg`** artifact (`NetMode-macOS.dmg`, ad-hoc signed).
+- **Linux** (`ubuntu-latest`): runs `linux/build-deb.sh` to build `netmode_0.4.3_{amd64,arm64}.deb`, verifies them with `dpkg-deb --info` / `--contents`, smoke-tests the packaged CLI, and uploads the packages and `.tar.gz` archives.
 
 ---
 
@@ -381,6 +387,15 @@ cd android/bind && gomobile init && go test ./... -count=1 && cd ..
 
 See [`android/README.md`](android/README.md) for details, release signing and the honest traffic-routing scope.
 
+### 5. macOS app (`.dmg`) (macOS + Xcode Command Line Tools + Go 1.23+)
+
+```bash
+./macos/build-app.sh          # -> macos/dist/NetMode.app (universal arm64 + x86_64)
+./macos/build-app.sh --dmg    # -> macos/dist/NetMode-macOS.dmg (universal, ad-hoc signed)
+```
+
+See [`macos/README.md`](macos/README.md) for details, Gatekeeper first-launch steps and the honest traffic-routing scope.
+
 ---
 
 ## How It Works
@@ -423,7 +438,7 @@ See [`android/README.md`](android/README.md) for details, release signing and th
 - [x] **v0.4.0 (Android)** — native Kotlin app (`android/`) for Android 10+: `NetModeVpnService` (`VpnService` + `setHttpProxy`, Android 14+ `specialUse` foreground service) + the same Go core bound with **`gomobile bind`**, matching mobile UI (Welcome screen, signature line, Connect circle, mode pill, timer, menu sheet with settings, update check and Reset Welcome Screen), build workflow `android-build.yml`
 - [x] **v0.4.1** — first **release-signed** Android APK (APK Signature Scheme v2, RSA 4096, certificate `CN=NetMode, O=NetMode, C=US`), plus a refreshed `NetMode-Setup.exe` from the same `main` commit
 - [x] **v0.4.2 (Android)** — released as the latest `v0.4.2` GitHub release (release-signed `NetMode.apk` + refreshed `NetMode-Setup.exe` from the same commit): seamless edge-to-edge sky-blue navigation bar, Connect haptics, Quick Settings tile, 2×1 home screen widget, live latency (ms) indicator through the local proxy, up-to-date/update dialogs, and a persistent chronometer + Disconnect notification with clear-all protection
-- [x] **v0.4.3** — released as the latest `v0.4.3` GitHub release (`NetMode.apk` versionCode 3, `NetMode-Setup.exe` 0.4.3, `netmode_0.4.3_amd64.deb`, `netmode_0.4.3_arm64.deb`): core speed turbo (DNS TTL cache, parallel A + AAAA, Happy Eyeballs, tuned HTTP/2 pool, pooled 256 KiB buffers, 1 ms split delay), Light / Dark / System themes, launch-time auto-update check with off toggle, collapsed Advanced options, Windows version sync fix, Linux `.deb` packages, and the macOS SwiftUI source scaffold
+- [x] **v0.4.3** — released as the latest `v0.4.3` GitHub release (`NetMode.apk` versionCode 3, `NetMode-Setup.exe` 0.4.3, `NetMode-macOS.dmg` universal, `netmode_0.4.3_amd64.deb`, `netmode_0.4.3_arm64.deb`): core speed turbo (DNS TTL cache, parallel A + AAAA, Happy Eyeballs, tuned HTTP/2 pool, pooled 256 KiB buffers, 1 ms split delay), Light / Dark / System themes, launch-time auto-update check with off toggle, collapsed Advanced options, Windows version sync fix, Linux `.deb` packages, and the universal macOS disk image (`NetMode-macOS.dmg`, ad-hoc signed)
 
 ---
 

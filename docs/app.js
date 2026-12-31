@@ -1,8 +1,8 @@
 /* ==========================================================================
    NetMode — official site script
    - Live GitHub Releases lookup for platform assets (NetMode-Setup.exe,
-     NetMode.apk, and the Linux .deb packages) with a static v0.4.3 fallback
-     and /releases/latest links
+     NetMode.apk, NetMode-macOS.dmg, and the Linux .deb packages) with a
+     static v0.4.3 fallback and /releases/latest links
    - Copyable SHA-256 checksums, one per asset
    - Header scroll state, scroll-spy, and scroll reveal
    No dependencies. No trackers. No cookies.
@@ -30,6 +30,11 @@
       sha256: 'c3fba368ff0dcba033c7599504e11fe0eeb0f62bb7e961cd0fca7bc20676b994',
       url: `https://github.com/${REPO}/releases/download/v0.4.3/NetMode.apk`,
     },
+    macos: {
+      size: 7326997,
+      sha256: 'c85827435baaaaaf415eee9f5c0077bda68fa8ee7a6c620b1e424752d80c2c41',
+      url: `https://github.com/${REPO}/releases/download/v0.4.3/NetMode-macOS.dmg`,
+    },
     'linux-amd64': {
       size: 2145544,
       sha256: 'cf7fed15375af32b733b09d1a944094ee35a93e8437aafe02ffba720e3cde2ac',
@@ -42,16 +47,18 @@
     },
   };
 
-  const PLATFORMS = ['windows', 'android', 'linux-amd64', 'linux-arm64'];
+  const PLATFORMS = ['windows', 'android', 'macos', 'linux-amd64', 'linux-arm64'];
   const ASSET_PATTERNS = {
     windows: /^NetMode-Setup\.exe$/i,
     android: /^NetMode\.apk$/i,
+    macos: /^NetMode-macOS\.dmg$/i,
     'linux-amd64': /^netmode_.*_amd64\.deb$/i,
     'linux-arm64': /^netmode_.*_arm64\.deb$/i,
   };
   const ASSET_NAMES = {
     windows: 'NetMode-Setup.exe',
     android: 'NetMode.apk',
+    macos: 'NetMode-macOS.dmg',
     'linux-amd64': 'netmode amd64 .deb',
     'linux-arm64': 'netmode arm64 .deb',
   };
@@ -62,6 +69,7 @@
     publishedAt: FALLBACK.publishedAt,
     windows: { ...FALLBACK.windows, version: FALLBACK.version },
     android: { ...FALLBACK.android, version: FALLBACK.version },
+    macos: { ...FALLBACK.macos, version: FALLBACK.version },
     'linux-amd64': { ...FALLBACK['linux-amd64'], version: FALLBACK.version },
     'linux-arm64': { ...FALLBACK['linux-arm64'], version: FALLBACK.version },
   };
@@ -135,9 +143,10 @@
     const assets = Array.isArray(api.assets) ? api.assets : [];
     const windows = assetFrom(assets, 'windows', tag);
     const android = assetFrom(assets, 'android', tag);
+    const macos = assetFrom(assets, 'macos', tag);
     const linuxAmd64 = assetFrom(assets, 'linux-amd64', tag);
     const linuxArm64 = assetFrom(assets, 'linux-arm64', tag);
-    if (!windows && !android && !linuxAmd64 && !linuxArm64) return null;
+    if (!windows && !android && !macos && !linuxAmd64 && !linuxArm64) return null;
 
     return {
       version: tag,
@@ -145,6 +154,7 @@
       publishedAt: typeof api.published_at === 'string' ? api.published_at : '',
       windows,
       android,
+      macos,
       'linux-amd64': linuxAmd64,
       'linux-arm64': linuxArm64,
     };
