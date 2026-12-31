@@ -257,7 +257,7 @@ func TestV056AdBlockHelpersWithoutEngine(t *testing.T) {
 	if got := GetBlockedLogJSON(); !strings.Contains(got, `"entries":[]`) || !strings.Contains(got, `"capacity":100`) {
 		t.Fatalf("GetBlockedLogJSON = %s", got)
 	}
-	if got := GetBlocklistStatusJSON(); !strings.Contains(got, `"source":"bundled"`) || !strings.Contains(got, `"total":200118`) {
+	if got := GetBlocklistStatusJSON(); !strings.Contains(got, `"source":"bundled"`) || !strings.Contains(got, `"total":200121`) {
 		t.Fatalf("GetBlocklistStatusJSON = %s", got)
 	}
 	// Restore defaults so other tests in this package see them.

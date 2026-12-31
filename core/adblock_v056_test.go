@@ -414,9 +414,10 @@ func TestRefreshBlocklistsSavesAppliesAndFallsBack(t *testing.T) {
 	if !res.OK || !res.Updated || res.Source != "updated" {
 		t.Fatalf("RefreshBlocklists = %+v", res)
 	}
-	if res.Ads != 6000 || res.Tracking != 100000 || res.Malware != 6000 || res.Total != 112000 {
+	if res.Ads != 6003 || res.Tracking != 100000 || res.Malware != 6000 || res.Total != 112003 {
 		// Malware category merges Malware (5000) + Scam (1000) = 6000; total
-		// is the union (all generated domains are disjoint).
+		// is the union (all generated domains are disjoint) plus the three
+		// built-in Korean Ads supplement domains (v0.5.8).
 		t.Fatalf("unexpected refreshed counts: %+v", res)
 	}
 	status := BlocklistStatus()

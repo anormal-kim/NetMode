@@ -136,6 +136,9 @@ func readCachedBlocklist() (*blocklistData, bool) {
 	if err != nil || !plausibleBlocklist(data) {
 		return nil, false
 	}
+	// The built-in Korean ad supplement is always merged in memory, so even a
+	// cached snapshot written before v0.5.8 keeps those hosts blocked.
+	applyAdSupplement(data)
 	data.updatedAt = meta.UpdatedAt
 	return data, true
 }
@@ -310,6 +313,9 @@ func RefreshBlocklists(ctx context.Context, client *http.Client) RefreshResult {
 		}
 	}
 	data := &blocklistData{mask: merged, source: "updated"}
+	// Always merge the built-in Korean ad supplement so it survives every
+	// remote list refresh and is persisted in the refreshed snapshot too.
+	applyAdSupplement(data)
 	data.recount()
 	if !plausibleBlocklist(data) {
 		return RefreshResult{

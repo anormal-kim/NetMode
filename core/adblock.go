@@ -51,6 +51,44 @@ const (
 	BlockedLogCapacity = 100
 )
 
+// BuiltinAdSupplementDomains is a small built-in supplement of Korean ad
+// hosts that the ShadowWhisperer snapshot does not cover (v0.5.8). Each entry
+// is merged in memory into every blocklist snapshot (bundled, cached and
+// refreshed) under the Ads category, so the Ads category switch and the
+// allowlist still control it and a remote list refresh can never drop it.
+// Only exact ad-serving hosts are listed: naver.com, kakao.com, coupang.com
+// and their normal subdomains must never be blocked.
+var BuiltinAdSupplementDomains = []string{
+	"adfit.kakao.com",
+	"siape.veta.naver.com",
+	"ads-partners.coupang.com",
+}
+
+// applyAdSupplement merges BuiltinAdSupplementDomains into d under the Ads
+// category and refreshes the per-category counts. It reports whether the
+// snapshot changed. It is idempotent and must run before the snapshot is
+// published (shared read-only afterwards).
+func applyAdSupplement(d *blocklistData) bool {
+	if d == nil || d.mask == nil {
+		return false
+	}
+	changed := false
+	for _, dom := range BuiltinAdSupplementDomains {
+		h := normalizeBlockHost(dom)
+		if h == "" || net.ParseIP(h) != nil {
+			continue
+		}
+		if d.mask[h]&BlockCategoryAds == 0 {
+			d.mask[h] |= BlockCategoryAds
+			changed = true
+		}
+	}
+	if changed {
+		d.recount()
+	}
+	return changed
+}
+
 // Blocklist category bits stored in the embedded/cached list snapshot.
 const (
 	// BlockCategoryAds covers the ShadowWhisperer Ads list.
@@ -155,6 +193,9 @@ var (
 func loadBlocklist() (*blocklistData, error) {
 	blocklistOnce.Do(func() {
 		embeddedList, blocklistErr = parseBlocklistGzip(embeddedBlocklistGZ, "bundled")
+		if embeddedList != nil {
+			applyAdSupplement(embeddedList)
+		}
 		if data, ok := readCachedBlocklist(); ok {
 			activeList.Store(data)
 		}
