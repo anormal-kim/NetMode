@@ -1,4 +1,4 @@
-# F-Droid readiness notes (NetMode Android, v0.5.2)
+# F-Droid readiness notes (NetMode Android, v0.5.3)
 
 This document is an honest checklist of what F-Droid needs from `com.netmode.app`
 today and what still has to happen before a merge request to
@@ -10,13 +10,13 @@ Android app; the Windows installer is not part of F-Droid.
 | Item | Status |
 | --- | --- |
 | License | MIT (`LICENSE` at the repository root) |
-| App ID / version | `com.netmode.app`, `versionCode 8`, `versionName 0.5.2` |
-| Fastlane metadata | `fastlane/metadata/android/en-US/` (title, short/full description, changelog `8.txt`, `images/icon.png` 512x512) |
+| App ID / version | `com.netmode.app`, `versionCode 9`, `versionName 0.5.3` |
+| Fastlane metadata | `fastlane/metadata/android/en-US/` (title, short/full description, changelog `9.txt`, `images/icon.png` 512x512) |
 | Ads / trackers / analytics | None. No ad SDK, no analytics, no crash reporter, no Firebase/Google Play services |
 | Network telemetry | None. No logs are written or uploaded; settings stay in local `SharedPreferences` |
 | Backups | Disabled (`allowBackup="false"`, backup and device-transfer rules exclude everything) |
 | Cleartext traffic | Disabled (`usesCleartextTraffic="false"`) |
-| Release tag | `v0.5.2` created (commit `69cc102`, GitHub Release published) |
+| Release tag | `v0.5.3` created (commit `a44950c`, GitHub Release published) |
 | F-Droid build recipe | Not written yet (draft below) |
 | Reproducible build | Not verified inside F-Droid's buildserver yet |
 
@@ -67,6 +67,11 @@ Google Maven; nothing is vendored and there are no binary-only libraries:
   - `golang.zx2c4.com/wintun` — MIT (the Windows-only bindings file carries
     `//go:build windows`, so nothing from it is linked into the Android AAR)
 - Build tooling only: `golang.org/x/mobile` (gomobile/gobind, BSD-3-Clause)
+- Embedded data file: `core/data/blocklist.txt.gz` — a deduplicated snapshot of
+  ShadowWhisperer BlockLists `Ads`, `Tracking`, `Malware` and `Scam`
+  (200,118 domains, 1.36 MiB gzipped), released under **The Unlicense**
+  (public domain). It is plain text data matched by NetMode's own MIT Go code
+  (`core/adblock.go`); no code is taken from the list's repository.
 
 `THIRD_PARTY_NOTICES.md` at the repository root records the full license audit
 for every platform. `android/README.md` describes the architecture.
@@ -98,13 +103,13 @@ the GitHub release APK and cannot be installed over it; users switching between
 them have to uninstall once.)
 
 `.github/workflows/android-build.yml` in the repository shows the exact CI
-steps. Draft `fdroiddata` build metadata (the `v0.5.2` git tag exists):
+steps. Draft `fdroiddata` build metadata (the `v0.5.3` git tag exists):
 
 ```yaml
 Builds:
-  - versionName: 0.5.2
-    versionCode: 8
-    commit: v0.5.2
+  - versionName: 0.5.3
+    versionCode: 9
+    commit: v0.5.3
     subdir: android
     sudo:
       - apt-get update
@@ -132,9 +137,9 @@ NDK toolchain its own way and will want `AutoUpdateMode: Version`,
 
 ## Still to do before opening an `fdroiddata` MR
 
-1. **Use the released `v0.5.2` tag** (versionCode 8) for `commit:` and update
+1. **Use the released `v0.5.3` tag** (versionCode 9) for `commit:` and update
    checks — the tag and GitHub Release already exist. Existing releases
-   `v0.3.1`–`v0.5.1` remain untouched.
+   `v0.3.1`–`v0.5.2` remain untouched.
 2. **Write and test the `fdroiddata` recipe** with the `prebuild` step above.
    `golang.org/x/mobile` is pinned to the same commit CI uses; the NDK is
    `27.0.12077973` (CI installs the same version).
@@ -150,4 +155,4 @@ NDK toolchain its own way and will want `AutoUpdateMode: Version`,
    MR, and confirm that `api.github.com` update checks are acceptable.
 6. **Confirm the fastlane metadata** is picked up from the repository root
    (`fastlane/metadata/android/en-US/`) and that the changelog for
-   `versionCode 8` (`changelogs/8.txt`) is present.
+   `versionCode 9` (`changelogs/9.txt`) is present.
