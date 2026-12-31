@@ -1,10 +1,10 @@
 # Third-Party Notices
 
-NetMode (v0.5.7) is distributed under the MIT License (see `LICENSE`). This
+NetMode (v0.5.8) is distributed under the MIT License (see `LICENSE`). This
 file lists every third-party component that is linked into, bundled with, or
 served by NetMode, together with its license and attribution.
 
-## License audit summary (v0.5.7)
+## License audit summary (v0.5.8)
 
 **No GPL, AGPL, LGPL, or non-commercial (NC) licensed code is linked into or
 bundled with any NetMode binary or package.**
@@ -78,6 +78,7 @@ Malware & Scam).
 | License | **The Unlicense** (public domain dedication) — <https://github.com/ShadowWhisperer/BlockLists/blob/master/LICENSE> (LICENSE file re-verified 2026-12-31: public-domain dedication, no copyleft and no non-commercial clause) |
 | Attribution | ShadowWhisperer BlockLists (https://github.com/ShadowWhisperer/BlockLists), dedicated to the public domain under The Unlicense |
 | Domains in snapshot | 200,118 unique domains (Ads 31,893 + Tracking 134,821 + Malware/Scam 33,426; counted per category, domains may appear in more than one list) |
+| Built-in supplement (v0.5.8, NetMode's own MIT data) | 3 Korean ad hosts merged in memory under the Ads category (`adfit.kakao.com`, `siape.veta.naver.com`, `ads-partners.coupang.com`) — active total 200,121 |
 | Uncompressed size | 4,451,886 bytes (4.45 MB, `mask<TAB>domain` per line) |
 | Embedded file | `core/data/blocklist.txt.gz` — 1,458,592 bytes (1.39 MiB, gzip -9, deterministic mtime 0) |
 | SHA-256 of embedded file | `d722954bc13c7d55570a45094603b0b6c21fef7ecc8b5f87d04de6454854bab1` |

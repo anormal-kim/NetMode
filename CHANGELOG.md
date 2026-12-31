@@ -1,0 +1,283 @@
+# Changelog
+
+All notable changes to NetMode are recorded here. Version numbers follow the
+shared Go core (`core.Version`), the Windows WPF app/installer, the Linux
+`.deb` packages and the Android `versionName` (Android also has a monotonic
+`versionCode`). Release notes for every published version are also on the
+[GitHub Releases](https://github.com/anormal-kim/NetMode/releases) page.
+
+## [Unreleased] — v0.5.8 (source ready; GitHub release not yet published)
+
+Android `versionCode 14`, `versionName 0.5.8`; Windows, Linux and Go core
+`0.5.8`. Zero new third-party dependencies.
+
+### Fixed
+- **Plain `http://` through the proxy** — Windows, Linux and Android proxy mode
+  forwarded plain HTTP requests to the local proxy, which answered `405 Method
+  Not Allowed`. Absolute-form `http://` requests are now forwarded through the
+  same DoH resolver, Happy Eyeballs dialer, socket protector and ad-block
+  filter. Hop-by-hop and `Proxy-*` headers are stripped on both legs, `Upgrade`
+  requests are refused with `501`, and loopback / unspecified targets
+  (including the proxy itself) are refused with `403` before dialing to prevent
+  proxy loops and exposure of local-only services.
+- **Android widget VPN toggle security** — `WIDGET_TOGGLE` was accepted by
+  the exported `NetModeWidgetProvider`, so any other app could broadcast it
+  and toggle the VPN. `WIDGET_TOGGLE` is removed from the provider's intent
+  filter (the provider stays `exported="true"` only for
+  `android.appwidget.action.APPWIDGET_UPDATE`, which the launcher requires)
+  and is handled by the new non-exported `NetModeWidgetToggleReceiver`,
+  reached only through the widget's explicit, immutable `PendingIntent`.
+- **Proxy-mode DoH format** — proxy mode sent `application/dns-json` GET
+  queries; Google serves JSON on `/resolve` (not `/dns-query`) and Quad9's JSON
+  service was retired, so only Cloudflare could win the AutoDNS race and ECH
+  HTTPS lookups were degraded. Every query (`Query`, `LookupIP`, `Probe`,
+  `Prewarm`, `ResetAndRace`, AutoDNS race) now uses the standard **RFC 8484
+  wire format** (`POST`, `application/dns-message`) for Cloudflare, Google and
+  Quad9 alike, with A/AAAA/CNAME/SVCB/HTTPS decoding so CNAME cloaking
+  inspection, ad blocking and ECH checks keep working.
+- **Windows auto-updater integrity** — `NetMode-Setup.exe` was downloaded and
+  launched with only a size check. The updater now reads the expected SHA-256
+  from the GitHub release asset `digest` (`sha256:<hex>`) with a release-body
+  checksum-line fallback, refuses to download when no checksum is published,
+  verifies the written file in constant time (`FixedTimeEquals`) before
+  return, and deletes it on size failure, checksum mismatch or download
+  error. Every failure shows a localized EN/KO/JA message and opens the
+  release page instead of running the file.
+
+### Added
+- **Built-in Korean ad-host supplement** — `adfit.kakao.com`,
+  `siape.veta.naver.com` and `ads-partners.coupang.com` were missing from the
+  embedded ShadowWhisperer snapshot. They are merged in memory into every
+  snapshot (bundled, cached and refreshed, and persisted on refresh) under the
+  **Ads** category, so the Ads switch and allowlist still control them and a
+  remote list refresh can never drop them. `naver.com`, `kakao.com`,
+  `coupang.com` and their normal subdomains are never blocked.
+
+### Changed
+- **Randomized SNI split delay** — the randomized split still varies cut
+  positions and chunk counts (2–4 chunks for the default split size), but the
+  extra random timing jitter between chunks was cut from 0–2 ms to 0–249 µs,
+  removing the ~3 ms added delay per connection while keeping the configured
+  split delay (default 1 ms).
+- **Docs** — README slimmed to the current state; version history moved to
+  this `CHANGELOG.md`.
+
+## [0.5.7] — 2026-12-30
+
+Privacy and polish release across the shared Go core and the Windows, Android
+and Linux builds.
+- **Email breach check — Powered by LeakCheck** — new entry right above
+  **Advanced options** on Android, Windows and Linux (`EmailBreachDialog.kt`,
+  `EmailBreachWindow.cs`, `netmode-gui`). The email is trimmed, lower-cased and
+  SHA-256 hashed on the device (`core/breach.go`); only the 64-character hex
+  hash is sent to the LeakCheck Public API (`https://leakcheck.io/api/public?check=<hash>`).
+  Plaintext is never sent, stored or logged; every dialog shows a clickable
+  **Powered by LeakCheck** link. CLI `--breach-check <email>`, loopback
+  `POST /breach-check` and Android `Mobile.checkEmailBreachJSON(email)`.
+- **Ad-block category lock** — Ads / Tracking / Malware & Scam switches dim
+  (opacity 0.45) and lock while the master **Ad & tracker blocking** switch is
+  OFF; saved category states are preserved.
+- **Android battery optimization prompt** — non-blocking **Later / Allow**
+  prompt on launch, once per app session, skipped when already exempt.
+- EN/KO/JA strings, Android `versionCode 13` / `versionName 0.5.7`, zero new
+  third-party dependencies.
+- Release: [v0.5.7](https://github.com/anormal-kim/NetMode/releases/tag/v0.5.7)
+  — `NetMode.apk` (release-signed), `NetMode-Setup.exe`,
+  `netmode_0.5.7_amd64.deb`, `netmode_0.5.7_arm64.deb`.
+
+## [0.5.6] — 2026-12-29
+
+Protection and visibility release.
+- **Deep CNAME cloaking inspection** — the answer's CNAME chain is followed
+  and the query is blocked when any CNAME target is on the blocklist or **My
+  Blocklist**; allowed sites are never blocked through their chain.
+- **Recent blocks** — last 100 blocked queries in an in-memory ring buffer
+  with one-tap **Allow** applied live.
+- **Ads / Tracking / Malware & Scam** category switches, **My Blocklist**
+  custom denylist, **Check blocklist updates** (four ShadowWhisperer Unlicense
+  raw files, validated, atomic save, offline fallback, 24 h Android background
+  check, CLI `--refresh-blocklist`).
+- **IPv6 `ENETUNREACH` fast-fail** — 45-second unreachable window, empty AAAA
+  NOERROR, IPv4 untouched.
+- **Crash recovery** on Windows and Linux (`session-marker.json` + `--recover`)
+  and the **Android battery optimization exemption shortcut**.
+- Android `versionCode 12` / `versionName 0.5.6`.
+- Release: [v0.5.6](https://github.com/anormal-kim/NetMode/releases/tag/v0.5.6).
+
+## [0.5.5] — 2026-12-28
+
+Visibility and control release.
+- **Live stats mini graph** — in-memory ring buffers (`core/stats.go`) for DNS
+  queries, blocked ads, allowlist exceptions, 24 DoH round-trip samples and 24
+  five-second blocked-ad buckets; drawn natively on Android Canvas, WPF
+  `DrawingContext` and Linux GTK 3 Cairo. Memory only; no browsing history is
+  saved.
+- **Ad-block allowlist — Allowed sites** — apex/subdomain matching, applied
+  live without reconnecting through `Mobile.setAdBlockAllowlist` and the
+  authenticated loopback `X-NetMode-Token` control endpoint; CLI
+  `--adblock-allow`.
+- EN/KO/JA strings; Android `versionCode 11` / `versionName 0.5.5`.
+- Release: [v0.5.5](https://github.com/anormal-kim/NetMode/releases/tag/v0.5.5).
+
+## [0.5.4] — 2026-12-27
+
+Protection and reliability release.
+- **Protection self-check** in the Menu (Android, Windows, Linux) — four live
+  checks worth 25 points each: encrypted DNS with winner and RTT, SNI
+  protection (Split / ECH), local-only ad-block probe, and honest tunnel /
+  proxy scope. Scored 0–100, EN/KO/JA.
+- **Auto-reconnect on network changes** — Android `NetworkCallback` (INTERNET +
+  NOT_VPN, 500 ms debounce), `ResetAndRace` DNS re-race, tunnel-core restart on
+  a duplicate TUN descriptor; desktop interface watchers.
+- WPF fixes (squished language-step `Continue` button, translated `home` /
+  `menu` tabs), unified *"You can change this anytime in Menu."* hint, core
+  `ResetAndRace` / `Probe` / `ProbeBlocklist` / `ProbeAdBlock`, CLI
+  `--adblock-probe`.
+- Android `versionCode 10` / `versionName 0.5.4`.
+- Release: [v0.5.4](https://github.com/anormal-kim/NetMode/releases/tag/v0.5.4).
+
+## [0.5.3] — 2026-12-27
+
+- **Built-in Ad & tracker blocking** (default ON in Advanced options) — embedded
+  ShadowWhisperer BlockLists snapshot (`Ads`, `Tracking`, `Malware`, `Scam`;
+  200,118 domains, Unlicense), MIT matcher in `core/adblock.go`, `0.0.0.0` /
+  `::` answers with TTL 60, live **Blocked: N** counter.
+- **Three speed optimizations** — TUN MTU 16,384 with pooled buffers; 4 MB
+  socket buffers + `TCP_NODELAY` + GC tuning; Happy Eyeballs with an 8 ms grace
+  window (revisit ~2 µs, cold ~39 ms).
+- **English / Korean / Japanese** on Android, Windows WPF and Linux GTK 3 with
+  a two-step onboarding (language step after *Let's Go*), desktop Advanced
+  options parity (Real-time DNS switching readout, Random split pattern, Ad &
+  tracker blocking) and Linux GTK 3 responsive layout.
+- Android `versionCode 9` / `versionName 0.5.3`.
+- Release: [v0.5.3](https://github.com/anormal-kim/NetMode/releases/tag/v0.5.3).
+
+## [0.5.2] — 2026-12-26
+
+- **Android Bypass apps** — per-app split tunneling (searchable picker, no
+  `QUERY_ALL_PACKAGES`, narrow `<queries>` filter only).
+- **Real-time DNS switching (`AutoDNS`, default ON)** — races Cloudflare,
+  Google and Quad9 directly from the device with failover, periodic re-racing
+  and a live resolver URL + latency readout.
+- **Randomized TLS split pattern (`RandomSplit`, default ON)**,
+  **stale-while-revalidate** DNS cache and **DoH prewarm** on connect.
+- F-Droid metadata (`fastlane/metadata/android/en-US/`, `android/FDROID.md`).
+- Android `versionCode 8` / `versionName 0.5.2`.
+- Release: [v0.5.2](https://github.com/anormal-kim/NetMode/releases/tag/v0.5.2).
+
+## [0.5.1] — 2026-12-25
+
+- Android/Linux TUN `Stop()` hang fixed (`SetNonblock` / `O_NONBLOCK`).
+- Android Private DNS probes (DoT TCP/853, DoQ UDP/853) to the virtual DNS
+  address `10.0.0.2` are rejected immediately so Private DNS falls back to
+  port 53 / cached DoH.
+- DoH bootstrap IP fallback, Android `BestEffortProtect`, background
+  persistence (`START_STICKY`, `stopWithTask="false"`, persistent
+  notification), in-menu tunnel diagnostics.
+- Windows bundles the official signed `wintun.dll` 0.14.1; in-app
+  **Administrator Permission** dialog on Windows and Linux.
+- Android `versionCode 7` / `versionName 0.5.1`.
+- Release: [v0.5.1](https://github.com/anormal-kim/NetMode/releases/tag/v0.5.1).
+
+## [0.5.0] — 2026-12-24
+
+- **Full-device TUN tunnel** on Windows (Wintun), Android (`VpnService`
+  `0.0.0.0/0` + `::/0`) and Linux (`/dev/net/tun`) built on one shared Go
+  engine (`core/tunnel`, gVisor netstack, Apache-2.0): DNS answered through
+  cached DoH (`10.0.0.2`), TCP re-dialed through the selected mode, other UDP
+  relayed through protected sockets. Memory-only counters.
+- `THIRD_PARTY_NOTICES.md` commercial-safe license audit (zero
+  GPL/AGPL/LGPL/NC dependencies).
+- Android `versionCode 5` / `versionName 0.5.0`.
+- Release: [v0.5.0](https://github.com/anormal-kim/NetMode/releases/tag/v0.5.0).
+
+## [0.4.4] — 2026-12-24
+
+- Linux `.deb` packages with the native **GTK 3 desktop GUI** (`netmode-gui`):
+  welcome screen, Light / Dark / System themes, Cairo signature line, three
+  modes, live timer, collapsed Advanced options, GNOME proxy restore, CLI
+  fallback.
+- macOS support sunset after v0.4.3 (legacy `NetMode-macOS.dmg` stays in the
+  v0.4.3 release).
+- Android `versionCode 4` / `versionName 0.4.4`.
+- Release: [v0.4.4](https://github.com/anormal-kim/NetMode/releases/tag/v0.4.4).
+
+## [0.4.3] — 2026-12-23
+
+- Core speed turbo: in-memory DNS TTL cache, parallel A + AAAA lookups, Happy
+  Eyeballs dialing, tuned HTTP/2 DoH pool, `TCP_NODELAY`, pooled 256 KiB relay
+  buffers, 1 ms default SNI split delay.
+- Light / Dark / System theme on Android and Windows WPF, collapsed Advanced
+  options, silent launch-time auto-update check with off toggle.
+- First Linux `.deb` packages (amd64 / arm64) and the universal
+  `NetMode-macOS.dmg` (ad-hoc signed).
+- Android `versionCode 3` / `versionName 0.4.3`.
+- Release: [v0.4.3](https://github.com/anormal-kim/NetMode/releases/tag/v0.4.3).
+
+## [0.4.2] — 2026-12-22
+
+- Android: seamless edge-to-edge system navigation bar, Connect haptics,
+  Quick Settings tile, 2×1 home screen widget, live latency (ms) indicator,
+  up-to-date/update dialogs, persistent chronometer + **Disconnect**
+  notification that survives "Clear all".
+- Release-signed with the same key as v0.4.1, so it installs in place.
+- Android `versionCode 2` / `versionName 0.4.2`.
+- Release: [v0.4.2](https://github.com/anormal-kim/NetMode/releases/tag/v0.4.2).
+
+## [0.4.1] — 2026-12-21
+
+- First **release-signed** Android APK (APK Signature Scheme v2, RSA 4096,
+  certificate `CN=NetMode, O=NetMode, C=US`), plus a refreshed
+  `NetMode-Setup.exe` from the same commit.
+- Release: [v0.4.1](https://github.com/anormal-kim/NetMode/releases/tag/v0.4.1).
+
+## [0.4.0] — 2026-12-21
+
+- Native Android app (`android/`, Kotlin, Android 10+) built from the same Go
+  core through `gomobile bind`: `VpnService` advertising NetMode's local HTTP
+  proxy, matching Welcome screen, signature line, Connect circle, mode
+  selector, timer and menu.
+- Release: [v0.4.0](https://github.com/anormal-kim/NetMode/releases/tag/v0.4.0).
+
+## [0.3.1] — 2026-12-20
+
+- Hide to system tray on window close (`X` / `Alt+F4`) with a one-time balloon
+  tip; single-click or double-click restores the window; tray `Exit` and
+  Windows session end remain the only exits that stop the engine and restore
+  the system proxy.
+- Release: [v0.3.1](https://github.com/anormal-kim/NetMode/releases/tag/v0.3.1).
+
+## [0.3.0] — 2026-12-20
+
+- Native **C# / .NET 8 WPF** Windows desktop app (`windows-wpf/`) shipped as
+  one self-contained `NetMode.exe`: onboarding, main screen, signature line
+  morph + dash flow, settings drawer, system tray, safe automatic Windows
+  system proxy with crash recovery, Go core process manager.
+- `NetMode-Setup.exe` (Inno Setup 6) bundling `NetMode.exe` + `netmode-core.exe`;
+  `windows-wpf-installer` CI job.
+
+## [0.2.0] — 2026-12-19
+
+- Embedded web desktop UI, embedded multi-size icon, `NetMode-Setup.exe`
+  installer pipeline, launch update check.
+
+## [0.1.0] — 2026-12-19
+
+- Go core with three real modes (`doh`, `split`, `ech`), Windows console
+  executable and launch update check.
+
+[Unreleased]: https://github.com/anormal-kim/NetMode/compare/v0.5.7...main
+[0.5.7]: https://github.com/anormal-kim/NetMode/releases/tag/v0.5.7
+[0.5.6]: https://github.com/anormal-kim/NetMode/releases/tag/v0.5.6
+[0.5.5]: https://github.com/anormal-kim/NetMode/releases/tag/v0.5.5
+[0.5.4]: https://github.com/anormal-kim/NetMode/releases/tag/v0.5.4
+[0.5.3]: https://github.com/anormal-kim/NetMode/releases/tag/v0.5.3
+[0.5.2]: https://github.com/anormal-kim/NetMode/releases/tag/v0.5.2
+[0.5.1]: https://github.com/anormal-kim/NetMode/releases/tag/v0.5.1
+[0.5.0]: https://github.com/anormal-kim/NetMode/releases/tag/v0.5.0
+[0.4.4]: https://github.com/anormal-kim/NetMode/releases/tag/v0.4.4
+[0.4.3]: https://github.com/anormal-kim/NetMode/releases/tag/v0.4.3
+[0.4.2]: https://github.com/anormal-kim/NetMode/releases/tag/v0.4.2
+[0.4.1]: https://github.com/anormal-kim/NetMode/releases/tag/v0.4.1
+[0.4.0]: https://github.com/anormal-kim/NetMode/releases/tag/v0.4.0
+[0.3.1]: https://github.com/anormal-kim/NetMode/releases/tag/v0.3.1
