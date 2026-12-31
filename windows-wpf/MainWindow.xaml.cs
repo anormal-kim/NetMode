@@ -4,7 +4,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Net;
 using System.Net.Http;
-using System.Security.Principal;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -54,6 +53,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _pulseDelayTimer = new();
     private readonly DispatcherTimer _latencyTimer = new() { Interval = TimeSpan.FromSeconds(20) };
     private readonly DispatcherTimer _autoUpdateTimer = new() { Interval = TimeSpan.FromMilliseconds(1500) };
+    private readonly DispatcherTimer _startupPromptTimer = new() { Interval = TimeSpan.FromMilliseconds(900) };
 
     private ConnectionState _state = ConnectionState.Disconnected;
     private bool _busy;
@@ -64,6 +64,8 @@ public partial class MainWindow : Window
     private bool _loadingFields;
     private bool _updateBusy;
     private bool _autoUpdatePrompted;
+    private bool _autoUpdateStarted;
+    private bool _elevationPrompted;
     private bool _activeTunnel;
     private bool _tunnelFallback;
     private int _latencyGeneration;
@@ -180,6 +182,11 @@ public partial class MainWindow : Window
             _autoUpdateTimer.Stop();
             await AutoCheckForUpdateAsync();
         };
+        _startupPromptTimer.Tick += (_, _) =>
+        {
+            _startupPromptTimer.Stop();
+            RunStartupPermissionFlow();
+        };
 
         _tray = new TrayService();
         _tray.OpenRequested += ShowFromTray;
@@ -215,14 +222,10 @@ public partial class MainWindow : Window
         UpdateModeUi();
         SetState(ConnectionState.Disconnected);
 
-        if (_config.AutoUpdateCheck)
-        {
-            _autoUpdateTimer.Start();
-        }
-
         if (_config.WelcomeCompleted)
         {
             ShowMainView(animate: false);
+            ScheduleStartupPermissionFlow();
         }
         else
         {
@@ -265,6 +268,11 @@ public partial class MainWindow : Window
         }
 
         Focus();
+
+        if (!_elevationPrompted && WelcomeLayer.Visibility != Visibility.Visible)
+        {
+            ScheduleStartupPermissionFlow();
+        }
     }
 
     /// <summary>Idempotent emergency cleanup: stops the proxy engine and restores the proxy.</summary>
@@ -712,6 +720,95 @@ public partial class MainWindow : Window
         _config.WelcomeCompleted = true;
         ConfigService.Save(_config);
         ShowMainView(animate: true);
+        ScheduleStartupPermissionFlow();
+    }
+
+    /// <summary>
+    /// Schedules the once-per-session Administrator permission flow shortly
+    /// after the main view appears.
+    /// </summary>
+    private void ScheduleStartupPermissionFlow()
+    {
+        if (_isExiting || _elevationPrompted)
+        {
+            return;
+        }
+
+        _startupPromptTimer.Stop();
+        _startupPromptTimer.Start();
+    }
+
+    /// <summary>
+    /// When the full-device tunnel is enabled, NetMode is not elevated and the
+    /// bundled wintun.dll is present, asks once per session whether to restart
+    /// with Administrator permission. Either choice stays open: "Browser only"
+    /// keeps the Windows system HTTP proxy mode, "Allow (full protection)"
+    /// restarts through UAC and falls back to Browser-only if UAC is cancelled.
+    /// </summary>
+    private void RunStartupPermissionFlow()
+    {
+        if (_isExiting)
+        {
+            return;
+        }
+
+        bool needsPrompt = _config.TunnelEnabled
+            && !_elevationPrompted
+            && ElevationService.HasBundledWintun()
+            && !ElevationService.IsElevated()
+            && WelcomeLayer.Visibility != Visibility.Visible;
+
+        if (needsPrompt && IsVisible)
+        {
+            _elevationPrompted = true;
+            ShowElevationPrompt();
+            if (_isExiting)
+            {
+                return;
+            }
+        }
+
+        EnsureAutoUpdateTimerStarted();
+    }
+
+    private void ShowElevationPrompt()
+    {
+        var prompt = new ElevationPromptWindow { Owner = this };
+        bool allow = prompt.ShowDialog() == true && prompt.AllowElevation;
+        if (allow)
+        {
+            ElevationStartResult result = (Application.Current as App)?.RestartElevated()
+                ?? ElevationStartResult.Failed;
+            if (result == ElevationStartResult.Started)
+            {
+                ShutdownSafely();
+                return;
+            }
+
+            if (result == ElevationStartResult.Cancelled)
+            {
+                ShowToast("Administrator permission was cancelled. Continuing in Browser-only mode.");
+            }
+            else
+            {
+                ShowToast("Could not request Administrator permission. Continuing in Browser-only mode.");
+            }
+
+            return;
+        }
+
+        ShowToast("Browser-only mode: browsers and proxy-aware apps use the Windows system proxy.");
+    }
+
+    private void EnsureAutoUpdateTimerStarted()
+    {
+        if (_autoUpdateStarted || !_config.AutoUpdateCheck)
+        {
+            return;
+        }
+
+        _autoUpdateStarted = true;
+        _autoUpdateTimer.Start();
     }
 
     private void ResetWelcomeButton_Click(object sender, RoutedEventArgs e)
@@ -821,21 +918,7 @@ public partial class MainWindow : Window
     /// </summary>
     private static bool TunnelPrerequisitesMet()
     {
-        if (!File.Exists(System.IO.Path.Combine(AppContext.BaseDirectory, "wintun.dll")))
-        {
-            return false;
-        }
-
-        try
-        {
-            using WindowsIdentity identity = WindowsIdentity.GetCurrent();
-            var principal = new WindowsPrincipal(identity);
-            return principal.IsInRole(WindowsBuiltInRole.Administrator);
-        }
-        catch
-        {
-            return false;
-        }
+        return ElevationService.CanUseFullDeviceTunnel();
     }
 
     /// <summary>

@@ -1,10 +1,10 @@
 # Third-Party Notices
 
-NetMode (v0.5.0) is distributed under the MIT License (see `LICENSE`). This
+NetMode (v0.5.1) is distributed under the MIT License (see `LICENSE`). This
 file lists every third-party component that is linked into, bundled with, or
 served by NetMode, together with its license and attribution.
 
-## License audit summary (v0.5.0)
+## License audit summary (v0.5.1)
 
 **No GPL, AGPL, LGPL, or non-commercial (NC) licensed code is linked into or
 bundled with any NetMode binary or package.**
@@ -32,22 +32,34 @@ Build-only Go modules (never linked into shipped binaries): `golang.org/x/mobile
 `golang.org/x/mod` v0.44.0, `golang.org/x/sync` v0.25.0, `golang.org/x/tools`
 v0.54.0 (BSD-3-Clause; build tooling only).
 
-### Wintun prebuilt `wintun.dll` (Windows, optional, not redistributed in this repository)
+### Wintun prebuilt `wintun.dll` (Windows, bundled unmodified official binary)
 
-NetMode does not include `wintun.dll` in this repository or in its build
-outputs. Windows users who want the full-device Wintun tunnel place the
-official signed `wintun.dll` from <https://www.wintun.net/> next to
-`NetMode.exe` / `netmode-core.exe`. NetMode accesses the DLL only through the
-documented Wintun API (`wintun.h`) via the MIT-licensed
-`golang.zx2c4.com/wintun` Go module. The prebuilt DLLs are distributed by
-WireGuard LLC under the **Wintun Prebuilt Binaries License** (a separate
-proprietary license that allows redistribution alongside software that uses
-Wintun only through the documented API; it is not GPL and is not an
-open-source license). Its full text is
-reproduced at the end of this file. The Wintun project's source code itself is
-GPL-2.0 and is **not** used or compiled by NetMode. Wintun is a trademark of
-Jason A. Donenfeld; NetMode does not use the WireGuard or Wintun names to
-endorse or promote itself.
+NetMode redistributes the **exact, unmodified official signed `wintun.dll`**
+(`amd64`) from <https://www.wintun.net/> alongside NetMode, as permitted by
+clause 3.d of the **Wintun Prebuilt Binaries License** (distribution alongside
+other software that uses the Software only via the Permitted API):
+
+| Item | Value |
+| --- | --- |
+| Official archive | `wintun-0.14.1.zip` from <https://www.wintun.net/builds/wintun-0.14.1.zip> (SHA-256 `07c256185d6ee3652e09fa55c0b673e2624b565e02c4b9091c79ca7d2f24ef51`, matching the hash published on wintun.net) |
+| File in this repository | `installer/wintun/amd64/wintun.dll` (byte-identical copy of `bin/amd64/wintun.dll` from that archive) |
+| Version | Wintun `0.14.1` (PE resource FileVersion `0.14`, ProductName `Wintun Driver`, Copyright `Copyright (c) 2018-2021 WireGuard LLC`) |
+| Size | `427,552` bytes |
+| SHA-256 | `e5da8447dc2c320edc0fc52fa01885c103de8c118481f683643cacc3220dafce` |
+| Authenticode signature | Present (PE certificate table, PKCS#7/SHA-256); signer subject `C=US, ST=Colorado, L=Boulder, O=WireGuard LLC, CN=WireGuard LLC` (DigiCert EV Code Signing CA - SHA2), timestamped by DigiCert |
+| Bundled location | `{app}\wintun.dll` next to `NetMode.exe` and `netmode-core.exe` (installed by `installer/NetMode.iss`); the Windows WPF publish output also includes it next to the app |
+| License text | `WINTUN_LICENSE.txt` (`installer/wintun/LICENSE.txt`, byte-identical to the archive's `LICENSE.txt`) and the copy of the Wintun Prebuilt Binaries License reproduced at the end of this file, both shipped in `{app}` |
+
+NetMode accesses the DLL only through the documented Wintun API (`wintun.h`)
+via the MIT-licensed `golang.zx2c4.com/wintun` Go module
+(`core/tunnel/wintun_windows.go`); the DLL itself is not modified, and no
+proprietary notices, labels or copyrights are removed from it. The Wintun
+project's source code itself is GPL-2.0 and is **not** used or compiled by
+NetMode. The prebuilt DLL is distributed by WireGuard LLC under the **Wintun
+Prebuilt Binaries License** (a separate proprietary license; it is not GPL and
+is not an open-source license). Wintun is a trademark of Jason A. Donenfeld;
+NetMode does not use the WireGuard or Wintun names to endorse or promote
+itself (clause 3.e).
 
 ### .NET / WPF (Windows app)
 

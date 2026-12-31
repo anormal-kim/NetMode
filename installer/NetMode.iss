@@ -2,11 +2,21 @@
 ; ---------------------------------------------------------------------------
 ; Builds NetMode-Setup.exe, the official Windows release format for NetMode.
 ;
-; What this script packages (v0.3):
+; What this script packages (v0.5.1):
 ;   * NetMode.exe       - native C# / .NET 8 WPF desktop app (self-contained
 ;                         single-file publish, no .NET runtime install needed)
-;   * netmode-core.exe  - the Go proxy engine (DoH / SNI split / ECH), launched
-;                         by NetMode.exe and stopped cleanly when it exits
+;   * netmode-core.exe  - the Go proxy engine (DoH / SNI split / ECH / Wintun
+;                         tunnel), launched by NetMode.exe and stopped cleanly
+;   * wintun.dll        - the exact unmodified official signed Wintun 0.14.1
+;                         amd64 DLL from https://www.wintun.net/ (SHA-256
+;                         e5da8447dc2c320edc0fc52fa01885c103de8c118481f683643cacc3220dafce),
+;                         redistributed alongside NetMode under clause 3.d of
+;                         the Wintun Prebuilt Binaries License. NetMode uses it
+;                         only through the documented Wintun API (wintun.h) via
+;                         the MIT-licensed golang.zx2c4.com/wintun bindings.
+;   * THIRD_PARTY_NOTICES.md - license notices, including the full Wintun
+;                         Prebuilt Binaries License text and copyright notices
+;   * LICENSE           - NetMode's MIT license
 ;   * NetMode.ico       - application icon used by shortcuts and the window
 ;
 ; What this script provides:
@@ -21,7 +31,7 @@
 ; {app}; user settings in %AppData%\NetMode are left alone on purpose.
 ;
 ; Build (Inno Setup 6 required, https://jrsoftware.org/isinfo.php):
-;   iscc installer\NetMode.iss /DAppVersion=0.5.0
+;   iscc installer\NetMode.iss /DAppVersion=0.5.1
 ; Output: installer\dist\NetMode-Setup.exe
 ;
 ; CI: the windows-wpf-installer job in .github/workflows/build.yml publishes
@@ -30,7 +40,7 @@
 ; ---------------------------------------------------------------------------
 
 #ifndef AppVersion
-  #define AppVersion "0.5.0"
+  #define AppVersion "0.5.1"
 #endif
 
 #define AppName "NetMode"
@@ -86,6 +96,18 @@ Source: "..\core\dist\netmode-core.exe"; DestDir: "{app}"; DestName: "{#CoreExeN
 
 ; Application icon (also embedded in NetMode.exe via ApplicationIcon).
 Source: "assets\NetMode.ico"; DestDir: "{app}"; DestName: "NetMode.ico"; Flags: ignoreversion
+
+; Official signed Wintun 0.14.1 prebuilt DLL (amd64), unmodified, from
+; https://www.wintun.net/builds/wintun-0.14.1.zip (bin/amd64/wintun.dll).
+; Placed next to NetMode.exe / netmode-core.exe, which loads it for the
+; full-device TUN tunnel. Redistributed under Wintun Prebuilt Binaries
+; License clause 3.d (used only via the documented Wintun API).
+Source: "wintun\amd64\wintun.dll"; DestDir: "{app}"; DestName: "wintun.dll"; Flags: ignoreversion
+
+; License notices (includes the Wintun Prebuilt Binaries License text).
+Source: "wintun\LICENSE.txt"; DestDir: "{app}"; DestName: "WINTUN_LICENSE.txt"; Flags: ignoreversion
+Source: "..\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; DestName: "THIRD_PARTY_NOTICES.md"; Flags: ignoreversion
+Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 
 [Icons]
 ; Start Menu shortcut

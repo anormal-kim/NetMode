@@ -39,7 +39,8 @@ type WindowsOptions struct {
 }
 
 // WintunAvailable reports whether the official wintun.dll sits next to the
-// current executable.
+// current executable. The NetMode installer bundles the exact unmodified
+// signed Wintun 0.14.1 amd64 DLL there.
 func WintunAvailable() bool {
 	exe, err := os.Executable()
 	if err != nil {
@@ -76,7 +77,8 @@ func (t *WindowsTunnel) Interface() string {
 
 // StartWindowsTunnel creates or opens the Wintun adapter, starts the
 // userspace engine and routes IPv4/IPv6 traffic through it. The caller must
-// hold administrator privileges and place wintun.dll next to the executable.
+// hold administrator privileges; the official wintun.dll is bundled next to
+// the executable by the NetMode installer.
 func StartWindowsTunnel(cfg Config, opts WindowsOptions) (*WindowsTunnel, error) {
 	if !WintunAvailable() {
 		return nil, ErrWintunUnavailable

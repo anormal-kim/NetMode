@@ -50,8 +50,9 @@ public sealed class AppConfig
 
     /// <summary>
     /// When ON (the default), Connect routes all device traffic through the
-    /// full-device Wintun tunnel (requires Administrator and wintun.dll next
-    /// to NetMode.exe; falls back to the system HTTP proxy otherwise).
+    /// full-device Wintun tunnel when Administrator permission is allowed
+    /// (the official wintun.dll is bundled with NetMode); otherwise it falls
+    /// back to the Windows system HTTP proxy in Browser-only mode.
     /// </summary>
     [JsonPropertyName("tunnel_enabled")]
     public bool TunnelEnabled { get; set; } = true;

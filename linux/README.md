@@ -31,21 +31,21 @@ logs, no telemetry, no telemetry endpoints.
 ## Build
 
 ```bash
-./linux/build-deb.sh            # netmode_0.5.0_amd64.deb + netmode_0.5.0_arm64.deb
+./linux/build-deb.sh            # netmode_0.5.1_amd64.deb + netmode_0.5.1_arm64.deb
 ./linux/build-deb.sh amd64      # one architecture only
 ```
 
 Output goes to `linux/dist/`. Inspect a package with:
 
 ```bash
-dpkg-deb --info linux/dist/netmode_0.5.0_amd64.deb
-dpkg-deb --contents linux/dist/netmode_0.5.0_amd64.deb
+dpkg-deb --info linux/dist/netmode_0.5.1_amd64.deb
+dpkg-deb --contents linux/dist/netmode_0.5.1_amd64.deb
 ```
 
 ## Install
 
 ```bash
-sudo dpkg -i netmode_0.5.0_amd64.deb     # or arm64 on ARM machines
+sudo dpkg -i netmode_0.5.1_amd64.deb     # or arm64 on ARM machines
 netmode --version
 ```
 
@@ -65,8 +65,11 @@ On WSL, make sure the desktop dependencies from the hint above are installed
 and that WSLg is available for the GTK 3 window. The full-device tunnel also
 needs the `ip` command (`sudo apt install iproute2`) and root or
 `CAP_NET_ADMIN`; without them NetMode falls back to the GNOME/HTTP proxy mode
-and reports that in the status line. Run `sudo netmode-gui` when you want the
-full-device tunnel on WSL, or use `netmode --tunnel` directly from a terminal.
+and reports that in the status line. The **Allow (full protection)** button in
+the Administrator Permission dialog uses `pkexec` (install `pkexec`/polkit if
+your WSL image lacks it). You can also run `sudo netmode-gui` directly when
+you want the full-device tunnel on WSL, or use `netmode --tunnel` from a
+terminal.
 
 ## Desktop app (GUI)
 
@@ -95,9 +98,20 @@ the signature line above the logo flows as a mint dashed stream.
   policy rules while keeping NetMode's own sockets on the physical interface
   via `SO_MARK`. It needs root or `CAP_NET_ADMIN`; `/etc/resolv.conf` and the
   policy rules are saved atomically and restored on disconnect, `SIGINT`,
-  `SIGTERM`, or the next launch after a crash. Without privileges the CLI and
-  GUI automatically fall back to the system HTTP proxy mode and say so in the
-  status line.
+  `SIGTERM`, or the next launch after a crash.
+- **Administrator Permission dialog** — once per session after the Welcome
+  screen, when the tunnel is enabled and NetMode does not have
+  root/`CAP_NET_ADMIN`, the app shows a themed **Administrator Permission**
+  dialog (`NET. Mode needs Administrator permission to protect your entire
+  internet connection (all apps, games, and UDP).`). **Browser only** keeps
+  NetMode running in the GNOME/system HTTP proxy mode; **Allow (full
+  protection)** relaunches `netmode-gui` through `pkexec` (preserving
+  `DISPLAY`, `WAYLAND_DISPLAY`, `XAUTHORITY`, `DBUS_SESSION_BUS_ADDRESS`,
+  `XDG_RUNTIME_DIR` and `HOME` where set). If the prompt is cancelled or
+  `pkexec`/a polkit agent is unavailable (for example on a minimal WSL
+  image), NetMode stays open cleanly in Browser-only mode and shows a short
+  status note. Without privileges the CLI and GUI also fall back to the
+  system HTTP proxy mode and say so in the status line.
 - **System proxy** — when enabled, the app calls
   `netmode-proxy on <port>` on connect and `netmode-proxy off` on disconnect,
   quit, `SIGINT` or `SIGTERM`. A leftover backup in

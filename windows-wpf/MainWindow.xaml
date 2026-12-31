@@ -643,7 +643,7 @@
                                             <RowDefinition Height="Auto" />
                                         </Grid.RowDefinitions>
                                         <TextBlock Grid.Row="0" Grid.Column="0" Text="Version" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource SlateBrush}" Margin="0,0,14,8" />
-                                        <TextBlock x:Name="AboutVersionText" Grid.Row="0" Grid.Column="1" Text="v0.5.0" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource NavyInkBrush}" Margin="0,0,0,8" />
+                                        <TextBlock x:Name="AboutVersionText" Grid.Row="0" Grid.Column="1" Text="v0.5.1" FontSize="12.5" FontWeight="Bold" Foreground="{DynamicResource NavyInkBrush}" Margin="0,0,0,8" />
                                         <TextBlock Grid.Row="1" Grid.Column="0" Text="Privacy" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource SlateBrush}" Margin="0,0,14,0" />
                                         <TextBlock Grid.Row="1" Grid.Column="1" Text="No browsing logs are saved to disk. Only your app settings are stored, in your user config folder." FontSize="12.5" Foreground="{DynamicResource NavyInkBrush}" TextWrapping="Wrap" />
                                     </Grid>
@@ -834,7 +834,7 @@
                                                       Style="{StaticResource ToggleSwitchStyle}"
                                                       Content="Full-device tunnel (Wintun)"
                                                       IsChecked="True" />
-                                            <TextBlock Text="Routes all apps, games and QUIC through the NetMode TUN engine with DoH DNS 10.0.0.2 (IPv4 + IPv6). Requires Administrator and wintun.dll next to NetMode.exe; falls back to System HTTP Proxy mode otherwise."
+                                            <TextBlock Text="Routes all apps, games and QUIC through the NetMode TUN engine with DoH DNS 10.0.0.2 (IPv4 + IPv6). Wintun is bundled with NetMode and Administrator permission unlocks full-device protection; NetMode asks once on launch and falls back to the Windows system HTTP proxy in Browser-only mode."
                                                        FontSize="11.5"
                                                        Foreground="{DynamicResource MintNoteTextBrush}"
                                                        TextWrapping="Wrap"
@@ -883,7 +883,7 @@
                                     </Border>
 
                                     <Border Background="{DynamicResource SubtleBgBrush}" CornerRadius="12" Padding="10,9,10,9" Margin="0,10,0,0">
-                                        <TextBlock Text="Scope: the full-device tunnel covers every IPv4/IPv6 TCP and UDP flow (games, QUIC and voice included) and resolves DNS over DoH when running as Administrator with wintun.dll present. Without those, NetMode falls back to the Windows system proxy, which covers browsers and apps that honour WinINET."
+                                        <TextBlock Text="Scope: the full-device tunnel covers every IPv4/IPv6 TCP and UDP flow (games, QUIC and voice included) and resolves DNS over DoH when Administrator permission is allowed; the official wintun.dll is bundled with NetMode. In Browser-only mode, NetMode uses the Windows system proxy, which covers browsers and apps that honour WinINET."
                                                    FontSize="11.5"
                                                    Foreground="{DynamicResource ScopeTextBrush}"
                                                    TextWrapping="Wrap" />

@@ -110,6 +110,78 @@ public partial class App : Application
         thread.Start();
     }
 
+    /// <summary>
+    /// Releases the single-instance gates, then asks Windows to restart NetMode
+    /// with Administrator permission (UAC prompt). On success the caller shuts
+    /// this instance down so the elevated copy takes over; when the user closes
+    /// the UAC prompt the gates are re-acquired and the app keeps running in
+    /// Browser-only mode. Never throws.
+    /// </summary>
+    public ElevationStartResult RestartElevated()
+    {
+        string? exePath = Environment.ProcessPath;
+        if (string.IsNullOrEmpty(exePath))
+        {
+            return ElevationStartResult.Failed;
+        }
+
+        ReleaseSingleInstance();
+        ElevationStartResult result = ElevationService.StartElevated(exePath);
+        if (result == ElevationStartResult.Started)
+        {
+            return result;
+        }
+
+        ReacquireSingleInstance();
+        return result;
+    }
+
+    private void ReleaseSingleInstance()
+    {
+        try
+        {
+            _showEvent?.Dispose();
+        }
+        catch
+        {
+            // Ignore.
+        }
+
+        _showEvent = null;
+
+        try
+        {
+            _instanceMutex?.Dispose();
+        }
+        catch
+        {
+            // Ignore.
+        }
+
+        _instanceMutex = null;
+    }
+
+    private void ReacquireSingleInstance()
+    {
+        try
+        {
+            if (_instanceMutex == null)
+            {
+                _instanceMutex = new Mutex(initiallyOwned: false, InstanceMutexName, out _);
+            }
+
+            if (_showEvent == null)
+            {
+                _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
+                StartShowListener();
+            }
+        }
+        catch
+        {
+            // Best effort: staying open in Browser-only mode must never crash.
+        }
+    }
+
     protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
     {
         // Windows shutdown / logoff: stop the proxy engine, restore the proxy and

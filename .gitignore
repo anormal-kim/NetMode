@@ -4,6 +4,8 @@ core/dist/
 *.exe
 *.dll
 *.so
+# Bundled official Wintun prebuilt binary (Wintun Prebuilt Binaries License, clause 3.d)
+!installer/wintun/amd64/wintun.dll
 *.dylib
 *.test
 *.out

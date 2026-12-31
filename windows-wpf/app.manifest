@@ -1,6 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
-  <assemblyIdentity version="0.5.0.0" name="NetMode.app" />
+  <assemblyIdentity version="0.5.1.0" name="NetMode.app" />
+
+  <!-- Run as the signed-in user (asInvoker). NetMode never fails to launch when
+       Administrator permission is declined; it shows an in-app dialog instead
+       and can keep running in Browser-only (system HTTP proxy) mode. -->
+  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
+    <security>
+      <requestedPrivileges>
+        <requestedExecutionLevel level="asInvoker" uiAccess="false" />
+      </requestedPrivileges>
+    </security>
+  </trustInfo>
 
   <compatibility xmlns="urn:schemas-microsoft-com:compatibility.v1">
     <application>
