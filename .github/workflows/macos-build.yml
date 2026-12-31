@@ -1,0 +1,51 @@
+name: macOS
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "macos/**"
+      - "core/**"
+      - "docs/assets/icon-256.png"
+      - ".github/workflows/macos-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos-dmg:
+    name: macos-dmg
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+          cache: false
+
+      - name: Build NetMode.app and NetMode-macOS.dmg
+        run: |
+          chmod +x macos/build-app.sh
+          ./macos/build-app.sh --dmg
+
+      - name: Verify build output
+        run: |
+          test -x macos/dist/NetMode.app/Contents/MacOS/NetMode
+          test -x macos/dist/NetMode.app/Contents/MacOS/netmode-core
+          file macos/dist/NetMode.app/Contents/MacOS/NetMode
+          file macos/dist/NetMode.app/Contents/MacOS/netmode-core
+          macos/dist/NetMode.app/Contents/MacOS/netmode-core --version
+          ls -lh macos/dist/NetMode-macOS.dmg
+
+      - name: Upload NetMode-macOS.dmg
+        uses: actions/upload-artifact@v4
+        with:
+          name: netmode-macos-dmg
+          path: macos/dist/NetMode-macOS.dmg
+          retention-days: 30
+          if-no-files-found: error

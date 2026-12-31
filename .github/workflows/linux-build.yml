@@ -1,0 +1,78 @@
+name: Linux
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "linux/**"
+      - "core/**"
+      - "docs/assets/icon-256.png"
+      - ".github/workflows/linux-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux-packages:
+    name: linux-packages
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+          cache: false
+
+      - name: Build .deb packages (amd64 + arm64)
+        run: |
+          chmod +x linux/build-deb.sh
+          ./linux/build-deb.sh
+
+      - name: Verify packages
+        run: |
+          dpkg-deb --info linux/dist/netmode_0.4.3_amd64.deb
+          dpkg-deb --contents linux/dist/netmode_0.4.3_amd64.deb
+          dpkg-deb --info linux/dist/netmode_0.4.3_arm64.deb
+          dpkg-deb --contents linux/dist/netmode_0.4.3_arm64.deb
+
+      - name: Smoke-test the packaged CLI
+        run: |
+          mkdir -p linux/dist/check
+          dpkg-deb -x linux/dist/netmode_0.4.3_amd64.deb linux/dist/check
+          linux/dist/check/usr/local/bin/netmode --version
+          linux/dist/check/usr/local/bin/netmode --help | grep -q "split-delay"
+
+      - name: Build tar.gz archives
+        run: |
+          set -euo pipefail
+          for ARCH in amd64 arm64; do
+            mkdir -p "linux/dist/tar-${ARCH}/netmode-0.4.3-linux-${ARCH}"
+            GOOS=linux GOARCH="${ARCH}" CGO_ENABLED=0 \
+              go build -C core -trimpath -ldflags "-s -w" \
+              -o "../../linux/dist/tar-${ARCH}/netmode-0.4.3-linux-${ARCH}/netmode" ./cmd/netmode
+            cp linux/netmode-proxy linux/netmode.service linux/README.md LICENSE \
+              "linux/dist/tar-${ARCH}/netmode-0.4.3-linux-${ARCH}/"
+            tar -C "linux/dist/tar-${ARCH}" -czf "linux/dist/netmode-0.4.3-linux-${ARCH}.tar.gz" "netmode-0.4.3-linux-${ARCH}"
+          done
+          ls -lh linux/dist/*.deb linux/dist/*.tar.gz
+
+      - name: Upload .deb packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: netmode-deb
+          path: linux/dist/*.deb
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Upload Linux tar.gz archives
+        uses: actions/upload-artifact@v4
+        with:
+          name: netmode-linux-tar
+          path: linux/dist/*.tar.gz
+          retention-days: 30
+          if-no-files-found: error
