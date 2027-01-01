@@ -12,6 +12,9 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using NetMode.Services;
+using Localization = NetMode.Services.Localization;
+using Path = System.IO.Path;
+using Shape = System.Windows.Shapes.Shape;
 
 namespace NetMode;
 
