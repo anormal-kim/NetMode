@@ -65,12 +65,27 @@
 
     <div class="container">
       <div class="log-list">
-        <!-- v0.5.8 -->
+        <!-- v0.5.9 -->
         <article class="log-card is-latest">
+          <div class="log-head">
+            <span class="log-tag">v0.5.9</span>
+            <span class="log-date">2027-01-01</span>
+            <span class="log-badge"><span class="t-ko">최신</span><span class="t-en">Latest</span></span>
+          </div>
+          <h2><span class="t-ko">Linux 데스크톱 핫픽스 — 실행 크래시·글자 깨짐 수정</span><span class="t-en">Linux desktop hotfix: launch crash and broken text</span></h2>
+          <ul>
+            <li><span class="t-ko">Linux <code>netmode-gui</code>를 켜면 바로 닫히던 크래시를 고쳤어요(업데이트 상태 줄이 없는 메서드를 불렀어요).</span><span class="t-en">Fixed the Linux <code>netmode-gui</code> crash right after launch (the update row called a method that did not exist).</span></li>
+            <li><span class="t-ko">한글·일본어가 네모칸으로 깨지던 문제 — 동그란 <strong>Connect</strong> 버튼 글자를 PangoCairo로 그리도록 바꿨어요.</span><span class="t-en">Korean and Japanese text no longer shows as hex boxes — the round <strong>Connect</strong> button label is now drawn with PangoCairo.</span></li>
+            <li><span class="t-ko">Linux <code>.deb</code>가 <code>fonts-noto-cjk</code>와 <code>gir1.2-pangocairo-1.0</code>을 함께 설치하도록 권장해요.</span><span class="t-en">The Linux <code>.deb</code> now recommends <code>fonts-noto-cjk</code> and <code>gir1.2-pangocairo-1.0</code>.</span></li>
+          </ul>
+          <a class="log-link" href="https://github.com/anormal-kim/NetMode/releases/tag/v0.5.9" target="_blank" rel="noopener">Release notes →</a>
+        </article>
+
+        <!-- v0.5.8 -->
+        <article class="log-card">
           <div class="log-head">
             <span class="log-tag">v0.5.8</span>
             <span class="log-date">2026-12-31</span>
-            <span class="log-badge"><span class="t-ko">최신</span><span class="t-en">Latest</span></span>
           </div>
           <h2><span class="t-ko">보안·버그 수정과 속도 개선</span><span class="t-en">Security fixes, correctness and speed</span></h2>
           <ul>
