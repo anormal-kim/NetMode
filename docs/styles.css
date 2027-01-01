@@ -70,6 +70,10 @@ body {
   overflow-wrap: break-word;
 }
 
+/* Keep Korean words together instead of breaking mid-word (e.g. "더 안 / 전하게").
+   overflow-wrap on body still breaks an over-long word if it would overflow. */
+html[data-lang="ko"] body { word-break: keep-all; }
+
 img, svg { max-width: 100%; }
 img { height: auto; }
 a { color: inherit; }
@@ -388,6 +392,7 @@ code {
   letter-spacing: -.035em;
   font-weight: 800;
   color: var(--navy);
+  text-wrap: balance;
 }
 .hl {
   background: linear-gradient(transparent 64%, rgba(61, 245, 109, .55) 64%);

@@ -10,7 +10,7 @@
 
 ## Current version
 
-`main` is at **v0.6.1** (Android `versionCode 17`, `versionName 0.6.1`; Windows, Linux and Go core `0.6.1`), and the latest published release is [v0.6.0](https://github.com/anormal-kim/NetMode/releases/tag/v0.6.0) — v0.6.1 is not published yet. See [Releases](https://github.com/anormal-kim/NetMode/releases) for downloads and checksums. Full history: [`CHANGELOG.md`](CHANGELOG.md).
+`main` is at **v0.6.1** (Android `versionCode 17`, `versionName 0.6.1`; Windows, Linux and Go core `0.6.1`), and the latest published release is [v0.6.1](https://github.com/anormal-kim/NetMode/releases/tag/v0.6.1). See [Releases](https://github.com/anormal-kim/NetMode/releases) for downloads and checksums. Full history: [`CHANGELOG.md`](CHANGELOG.md).
 
 ### What changed in v0.6.1
 

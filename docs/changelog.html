@@ -65,12 +65,28 @@
 
     <div class="container">
       <div class="log-list">
-        <!-- v0.6.0 -->
+        <!-- v0.6.1 -->
         <article class="log-card is-latest">
+          <div class="log-head">
+            <span class="log-tag">v0.6.1</span>
+            <span class="log-date">2027-01-01</span>
+            <span class="log-badge"><span class="t-ko">최신</span><span class="t-en">Latest</span></span>
+          </div>
+          <h2><span class="t-ko">실기기 QA 패치 — 보호 점검 0/100, Android 다크 모드 대화상자</span><span class="t-en">Real-device QA patch: honest 0/100 protection check, Android dark-mode dialogs</span></h2>
+          <ul>
+            <li><span class="t-ko"><strong>보호 자체 점검</strong> — 연결 전에는 SNI 보호와 광고·추적 차단도 PASS로 표시돼 <code>50 / 100</code>이 나오던 문제를 고쳤어요. 이제 모든 항목이 FAIL(미연결 안내)로 표시되고 점수는 <code>0 / 100</code>이에요(Windows·Android·Linux).</span><span class="t-en"><strong>Protection self-check</strong> — while disconnected, SNI protection and ad/tracker blocking no longer show PASS; every check reports FAIL with a not-connected note and the score is <code>0 / 100</code> (Windows, Android, Linux).</span></li>
+            <li><span class="t-ko"><strong>Android 다크 모드 대화상자·팝업</strong> — 보호 점검 <code>AlertDialog</code>, ECH 모드 <code>PopupMenu</code>, 배터리·유출·앱별 예외·업데이트 대화상자가 다크 모드에서 흰색으로 뜨던 문제를 테마 색상 카드로 바꿨어요.</span><span class="t-en"><strong>Android dark-mode dialogs and pop-ups</strong> — the protection check <code>AlertDialog</code>, ECH mode <code>PopupMenu</code> and battery, breach, bypass and update dialogs were bright white in dark mode; they are now themed cards.</span></li>
+            <li><span class="t-ko"><strong>이메일 유출 확인·<code>매일 자동 알림</code></strong> — 중복 설명 제거, 메뉴 스위치와 같은 초록색 테마 스위치, 개인정보 안내 최신화(SHA-256 해시만 전송, 매일 알림 등록 시 표시용 이메일은 기기에만 <code>breachwatch.json</code>으로 저장). <code>THIRD_PARTY_NOTICES.md</code>도 갱신했어요.</span><span class="t-en"><strong>Email breach check and <code>매일 자동 알림</code></strong> — duplicate description removed, themed green switch matching the Menu switches, updated privacy note (only the SHA-256 hash is sent; registering daily alerts stores the display email on this device only in <code>breachwatch.json</code>). <code>THIRD_PARTY_NOTICES.md</code> updated too.</span></li>
+            <li><span class="t-ko"><strong>NetSend·숫자 표기</strong> — <code>이 기기</code> 카드에 네트워크 주소 안내, Bluetooth 상태 중복 문구 제거, 직접 IP 예시 <code>192.168.0.10</code>, 차단 도메인 수 <code>200,121개</code> 천 단위 쉼표. Android <code>versionCode 17</code>, 새 외부 의존성 0.</span><span class="t-en"><strong>NetSend and number formatting</strong> — network-address hint on the THIS DEVICE card, no repeated Bluetooth status text, Direct IP example <code>192.168.0.10</code>, and <code>200,121</code> domains with thousands separators. Android <code>versionCode 17</code>, zero new external dependencies.</span></li>
+          </ul>
+          <a class="log-link" href="https://github.com/anormal-kim/NetMode/releases/tag/v0.6.1" target="_blank" rel="noopener">Release notes →</a>
+        </article>
+
+        <!-- v0.6.0 -->
+        <article class="log-card">
           <div class="log-head">
             <span class="log-tag">v0.6.0</span>
             <span class="log-date">2027-01-01</span>
-            <span class="log-badge"><span class="t-ko">최신</span><span class="t-en">Latest</span></span>
           </div>
           <h2><span class="t-ko">NetSend 파일·글자 전송, 매일 자동 이메일 유출 감시</span><span class="t-en">NetSend file and text transfer, daily automatic email breach watch</span></h2>
           <ul>
