@@ -24,7 +24,7 @@ import (
 	"github.com/anormal-kim/NetMode/core"
 )
 
-const usageText = `NetMode v0.5.9 - mode-selectable network utility (local HTTP CONNECT proxy / full-device TUN tunnel)
+const usageText = `NetMode v0.6.0 - mode-selectable network utility (local HTTP CONNECT proxy / full-device TUN tunnel / NetSend)
 
 On Windows, NetMode.exe (the desktop app) launches this proxy engine automatically.
 Run netmode from a console to use the proxy directly with the options below.
@@ -57,6 +57,14 @@ Options:
   --check string           Inspect DNS (A/AAAA) and HTTPS/ECH support for a domain, then exit
   --adblock-probe string   Check the embedded blocklist for a domain locally (exit 0 = blocked, 1 = not listed)
   --breach-check string    Check an email address against the LeakCheck public breach API (hashed locally, never sent in plain text) then exit
+  --netsend-daemon         Run the local NetSend transfer service + daily breach watch (used by the desktop apps)
+  --device-name string     Device name shown to NetSend peers (default: computer name)
+  --os string              OS label announced by NetSend (windows, linux, macos)
+  --data-dir string        Folder for local NetMode state such as the breach watch file
+  --download-dir string    Folder where accepted NetSend files are saved (default: Downloads/NetSend)
+  --netsend-port int       Preferred TCP port for NetSend transfers (default 53319)
+  --discovery-port int     UDP port for NetSend LAN discovery beacons (default 53318)
+  --no-discovery           Disable NetSend UDP discovery (direct IP transfers still work)
   --headless               Accepted for v0.2 compatibility; the console proxy is always the mode
   --gui                    Accepted for v0.2 compatibility; the desktop UI is now NetMode.exe
   --no-update-check        Skip the GitHub latest-release check on launch
@@ -70,6 +78,7 @@ Examples:
   netmode --mode ech
   netmode --check example.com
   netmode --breach-check example@example.com
+  netmode --netsend-daemon --device-name MyPC --download-dir ~/Downloads/NetSend
 
 Using the proxy (from another terminal):
   curl -x http://127.0.0.1:8080 https://example.com
@@ -124,6 +133,14 @@ func run(args []string, stdout, stderr io.Writer) int {
 	checkFlag := fs.String("check", "", "")
 	adBlockProbeFlag := fs.String("adblock-probe", "", "")
 	breachCheckFlag := fs.String("breach-check", "", "")
+	netSendDaemonFlag := fs.Bool("netsend-daemon", false, "")
+	deviceNameFlag := fs.String("device-name", "", "")
+	osNameFlag := fs.String("os", "", "")
+	dataDirFlag := fs.String("data-dir", "", "")
+	downloadDirFlag := fs.String("download-dir", "", "")
+	netSendPortFlag := fs.Int("netsend-port", core.NetSendDefaultPort, "")
+	discoveryPortFlag := fs.Int("discovery-port", core.NetSendDiscoveryPort, "")
+	noDiscoveryFlag := fs.Bool("no-discovery", false, "")
 	noUpdateCheckFlag := fs.Bool("no-update-check", false, "")
 	tunnelFlag := fs.Bool("tunnel", false, "")
 	headlessFlag := fs.Bool("headless", false, "")
@@ -149,6 +166,17 @@ func run(args []string, stdout, stderr io.Writer) int {
 	}
 	if email := strings.TrimSpace(*breachCheckFlag); email != "" {
 		return runBreachCheck(stdout, email)
+	}
+	if *netSendDaemonFlag {
+		return runNetSendDaemon(stdout, stderr, netSendDaemonOptions{
+			DeviceName:       *deviceNameFlag,
+			OS:               *osNameFlag,
+			DataDir:          *dataDirFlag,
+			DownloadDir:      *downloadDirFlag,
+			ListenPort:       *netSendPortFlag,
+			DiscoveryPort:    *discoveryPortFlag,
+			DisableDiscovery: *noDiscoveryFlag,
+		})
 	}
 	// --headless and --gui are accepted for v0.2 compatibility: the console
 	// proxy below is the only mode this engine has, and the desktop UI is the

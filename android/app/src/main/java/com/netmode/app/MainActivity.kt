@@ -24,6 +24,7 @@ import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.PopupMenu
 import android.widget.TextView
 import androidx.appcompat.widget.SwitchCompat
@@ -62,6 +63,14 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
     private lateinit var welcomeRoot: View
     private lateinit var languageRoot: View
     private lateinit var homeRoot: View
+    private lateinit var homeScroll: View
+    private lateinit var netsendRoot: FrameLayout
+    private lateinit var navHomeView: View
+    private lateinit var navNetSendView: View
+    private lateinit var navMenuView: View
+    private var activeTab = "home"
+    private var netSendPanel: NetSendPanel? = null
+    private var breachAlertShowing = false
     private lateinit var brandBar: View
     private lateinit var bottomNav: View
     private lateinit var signatureLine: SignatureLineView
@@ -230,6 +239,21 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         requestVpnConsent()
     }
 
+    // NetSend Nearby Bluetooth permissions (requested only when the user opens
+    // the NetSend tab or taps Scan, never on app launch).
+    private val netSendBluetoothPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { _ ->
+        netSendPanel?.onBluetoothPermissionsResult()
+    }
+
+    // NetSend file picker (SAF document picker).
+    private val netSendFilePickerLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        netSendPanel?.onFilePicked(uri)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Apply the saved app language before the activity inflates any
         // string so System / English / 한국어 / 日本語 are live immediately.
@@ -245,6 +269,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         setContentView(R.layout.activity_main)
 
         bindViews()
+        netSendPanel = NetSendPanel(this, netsendRoot)
         setupWindow()
         setupInsets()
         setupListeners()
@@ -270,6 +295,8 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         super.onResume()
         refreshBatterySummary()
         maybeShowBatteryPrompt()
+        maybeRunBreachWatchCheck()
+        if (activeTab == "netsend") netSendPanel?.onShown()
         if (pendingConnectRequest) {
             pendingConnectRequest = false
             if (!config.welcomeCompleted) {
@@ -302,6 +329,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
 
     override fun onStop() {
         super.onStop()
+        netSendPanel?.onActivityStopped()
         NetModeState.removeListener(this)
         stopTimer()
         stopLatency()
@@ -330,6 +358,11 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         welcomeRoot = findViewById(R.id.welcomeRoot)
         languageRoot = findViewById(R.id.languageRoot)
         homeRoot = findViewById(R.id.homeRoot)
+        homeScroll = findViewById(R.id.homeScroll)
+        netsendRoot = findViewById(R.id.netsendRoot)
+        navHomeView = findViewById(R.id.navHome)
+        navNetSendView = findViewById(R.id.navNetSend)
+        navMenuView = findViewById(R.id.navMenu)
         brandBar = findViewById(R.id.brandBar)
         bottomNav = findViewById(R.id.bottomNav)
         signatureLine = findViewById(R.id.signatureLine)
@@ -458,8 +491,15 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         btnLangContinue.setOnClickListener { finishOnboarding() }
         connectButton.setOnClickListener { onConnectClicked() }
         modePill.setOnClickListener { showModeMenu() }
-        findViewById<View>(R.id.navHome).setOnClickListener { closeMenu() }
-        findViewById<View>(R.id.navMenu).setOnClickListener { openMenu() }
+        navHomeView.setOnClickListener {
+            closeMenu()
+            showTab("home")
+        }
+        navNetSendView.setOnClickListener {
+            closeMenu()
+            showTab("netsend")
+        }
+        navMenuView.setOnClickListener { openMenu() }
         findViewById<View>(R.id.btnCloseMenu).setOnClickListener { closeMenu() }
         menuScrim.setOnClickListener { closeMenu() }
         findViewById<View>(R.id.btnCheckProtection).setOnClickListener {
@@ -573,6 +613,11 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         if (::languageRoot.isInitialized) languageRoot.visibility = View.GONE
         welcomeRoot.visibility = if (showWelcome) View.VISIBLE else View.GONE
         homeRoot.visibility = if (showWelcome) View.GONE else View.VISIBLE
+        if (showWelcome) {
+            activeTab = "home"
+            netSendPanel?.onHidden()
+        }
+        applyTabVisibility()
         applySystemBarAppearance(showWelcome)
         if (animate) {
             val shown = if (showWelcome) welcomeRoot else homeRoot
@@ -1310,6 +1355,110 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
                 if (enabled) RenderEffect.createBlurEffect(22f, 22f, Shader.TileMode.CLAMP) else null
             )
         }
+    }
+
+    // ---------------------------------------------------------------------
+    // Bottom navigation: Home (홈) — NetSend — Menu (메뉴)
+    // ---------------------------------------------------------------------
+
+    private fun showTab(tab: String) {
+        if (activeTab == tab) {
+            applyTabVisibility()
+            return
+        }
+        activeTab = tab
+        applyTabVisibility()
+        if (tab == "netsend") {
+            netSendPanel?.onShown()
+        } else {
+            netSendPanel?.onHidden()
+        }
+    }
+
+    private fun applyTabVisibility() {
+        val netSendActive = activeTab == "netsend"
+        homeScroll.visibility = if (netSendActive) View.GONE else View.VISIBLE
+        netsendRoot.visibility = if (netSendActive) View.VISIBLE else View.GONE
+        navHomeView.setBackgroundResource(if (!netSendActive) R.drawable.bg_nav_selected else 0)
+        navNetSendView.setBackgroundResource(if (netSendActive) R.drawable.bg_nav_selected else 0)
+        navMenuView.setBackgroundResource(0)
+    }
+
+    /** Called by NetSendPanel to ask for Nearby Bluetooth permissions. */
+    fun requestNetSendBluetoothPermissions() {
+        try {
+            netSendBluetoothPermissionLauncher.launch(NetSendBluetooth.requiredPermissions())
+        } catch (_: Throwable) {
+        }
+    }
+
+    /** Called by NetSendPanel to open the SAF file picker. */
+    fun launchNetSendFilePicker() {
+        try {
+            netSendFilePickerLauncher.launch(arrayOf("*/*"))
+        } catch (_: Throwable) {
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Daily email breach watch (#13): check on app open + in-app alert
+    // ---------------------------------------------------------------------
+
+    private fun maybeRunBreachWatchCheck() {
+        Thread {
+            var alert = false
+            try {
+                BreachWatchManager.setUp(applicationContext)
+                val raw = Mobile.breachWatchCheckIfDueJSON()
+                alert = try {
+                    JSONObject(raw).optBoolean("alert", false)
+                } catch (_: Throwable) {
+                    false
+                }
+                if (alert) BreachWatchManager.notifyNewBreach(applicationContext)
+            } catch (_: Throwable) {
+            }
+            val statusRaw = try {
+                BreachWatchManager.statusJson(applicationContext)
+            } catch (_: Throwable) {
+                ""
+            }
+            main.post {
+                if (!isFinishing && !isDestroyed && statusRaw.isNotEmpty()) {
+                    showBreachAlertIfAny(statusRaw)
+                }
+            }
+        }.start()
+    }
+
+    private fun showBreachAlertIfAny(statusJson: String) {
+        if (breachAlertShowing) return
+        val obj = try {
+            JSONObject(statusJson)
+        } catch (_: Throwable) {
+            return
+        }
+        val alert = obj.optJSONObject("alert") ?: return
+        val email = obj.optString("email", "")
+        val found = alert.optInt("found", 0)
+        val previous = alert.optInt("previous", 0)
+        val added = alert.optInt("newCount", maxOf(0, found - previous))
+        val message = getString(R.string.breach_watch_alert_fmt, email, previous, found, added)
+        breachAlertShowing = true
+        AlertDialog.Builder(this)
+            .setTitle(R.string.breach_watch_alert_title)
+            .setMessage(message)
+            .setPositiveButton(R.string.breach_watch_dismiss) { _, _ ->
+                breachAlertShowing = false
+                Thread {
+                    try {
+                        BreachWatchManager.acknowledge(applicationContext)
+                    } catch (_: Throwable) {
+                    }
+                }.start()
+            }
+            .setOnCancelListener { breachAlertShowing = false }
+            .show()
     }
 
     private fun hideKeyboard() {

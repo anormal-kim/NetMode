@@ -1,0 +1,6 @@
+NetSend (v0.6.0): send files, text and links to nearby devices with a 6-digit security code.
+- Nearby devices via LAN discovery, direct IP (WireGuard VPN ready) and Bluetooth nearby (Android)
+- Identical 6-digit PIN on both screens with Accept / Reject before anything is transferred
+- Encrypted with X25519 + AES-256-GCM; path-safe saving to Downloads/NetSend
+- New Home - NetSend - Menu navigation
+- Daily automatic email breach alert (opt-in): register an email, alerts only when new breaches appear

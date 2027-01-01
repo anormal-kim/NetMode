@@ -149,12 +149,36 @@ func CheckEmailBreachWith(ctx context.Context, client *http.Client, apiEndpoint,
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	res := newBreachResult()
 	normalized := NormalizeBreachEmail(email)
 	if !ValidBreachEmail(normalized) {
+		res := newBreachResult()
 		res.Error = BreachErrInvalidEmail
 		res.Message = "Enter a valid email address."
 		return res
+	}
+	return CheckBreachHashWith(ctx, client, apiEndpoint, HashBreachEmail(normalized))
+}
+
+// CheckBreachHashWith looks up an already-hashed lowercase email (the
+// 64-character SHA-256 hex digest) with the LeakCheck Public API. The daily
+// breach watch stores only this hash and passes it straight here, so the
+// plaintext address is never needed for a scheduled check.
+func CheckBreachHashWith(ctx context.Context, client *http.Client, apiEndpoint, hash string) BreachResult {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	res := newBreachResult()
+	if len(hash) != 64 {
+		res.Error = BreachErrInvalidEmail
+		res.Message = "Enter a valid email address."
+		return res
+	}
+	for _, r := range hash {
+		if !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f') {
+			res.Error = BreachErrInvalidEmail
+			res.Message = "Enter a valid email address."
+			return res
+		}
 	}
 	if client == nil {
 		client = breachHTTPClient
@@ -167,7 +191,7 @@ func CheckEmailBreachWith(ctx context.Context, client *http.Client, apiEndpoint,
 		return res
 	}
 	query := endpoint.Query()
-	query.Set("check", HashBreachEmail(normalized))
+	query.Set("check", hash)
 	endpoint.RawQuery = query.Encode()
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint.String(), nil)

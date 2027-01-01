@@ -276,7 +276,7 @@ func TestV057CheckEmailBreachJSONInvalidEmail(t *testing.T) {
 	if strings.Contains(strings.ToLower(raw), "not-an-email") {
 		t.Fatalf("result leaked the email address: %s", raw)
 	}
-	if Version() != "v0.5.9" {
-		t.Fatalf("Version() = %q, want v0.5.9", Version())
+	if Version() != "v0.6.0" {
+		t.Fatalf("Version() = %q, want v0.6.0", Version())
 	}
 }
