@@ -4,7 +4,7 @@
      choice in localStorage (no cookies, no trackers)
    - Visitor OS detection: highlights the matching download card and points the
      hero button at the right asset
-   - Live GitHub Releases lookup for platform assets with a static v0.5.9
+   - Live GitHub Releases lookup for platform assets with a static v0.6.0
      fallback
    - Copyable SHA-256 checksums, one per asset
    - Header scroll state
@@ -21,28 +21,28 @@
 
   // Static fallback so the page works offline and when the API is rate-limited.
   const FALLBACK = {
-    version: 'v0.5.9',
-    name: 'NetMode v0.5.9',
-    publishedAt: '2027-01-01T01:47:09Z',
+    version: 'v0.6.0',
+    name: 'NetMode v0.6.0',
+    publishedAt: '2027-01-01T07:48:14Z',
     windows: {
-      size: 52779057,
-      sha256: '4ae8316c963f1a9a6c9a64619140e7b125c288a14091d2e2355c5e4de01e4767',
-      url: `https://github.com/${REPO}/releases/download/v0.5.9/NetMode-Setup.exe`,
+      size: 52861685,
+      sha256: 'dfb6d870842e258ad94724a8a097b6a0b3146ba1063151c8b00a240fb08a86fd',
+      url: `https://github.com/${REPO}/releases/download/v0.6.0/NetMode-Setup.exe`,
     },
     android: {
-      size: 26946196,
-      sha256: 'b83d62ce84cf6d8fdb7f9ff2f51cd76e4eae5fdb73fd56ab72e40321a4aac9dd',
-      url: `https://github.com/${REPO}/releases/download/v0.5.9/NetMode.apk`,
+      size: 27522112,
+      sha256: 'd36e151fafd347f3f7b3a88d00a30eac79743eaec109b0e8bfd033be6b72a575',
+      url: `https://github.com/${REPO}/releases/download/v0.6.0/NetMode.apk`,
     },
     'linux-amd64': {
-      size: 5094308,
-      sha256: 'c194fda25223b48e8161f365bbceefd1e753d6b8ad30b39c19d7475316219a8d',
-      url: `https://github.com/${REPO}/releases/download/v0.5.9/netmode_0.5.9_amd64.deb`,
+      size: 5178856,
+      sha256: 'b7e08c10d5dba0b52f7948794ccab558144e9754542ab4fb21101586cfa301fe',
+      url: `https://github.com/${REPO}/releases/download/v0.6.0/netmode_0.6.0_amd64.deb`,
     },
     'linux-arm64': {
-      size: 4663060,
-      sha256: 'fe598cf02aa8c18e4b59d54cec879672129a85a80a6693c6dd61f775eff72f23',
-      url: `https://github.com/${REPO}/releases/download/v0.5.9/netmode_0.5.9_arm64.deb`,
+      size: 4737844,
+      sha256: '40ca090dbad0df6a056add219b5c23779995e5d5d933ecc13353a7ed5f73f093',
+      url: `https://github.com/${REPO}/releases/download/v0.6.0/netmode_0.6.0_arm64.deb`,
     },
   };
 
@@ -394,7 +394,7 @@
       if (!rel) return;
       if (compareVersions(rel.version, FALLBACK.version) >= 0) applyRelease(rel);
     } catch (_) {
-      /* Offline or rate-limited — the static v0.5.9 fallback stays in place. */
+      /* Offline or rate-limited — the static v0.6.0 fallback stays in place. */
     } finally {
       clearTimeout(timer);
     }

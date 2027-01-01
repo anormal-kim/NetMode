@@ -65,12 +65,29 @@
 
     <div class="container">
       <div class="log-list">
-        <!-- v0.5.9 -->
+        <!-- v0.6.0 -->
         <article class="log-card is-latest">
+          <div class="log-head">
+            <span class="log-tag">v0.6.0</span>
+            <span class="log-date">2027-01-01</span>
+            <span class="log-badge"><span class="t-ko">최신</span><span class="t-en">Latest</span></span>
+          </div>
+          <h2><span class="t-ko">NetSend 파일·글자 전송, 매일 자동 이메일 유출 감시</span><span class="t-en">NetSend file and text transfer, daily automatic email breach watch</span></h2>
+          <ul>
+            <li><span class="t-ko"><strong>NetSend 탭(<code>홈</code> — <code>NetSend</code> — <code>메뉴</code>)</strong> — LAN UDP(53318), 직접 IP(WireGuard VPN), Android 주변 Bluetooth(BLE)로 기기를 찾아요.</span><span class="t-en"><strong>NetSend tab (<code>Home</code> — <code>NetSend</code> — <code>Menu</code>)</strong> — discovers devices over LAN UDP (53318), Direct IP (WireGuard VPN) and Android Nearby Bluetooth (BLE).</span></li>
+            <li><span class="t-ko">양쪽 화면에 같은 <strong>6자리 PIN</strong>, 받는 사람이 <strong>수락</strong>해야만 전송 — X25519 ECDH + AES-256-GCM, 60초 타임아웃, 경로 이탈 차단, 스트리밍 SHA-256 검증, <code>Downloads/NetSend/</code>에 저장.</span><span class="t-en">The same <strong>6-digit PIN</strong> on both screens, and transfer only after the receiver taps <strong>Accept</strong> — X25519 ECDH + AES-256-GCM, 60-second timeout, path-traversal refusal, streaming SHA-256 verification, saved to <code>Downloads/NetSend/</code>.</span></li>
+            <li><span class="t-ko"><strong>글자·링크</strong>(64 KiB까지) — 복사 버튼, <code>http/https</code>일 때만 열기 버튼.</span><span class="t-en"><strong>Text and links</strong> (up to 64 KiB) — Copy button, and an Open button only for <code>http/https</code>.</span></li>
+            <li><span class="t-ko"><strong>매일 자동 이메일 유출 감시(#13)</strong> — <code>[등록]</code>하면 주소와 빨간 <code>[해제]</code>로 바뀌고, 24시간에 최대 1회, SHA-256 해시만 전송, 유출 건수가 늘 때만 알려줘요. <a href="https://leakcheck.io" target="_blank" rel="noopener">Powered by LeakCheck</a></span><span class="t-en"><strong>Daily automatic email breach watch (#13)</strong> — <code>[Register]</code> replaces the row with the address and a red <code>[Clear]</code> button; at most once every 24 hours, SHA-256 hash only over the wire, alerts only when the breach count increases. <a href="https://leakcheck.io" target="_blank" rel="noopener">Powered by LeakCheck</a></span></li>
+            <li><span class="t-ko">하단 내비게이션이 <strong>홈 — NetSend — 메뉴</strong>로 바뀌었어요. Android <code>versionCode 16</code>, 새 외부 의존성 0.</span><span class="t-en">Bottom navigation is now <strong>Home — NetSend — Menu</strong>. Android <code>versionCode 16</code>, zero new external dependencies.</span></li>
+          </ul>
+          <a class="log-link" href="https://github.com/anormal-kim/NetMode/releases/tag/v0.6.0" target="_blank" rel="noopener">Release notes →</a>
+        </article>
+
+        <!-- v0.5.9 -->
+        <article class="log-card">
           <div class="log-head">
             <span class="log-tag">v0.5.9</span>
             <span class="log-date">2027-01-01</span>
-            <span class="log-badge"><span class="t-ko">최신</span><span class="t-en">Latest</span></span>
           </div>
           <h2><span class="t-ko">Linux 데스크톱 핫픽스 — 실행 크래시·글자 깨짐 수정</span><span class="t-en">Linux desktop hotfix: launch crash and broken text</span></h2>
           <ul>

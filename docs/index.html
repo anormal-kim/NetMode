@@ -78,7 +78,7 @@
           </p>
 
           <div class="hero-cta">
-            <a class="btn btn-primary smart-download" id="smart-download" data-smart-download href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.9/NetMode-Setup.exe">
+            <a class="btn btn-primary smart-download" id="smart-download" data-smart-download href="https://github.com/anormal-kim/NetMode/releases/download/v0.6.0/NetMode-Setup.exe">
               <span class="btn-ic" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
               </span>
@@ -93,7 +93,7 @@
           <p class="hero-meta">
             <strong>NetMode</strong>
             <span class="dot-sep" aria-hidden="true">·</span>
-            <span data-version>v0.5.9</span>
+            <span data-version>v0.6.0</span>
             <span class="dot-sep" aria-hidden="true">·</span>
             <span>MIT License</span>
             <span class="dot-sep" aria-hidden="true">·</span>
@@ -254,8 +254,8 @@
             <li><span class="t-ko">앱별 예외 (Android)</span><span class="t-en">Bypass apps (Android)</span></li>
             <li><span class="t-ko">영어 · 한국어 · 일본어</span><span class="t-en">English · Korean · Japanese</span></li>
             <li class="also-wide">
-              <span class="t-ko"><strong>이메일 유출 확인</strong> — 이메일을 기기에서 SHA-256 해시로 바꿔 그 해시만 LeakCheck에 보내요. 평문은 전송·저장하지 않아요. <a href="https://leakcheck.io" target="_blank" rel="noopener">Powered by LeakCheck</a></span>
-              <span class="t-en"><strong>Email breach check</strong> — hashes the email with SHA-256 on your device and sends only that hash to LeakCheck. The plaintext is never sent or stored. <a href="https://leakcheck.io" target="_blank" rel="noopener">Powered by LeakCheck</a></span>
+              <span class="t-ko"><strong>이메일 유출 확인</strong> — 이메일을 기기에서 SHA-256 해시로 바꿔 그 해시만 LeakCheck에 보내요. 평문은 전송·저장하지 않아요. v0.6.0부터는 <strong>매일 자동 감시</strong>로 유출 건수가 늘 때만 알려줘요. <a href="https://leakcheck.io" target="_blank" rel="noopener">Powered by LeakCheck</a></span>
+              <span class="t-en"><strong>Email breach check</strong> — hashes the email with SHA-256 on your device and sends only that hash to LeakCheck. The plaintext is never sent or stored. Since v0.6.0 a <strong>daily automatic watch</strong> alerts only when the breach count increases. <a href="https://leakcheck.io" target="_blank" rel="noopener">Powered by LeakCheck</a></span>
             </li>
           </ul>
         </div>
@@ -290,9 +290,38 @@
             </ul>
 
             <h3><span class="t-ko">정직한 확인 상태</span><span class="t-en">Honest verification status</span></h3>
-            <p class="tech-note"><span class="t-ko">일부 실기기·실네트워크 확인은 아직 진행 중이에요. 실제 Android 런처에서의 위젯 탭, 실제 Windows 브라우저의 <code>http://</code> 프록시 포워딩, Cloudflare·Google·Quad9 실엔드포인트 질의, Windows 자동 업데이트 전체 흐름은 단위·통합 테스트와 빌드로만 확인했어요.</span><span class="t-en">Some real-device and real-network checks are still pending. The Android widget tap on a real launcher, plain <code>http://</code> proxying in a real Windows browser, live queries to the Cloudflare / Google / Quad9 endpoints, and the full Windows auto-update flow have only been verified by unit/integration tests and builds.</span></p>
+            <p class="tech-note"><span class="t-ko">일부 실기기·실네트워크 확인은 아직 진행 중이에요. 실제 Android 런처에서의 위젯 탭, 실제 Windows 브라우저의 <code>http://</code> 프록시 포워딩, Cloudflare·Google·Quad9 실엔드포인트 질의, Windows 자동 업데이트 전체 흐름은 단위·통합 테스트와 빌드로만 확인했어요. v0.6.0의 NetSend도 루프백과 단위 테스트로만 검증했어요 — 실제 두 기기 간 LAN·WireGuard VPN 전송, 실제 Android 기기의 BLE 스캔, Windows/Linux 실행 화면은 아직 확인 전이에요.</span><span class="t-en">Some real-device and real-network checks are still pending. The Android widget tap on a real launcher, plain <code>http://</code> proxying in a real Windows browser, live queries to the Cloudflare / Google / Quad9 endpoints, and the full Windows auto-update flow have only been verified by unit/integration tests and builds. In v0.6.0, NetSend was verified on loopback and by unit tests only: a real two-device LAN or WireGuard VPN transfer, Android BLE scanning on a physical phone, and the Windows / Linux windows on a live desktop have not been run yet.</span></p>
           </div>
         </details>
+      </div>
+    </section>
+
+    <!-- ============================== New in v0.6.0: NetSend + breach watch ============================== -->
+    <section class="section" id="netsend">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow"><span class="t-ko">v0.6.0 새 기능</span><span class="t-en">New in v0.6.0</span></span>
+          <h2><span class="t-ko">가까운 기기로 바로 보내기, <span class="hl">NetSend</span>.</span><span class="t-en">Send to a nearby device with <span class="hl">NetSend</span>.</span></h2>
+          <p class="section-sub"><span class="t-ko">계정도 서버도 없이, 내 기기와 가까운 기기끼리 직접 주고받아요.</span><span class="t-en">Device to device, with no account and no relay server.</span></p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="feature-card">
+            <h3><span class="t-ko">NetSend — 파일·글자 보내기</span><span class="t-en">NetSend — send a file or text</span></h3>
+            <p><span class="t-ko"><code>홈</code> — <code>NetSend</code> — <code>메뉴</code> 탭에서 같은 Wi-Fi의 기기(<strong>LAN</strong>), WireGuard VPN 주소 같은 <strong>직접 IP</strong>, Android는 <strong>주변 Bluetooth</strong>(BLE)로 기기를 찾아요. 양쪽 화면에 같은 <strong>6자리 PIN</strong>이 뜨고, 받는 사람이 <strong>수락</strong>을 눌러야만 파일 바이트가 전송·저장돼요. X25519 + AES-256-GCM 암호화, 경로 이탈 차단, <code>Downloads/NetSend/</code>에 저장하고 SHA-256으로 확인해요.</span><span class="t-en">From the <code>Home</code> — <code>NetSend</code> — <code>Menu</code> tab, find a device on the same Wi-Fi (<strong>LAN</strong>), type a <strong>direct IP</strong> such as a WireGuard VPN address, or on Android use <strong>Nearby Bluetooth</strong> (BLE). Both screens show the same <strong>6-digit PIN</strong>, and nothing is sent or saved until the receiver taps <strong>Accept</strong>. X25519 + AES-256-GCM, path-traversal refusal, saved to <code>Downloads/NetSend/</code> and verified with SHA-256.</span></p>
+            <p><span class="t-ko"><strong>글자·링크</strong>는 64 KiB까지 — 복사 버튼, 그리고 <code>http/https</code> 주소일 때만 열기 버튼이 나타나요.</span><span class="t-en"><strong>Text &amp; links</strong> up to 64 KiB — one-tap Copy, and an Open button only for <code>http/https</code> URLs.</span></p>
+          </article>
+
+          <article class="feature-card">
+            <h3><span class="t-ko">매일 자동 이메일 유출 감시</span><span class="t-en">Daily automatic email breach watch</span></h3>
+            <p><span class="t-ko">이메일 유출 확인에 <strong>자동 알림</strong> 스위치가 생겼어요. 이메일을 <strong>[등록]</strong>하면 그 자리에 주소와 빨간 <strong>[해제]</strong> 버튼이 놓이고, 24시간에 최대 한 번만 확인해서 유출 건수가 늘었을 때만 알려줘요. 이메일은 기기에서 SHA-256 해시로 바뀌고 그 해시만 전송돼요. <a href="https://leakcheck.io" target="_blank" rel="noopener">Powered by LeakCheck</a></span><span class="t-en">The email breach check now has an <strong>auto-alert</strong> switch. Register an email and the row becomes the address plus a red <strong>Clear</strong> button; it checks at most once every 24 hours and alerts only when the breach count increases. Your email is hashed with SHA-256 on the device and only that hash is sent. <a href="https://leakcheck.io" target="_blank" rel="noopener">Powered by LeakCheck</a></span></p>
+          </article>
+        </div>
+
+        <p class="honest-line">
+          <span class="t-ko"><strong>정직하게:</strong> NetSend는 아직 실제 두 기기 사이에서 확인하지 않았어요. 루프백 전송과 단위 테스트로만 검증했어요.</span>
+          <span class="t-en"><strong>Honestly:</strong> NetSend has not been run between two real devices yet — it is verified on loopback and by unit tests only.</span>
+        </p>
       </div>
     </section>
 
@@ -320,12 +349,12 @@
             <p class="file-meta">
               <code>NetMode-Setup.exe</code>
               <span class="dot-sep" aria-hidden="true">·</span>
-              <span data-version-windows>v0.5.9</span>
+              <span data-version-windows>v0.6.0</span>
               <span class="dot-sep" aria-hidden="true">·</span>
-              <span data-size-windows>50.3 MB</span>
+              <span data-size-windows>50.4 MB</span>
             </p>
             <div class="dl-actions">
-              <a class="btn btn-primary dl-btn btn-block" data-download-windows href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.9/NetMode-Setup.exe">
+              <a class="btn btn-primary dl-btn btn-block" data-download-windows href="https://github.com/anormal-kim/NetMode/releases/download/v0.6.0/NetMode-Setup.exe">
                 <span class="btn-ic" aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
                 </span>
@@ -351,12 +380,12 @@
             <p class="file-meta">
               <code>NetMode.apk</code>
               <span class="dot-sep" aria-hidden="true">·</span>
-              <span data-version-android>v0.5.9</span>
+              <span data-version-android>v0.6.0</span>
               <span class="dot-sep" aria-hidden="true">·</span>
-              <span data-size-android>25.7 MB</span>
+              <span data-size-android>26.2 MB</span>
             </p>
             <div class="dl-actions">
-              <a class="btn btn-primary dl-btn btn-block" data-download-android href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.9/NetMode.apk">
+              <a class="btn btn-primary dl-btn btn-block" data-download-android href="https://github.com/anormal-kim/NetMode/releases/download/v0.6.0/NetMode.apk">
                 <span class="btn-ic" aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
                 </span>
@@ -381,13 +410,13 @@
             <span class="dl-pill">Debian / Ubuntu</span>
             <div class="linux-item">
               <p class="file-meta">
-                <code>netmode_0.5.9_amd64.deb</code>
+                <code>netmode_0.6.0_amd64.deb</code>
                 <span class="dot-sep" aria-hidden="true">·</span>
-                <span data-version-linux-amd64>v0.5.9</span>
+                <span data-version-linux-amd64>v0.6.0</span>
                 <span class="dot-sep" aria-hidden="true">·</span>
                 <span data-size-linux-amd64>4.9 MB</span>
               </p>
-              <a class="btn btn-secondary dl-btn btn-block" data-download-linux-amd64 href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.9/netmode_0.5.9_amd64.deb">
+              <a class="btn btn-secondary dl-btn btn-block" data-download-linux-amd64 href="https://github.com/anormal-kim/NetMode/releases/download/v0.6.0/netmode_0.6.0_amd64.deb">
                 <span class="btn-ic btn-ic-soft" aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
                 </span>
@@ -396,13 +425,13 @@
             </div>
             <div class="linux-item">
               <p class="file-meta">
-                <code>netmode_0.5.9_arm64.deb</code>
+                <code>netmode_0.6.0_arm64.deb</code>
                 <span class="dot-sep" aria-hidden="true">·</span>
-                <span data-version-linux-arm64>v0.5.9</span>
+                <span data-version-linux-arm64>v0.6.0</span>
                 <span class="dot-sep" aria-hidden="true">·</span>
-                <span data-size-linux-arm64>4.4 MB</span>
+                <span data-size-linux-arm64>4.5 MB</span>
               </p>
-              <a class="btn btn-secondary dl-btn btn-block" data-download-linux-arm64 href="https://github.com/anormal-kim/NetMode/releases/download/v0.5.9/netmode_0.5.9_arm64.deb">
+              <a class="btn btn-secondary dl-btn btn-block" data-download-linux-arm64 href="https://github.com/anormal-kim/NetMode/releases/download/v0.6.0/netmode_0.6.0_arm64.deb">
                 <span class="btn-ic btn-ic-soft" aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
                 </span>
@@ -410,8 +439,8 @@
               </a>
             </div>
             <p class="mini-note">
-              <span class="t-ko">설치: <code>sudo apt install ./netmode_0.5.9_amd64.deb</code></span>
-              <span class="t-en">Install: <code>sudo apt install ./netmode_0.5.9_amd64.deb</code></span>
+              <span class="t-ko">설치: <code>sudo apt install ./netmode_0.6.0_amd64.deb</code></span>
+              <span class="t-en">Install: <code>sudo apt install ./netmode_0.6.0_amd64.deb</code></span>
             </p>
           </article>
         </div>
@@ -429,10 +458,10 @@
               <div class="verify-row">
                 <div class="verify-file">
                   <span class="verify-name">NetMode-Setup.exe</span>
-                  <span class="verify-meta"><span data-version-windows>v0.5.9</span> · <span data-size-windows>50.3 MB</span></span>
+                  <span class="verify-meta"><span data-version-windows>v0.6.0</span> · <span data-size-windows>50.4 MB</span></span>
                 </div>
                 <div class="verify-hash">
-                  <code data-sha-windows>4ae8316c963f1a9a6c9a64619140e7b125c288a14091d2e2355c5e4de01e4767</code>
+                  <code data-sha-windows>dfb6d870842e258ad94724a8a097b6a0b3146ba1063151c8b00a240fb08a86fd</code>
                   <button type="button" class="copy-btn" data-copy="windows" aria-label="Copy SHA-256 of NetMode-Setup.exe">
                     <svg class="ic-copy" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5.5 15.5V6.5A2.5 2.5 0 0 1 8 4h8.5"/></svg>
                     <svg class="ic-check" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.4 4.4L19 7.5"/></svg>
@@ -444,10 +473,10 @@
               <div class="verify-row">
                 <div class="verify-file">
                   <span class="verify-name">NetMode.apk</span>
-                  <span class="verify-meta"><span data-version-android>v0.5.9</span> · <span data-size-android>25.7 MB</span></span>
+                  <span class="verify-meta"><span data-version-android>v0.6.0</span> · <span data-size-android>26.2 MB</span></span>
                 </div>
                 <div class="verify-hash">
-                  <code data-sha-android>b83d62ce84cf6d8fdb7f9ff2f51cd76e4eae5fdb73fd56ab72e40321a4aac9dd</code>
+                  <code data-sha-android>d36e151fafd347f3f7b3a88d00a30eac79743eaec109b0e8bfd033be6b72a575</code>
                   <button type="button" class="copy-btn" data-copy="android" aria-label="Copy SHA-256 of NetMode.apk">
                     <svg class="ic-copy" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5.5 15.5V6.5A2.5 2.5 0 0 1 8 4h8.5"/></svg>
                     <svg class="ic-check" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.4 4.4L19 7.5"/></svg>
@@ -458,12 +487,12 @@
 
               <div class="verify-row">
                 <div class="verify-file">
-                  <span class="verify-name">netmode_0.5.9_amd64.deb</span>
-                  <span class="verify-meta"><span data-version-linux-amd64>v0.5.9</span> · <span data-size-linux-amd64>4.9 MB</span></span>
+                  <span class="verify-name">netmode_0.6.0_amd64.deb</span>
+                  <span class="verify-meta"><span data-version-linux-amd64>v0.6.0</span> · <span data-size-linux-amd64>4.9 MB</span></span>
                 </div>
                 <div class="verify-hash">
-                  <code data-sha-linux-amd64>c194fda25223b48e8161f365bbceefd1e753d6b8ad30b39c19d7475316219a8d</code>
-                  <button type="button" class="copy-btn" data-copy="linux-amd64" aria-label="Copy SHA-256 of netmode_0.5.9_amd64.deb">
+                  <code data-sha-linux-amd64>b7e08c10d5dba0b52f7948794ccab558144e9754542ab4fb21101586cfa301fe</code>
+                  <button type="button" class="copy-btn" data-copy="linux-amd64" aria-label="Copy SHA-256 of netmode_0.6.0_amd64.deb">
                     <svg class="ic-copy" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5.5 15.5V6.5A2.5 2.5 0 0 1 8 4h8.5"/></svg>
                     <svg class="ic-check" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.4 4.4L19 7.5"/></svg>
                     <span class="copy-label">복사</span>
@@ -473,12 +502,12 @@
 
               <div class="verify-row">
                 <div class="verify-file">
-                  <span class="verify-name">netmode_0.5.9_arm64.deb</span>
-                  <span class="verify-meta"><span data-version-linux-arm64>v0.5.9</span> · <span data-size-linux-arm64>4.4 MB</span></span>
+                  <span class="verify-name">netmode_0.6.0_arm64.deb</span>
+                  <span class="verify-meta"><span data-version-linux-arm64>v0.6.0</span> · <span data-size-linux-arm64>4.5 MB</span></span>
                 </div>
                 <div class="verify-hash">
-                  <code data-sha-linux-arm64>fe598cf02aa8c18e4b59d54cec879672129a85a80a6693c6dd61f775eff72f23</code>
-                  <button type="button" class="copy-btn" data-copy="linux-arm64" aria-label="Copy SHA-256 of netmode_0.5.9_arm64.deb">
+                  <code data-sha-linux-arm64>40ca090dbad0df6a056add219b5c23779995e5d5d933ecc13353a7ed5f73f093</code>
+                  <button type="button" class="copy-btn" data-copy="linux-arm64" aria-label="Copy SHA-256 of netmode_0.6.0_arm64.deb">
                     <svg class="ic-copy" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5.5 15.5V6.5A2.5 2.5 0 0 1 8 4h8.5"/></svg>
                     <svg class="ic-check" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M5 12.5l4.4 4.4L19 7.5"/></svg>
                     <span class="copy-label">복사</span>
@@ -495,7 +524,7 @@
             </div>
 
             <p class="verify-links">
-              <a href="https://github.com/anormal-kim/NetMode/releases/tag/v0.5.9" target="_blank" rel="noopener">
+              <a href="https://github.com/anormal-kim/NetMode/releases/tag/v0.6.0" target="_blank" rel="noopener">
                 <span class="t-ko">GitHub 릴리스 노트에서도 확인하기 →</span><span class="t-en">Also on the GitHub release notes →</span>
               </a>
             </p>
@@ -509,11 +538,11 @@
     <section class="section latest" id="latest">
       <div class="container">
         <span class="eyebrow"><span class="t-ko">최신 변경</span><span class="t-en">Latest changes</span></span>
-        <h2><span class="t-ko"><span data-version>v0.5.9</span>에서 바뀐 점</span><span class="t-en">What changed in <span data-version>v0.5.9</span></span></h2>
+        <h2><span class="t-ko"><span data-version>v0.6.0</span>에서 바뀐 점</span><span class="t-en">What changed in <span data-version>v0.6.0</span></span></h2>
         <ul class="latest-list">
-          <li><span class="t-ko">Linux <code>netmode-gui</code>가 켜자마자 닫히던 실행 크래시를 고쳤어요.</span><span class="t-en">Fixed the Linux <code>netmode-gui</code> crash right after launch.</span></li>
-          <li><span class="t-ko">한글·일본어가 네모칸으로 깨지던 문제 — <strong>Connect</strong> 버튼 글자를 PangoCairo로 그려요.</span><span class="t-en">Korean and Japanese text no longer shows as hex boxes — the <strong>Connect</strong> button label is drawn with PangoCairo.</span></li>
-          <li><span class="t-ko">Linux <code>.deb</code>가 <code>fonts-noto-cjk</code>와 <code>gir1.2-pangocairo-1.0</code>을 함께 권장해요.</span><span class="t-en">The Linux <code>.deb</code> now recommends <code>fonts-noto-cjk</code> and <code>gir1.2-pangocairo-1.0</code>.</span></li>
+          <li><span class="t-ko"><strong>NetSend</strong> 탭(<code>홈</code> — <code>NetSend</code> — <code>메뉴</code>): LAN·직접 IP(WireGuard)·Android BLE로 찾고, 6자리 PIN + 수락/거절 뒤에만 전송. 글자·링크(64 KiB)도 보내요.</span><span class="t-en"><strong>NetSend</strong> tab (<code>Home</code> — <code>NetSend</code> — <code>Menu</code>): finds devices over LAN, direct IP (WireGuard) or Android BLE, and sends only after the 6-digit PIN and Accept. Text and links (64 KiB) too.</span></li>
+          <li><span class="t-ko"><strong>매일 자동 이메일 유출 감시</strong>: <code>[등록]</code> / 빨간 <code>[해제]</code>, 24시간에 최대 1회, 해시만 전송, 유출 건수가 늘 때만 알림. <a href="https://leakcheck.io" target="_blank" rel="noopener">Powered by LeakCheck</a></span><span class="t-en"><strong>Daily automatic email breach watch</strong>: <code>[Register]</code> / red <code>[Clear]</code>, at most once every 24 hours, hash only over the wire, alerts only when the breach count increases. <a href="https://leakcheck.io" target="_blank" rel="noopener">Powered by LeakCheck</a></span></li>
+          <li><span class="t-ko">테스트 <strong>230 PASS / 0 FAIL</strong>, 버그 모의 10/10 PASS, 새 외부 의존성 0.</span><span class="t-en"><strong>230 tests PASS / 0 FAIL</strong>, 10/10 bug-simulation scenarios PASS, zero new external dependencies.</span></li>
         </ul>
         <div class="latest-links">
           <a class="btn btn-light" href="changelog.html">
