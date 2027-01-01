@@ -31,21 +31,21 @@ logs, no telemetry, no telemetry endpoints.
 ## Build
 
 ```bash
-./linux/build-deb.sh            # netmode_0.5.9_amd64.deb + netmode_0.5.9_arm64.deb
+./linux/build-deb.sh            # netmode_0.6.0_amd64.deb + netmode_0.6.0_arm64.deb
 ./linux/build-deb.sh amd64      # one architecture only
 ```
 
 Output goes to `linux/dist/`. Inspect a package with:
 
 ```bash
-dpkg-deb --info linux/dist/netmode_0.5.9_amd64.deb
-dpkg-deb --contents linux/dist/netmode_0.5.9_amd64.deb
+dpkg-deb --info linux/dist/netmode_0.6.0_amd64.deb
+dpkg-deb --contents linux/dist/netmode_0.6.0_amd64.deb
 ```
 
 ## Install
 
 ```bash
-sudo dpkg -i netmode_0.5.9_amd64.deb     # or arm64 on ARM machines
+sudo dpkg -i netmode_0.6.0_amd64.deb     # or arm64 on ARM machines
 netmode --version
 ```
 
@@ -63,7 +63,7 @@ sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-pangocairo-1.
 Without any CJK font, GTK/Pango can only draw hex boxes (for example `d5AC`)
 in place of Korean and Japanese text. `gir1.2-pangocairo-1.0` is the PangoCairo
 binding the GUI uses to draw the **Connect** button label with full CJK
-fallback. `sudo apt install ./netmode_0.5.9_amd64.deb` pulls in the recommended
+fallback. `sudo apt install ./netmode_0.6.0_amd64.deb` pulls in the recommended
 packages, including the font; a plain `dpkg -i` skips recommendations, so
 install them with the command above if you used `dpkg -i`.
 

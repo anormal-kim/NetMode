@@ -47,7 +47,11 @@ public partial class MainWindow : Window
 
     private readonly AppConfig _config;
     private readonly CoreProcessService _core = new();
+    private readonly NetSendService _netSend = new();
     private readonly TrayService _tray;
+    private readonly DispatcherTimer _breachWatchTimer = new() { Interval = TimeSpan.FromSeconds(5) };
+    private string _activeTab = "home";
+    private bool _breachWatchBusy;
     private readonly DispatcherTimer _timerTick = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private readonly DispatcherTimer _morphTick = new() { Interval = TimeSpan.FromMilliseconds(15) };
     private readonly DispatcherTimer _toastTimer = new();
@@ -182,6 +186,10 @@ public partial class MainWindow : Window
         AboutVersionText.Text = UpdateService.CurrentVersion;
         ThemeService.Changed += OnThemeChanged;
         _core.StatusUpdated += OnCoreStatus;
+        NetSendPanel.Attach(_netSend);
+        _breachWatchTimer.Tick += async (_, _) => await CheckBreachWatchAsync();
+        _breachWatchTimer.Start();
+        _ = CheckBreachWatchAsync();
         RefreshThemeBrushes();
 
         _latencyTimer.Tick += (_, _) => _ = MeasureLatencyAsync();
@@ -293,6 +301,16 @@ public partial class MainWindow : Window
     /// <summary>Idempotent emergency cleanup: stops the proxy engine and restores the proxy.</summary>
     public void EmergencyCleanup()
     {
+        try
+        {
+            _breachWatchTimer.Stop();
+            _netSend.Stop();
+        }
+        catch
+        {
+            // Ignore.
+        }
+
         try
         {
             _timerTick.Stop();
@@ -573,10 +591,15 @@ public partial class MainWindow : Window
         double navButtonWidth = Math.Clamp(w * 0.17, 104, 190);
         double navButtonHeight = Math.Clamp(navHeight - 24, 46, 70);
         NavHomeButton.Width = navButtonWidth;
+        NavNetSendButton.Width = navButtonWidth;
         NavMenuButton.Width = navButtonWidth;
         NavHomeButton.Height = navButtonHeight;
+        NavNetSendButton.Height = navButtonHeight;
         NavMenuButton.Height = navButtonHeight;
-        NavHomeButton.Margin = new Thickness(0, 0, Math.Clamp(w * 0.21, 18, 340), 0);
+        double navGap = Math.Clamp(w * 0.012, 4, 14);
+        NavHomeButton.Margin = new Thickness(0, 0, navGap, 0);
+        NavNetSendButton.Margin = new Thickness(navGap, 0, navGap, 0);
+        NavMenuButton.Margin = new Thickness(navGap, 0, 0, 0);
 
         // ---- Brand ----
         BrandMark.Height = Math.Clamp(h * 0.052, 26, 50);
@@ -1086,7 +1109,7 @@ public partial class MainWindow : Window
     // v0.5.7: Email breach check (LeakCheck Public API, local SHA-256 hash).
     private void EmailBreachButton_Click(object sender, RoutedEventArgs e)
     {
-        var window = new EmailBreachWindow(email => _core.CheckEmailBreachAsync(email))
+        var window = new EmailBreachWindow(email => _core.CheckEmailBreachAsync(email), _netSend)
         {
             Owner = this,
         };
@@ -2025,6 +2048,31 @@ public partial class MainWindow : Window
     private void NavHomeButton_Click(object sender, RoutedEventArgs e)
     {
         CloseMenu();
+        ShowTab("home");
+    }
+
+    private void NavNetSendButton_Click(object sender, RoutedEventArgs e)
+    {
+        CloseMenu();
+        ShowTab("netsend");
+    }
+
+    /// <summary>Switches between the Home (홈) and NetSend tabs.</summary>
+    private void ShowTab(string tab)
+    {
+        _activeTab = tab;
+        bool netSend = tab == "netsend";
+        StageGrid.Visibility = netSend ? Visibility.Collapsed : Visibility.Visible;
+        BrandPanel.Visibility = netSend ? Visibility.Collapsed : Visibility.Visible;
+        NetSendHost.Visibility = netSend ? Visibility.Visible : Visibility.Collapsed;
+        if (netSend)
+        {
+            NetSendPanel.OnShown();
+        }
+        else
+        {
+            NetSendPanel.OnHidden();
+        }
     }
 
     private void NavMenuButton_Click(object sender, RoutedEventArgs e)
@@ -2420,7 +2468,9 @@ public partial class MainWindow : Window
         // Bottom navigation labels are owned by code (named TextBlocks inside
         // the nav buttons) so they always follow the selected language.
         NavHomeLabel.Text = Localization.T("home");
+        NavNetSendLabel.Text = Localization.T("NetSend");
         NavMenuLabel.Text = Localization.T("menu");
+        NetSendPanel.RefreshTexts();
     }
 
     /// <summary>Re-applies localized text for controls whose text is code-driven.</summary>
@@ -2878,4 +2928,69 @@ public partial class MainWindow : Window
         effect.Freeze();
         return effect;
     }
+    // ---------------------------------------------------------------------
+    // Daily email breach watch (#13): alert banner + background check timer
+    // ---------------------------------------------------------------------
+
+    private async Task CheckBreachWatchAsync()
+    {
+        if (_breachWatchBusy)
+        {
+            return;
+        }
+        _breachWatchBusy = true;
+        try
+        {
+            if (!await _netSend.EnsureStartedAsync())
+            {
+                return;
+            }
+            BreachWatchCheck? check = await _netSend.CheckBreachWatchAsync();
+            BreachWatchStatus? status = await _netSend.GetBreachWatchAsync();
+            if (status != null)
+            {
+                ApplyBreachAlert(status);
+            }
+        }
+        catch
+        {
+            // Never break the window over a background check.
+        }
+        finally
+        {
+            _breachWatchBusy = false;
+        }
+    }
+
+    private void ApplyBreachAlert(BreachWatchStatus status)
+    {
+        BreachWatchAlert? alert = status.Alert;
+        if (alert == null || string.IsNullOrWhiteSpace(status.Email))
+        {
+            BreachAlertBanner.Visibility = Visibility.Collapsed;
+            return;
+        }
+        BreachAlertTitle.Text = Localization.T("New breach found");
+        BreachAlertText.Text = Localization.F(
+            "{0}: {1} → {2} breaches (+{3})",
+            status.Email,
+            alert.Previous,
+            alert.Found,
+            alert.NewCount);
+        BreachAlertBanner.Visibility = Visibility.Visible;
+    }
+
+    private async void BreachAlertDismissButton_Click(object sender, RoutedEventArgs e)
+    {
+        BreachAlertBanner.Visibility = Visibility.Collapsed;
+        try
+        {
+            await _netSend.AckBreachWatchAsync();
+        }
+        catch
+        {
+            // Ignore.
+        }
+    }
+
 }

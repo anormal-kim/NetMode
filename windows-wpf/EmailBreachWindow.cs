@@ -24,17 +24,33 @@ public sealed class EmailBreachWindow : Window
     private const int MaxSourcesShown = 50;
 
     private readonly Func<string, Task<CoreBreachResult>> _check;
+    private readonly NetSendService? _netSend;
     private readonly TextBox _emailBox;
     private readonly Button _checkButton;
     private readonly TextBlock _status;
     private readonly ScrollViewer _resultScroll;
     private readonly StackPanel _resultPanel;
+    private readonly Grid _inputRow;
+    private readonly Grid _registeredRow;
+    private readonly TextBlock _registeredEmailText;
+    private readonly Button _manualCheckButton;
+    private readonly CheckBox _watchSwitch;
+    private readonly TextBlock _watchStatus;
+    private readonly Border _watchAlertBox;
+    private readonly TextBlock _watchAlertText;
+    private readonly Border _watchCard;
     private bool _busy;
     private bool _closed;
+    private bool _watchBusy;
+    private bool _updatingWatch;
+    private bool _registered;
+    private string _registeredEmail = string.Empty;
+    private bool _pendingEnabled;
 
-    public EmailBreachWindow(Func<string, Task<CoreBreachResult>> check)
+    public EmailBreachWindow(Func<string, Task<CoreBreachResult>> check, NetSendService? netSend = null)
     {
         _check = check;
+        _netSend = netSend;
 
         Title = Localization.T("Email breach check");
         Width = 500;
@@ -64,10 +80,12 @@ public sealed class EmailBreachWindow : Window
             Margin = new Thickness(0, 4, 0, 0),
         });
 
-        // Email input + Check button
-        var inputRow = new Grid { Margin = new Thickness(0, 12, 0, 0) };
-        inputRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        inputRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        // Email input row: [등록] saves the email for daily monitoring. Once
+        // registered, this row is replaced in place by the registered email
+        // text and a red [해제] button.
+        _inputRow = new Grid { Margin = new Thickness(0, 12, 0, 0) };
+        _inputRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        _inputRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
         _emailBox = new TextBox
         {
@@ -82,25 +100,139 @@ public sealed class EmailBreachWindow : Window
             if (e.Key == System.Windows.Input.Key.Enter)
             {
                 e.Handled = true;
-                _ = RunCheckAsync();
+                _ = RegisterWatchAsync();
             }
         };
         Grid.SetColumn(_emailBox, 0);
-        inputRow.Children.Add(_emailBox);
+        _inputRow.Children.Add(_emailBox);
 
         _checkButton = new Button
         {
-            Content = Localization.T("Check"),
+            Content = Localization.T("Register"),
             MinWidth = 84,
             MinHeight = 42,
             Margin = new Thickness(8, 0, 0, 0),
             Style = Application.Current.TryFindResource("PrimaryButtonStyle") as Style,
             FocusVisualStyle = null,
         };
-        _checkButton.Click += (_, _) => _ = RunCheckAsync();
+        _checkButton.Click += (_, _) => _ = RegisterWatchAsync();
         Grid.SetColumn(_checkButton, 1);
-        inputRow.Children.Add(_checkButton);
-        root.Children.Add(inputRow);
+        _inputRow.Children.Add(_checkButton);
+        root.Children.Add(_inputRow);
+
+        // Registered email display + red [해제] button (replaces the input row).
+        _registeredRow = new Grid { Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed };
+        _registeredRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        _registeredRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _registeredEmailText = new TextBlock
+        {
+            FontSize = 14.5,
+            FontWeight = FontWeights.Bold,
+            Foreground = ThemeService.Resource("NavyInkBrush"),
+            VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            Margin = new Thickness(0, 0, 8, 0),
+        };
+        Grid.SetColumn(_registeredEmailText, 0);
+        _registeredRow.Children.Add(_registeredEmailText);
+        var removeButton = new Button
+        {
+            Content = Localization.T("Remove"),
+            MinWidth = 72,
+            MinHeight = 40,
+            Foreground = ThemeService.Resource("ErrorBrush"),
+            BorderBrush = ThemeService.Resource("ErrorBrush"),
+            Style = Application.Current.TryFindResource("SecondaryButtonStyle") as Style,
+            FocusVisualStyle = null,
+        };
+        removeButton.Click += (_, _) => _ = RemoveWatchAsync();
+        Grid.SetColumn(removeButton, 1);
+        _registeredRow.Children.Add(removeButton);
+        root.Children.Add(_registeredRow);
+
+        _manualCheckButton = new Button
+        {
+            Content = Localization.T("Check now"),
+            MinHeight = 36,
+            Margin = new Thickness(0, 8, 0, 0),
+            Style = Application.Current.TryFindResource("SecondaryButtonStyle") as Style,
+            FocusVisualStyle = null,
+        };
+        _manualCheckButton.Click += (_, _) => _ = RunCheckAsync();
+        root.Children.Add(_manualCheckButton);
+
+        // Daily automatic alert card (#13)
+        _watchSwitch = new CheckBox
+        {
+            Style = Application.Current.TryFindResource("ToggleSwitchStyle") as Style,
+            VerticalAlignment = VerticalAlignment.Center,
+            FocusVisualStyle = null,
+        };
+        _watchSwitch.Click += (_, _) => _ = ToggleWatchAsync(_watchSwitch.IsChecked == true);
+        var watchHeader = new Grid();
+        watchHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        watchHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        watchHeader.Children.Add(new TextBlock
+        {
+            Text = Localization.T("Daily automatic alert"),
+            FontSize = 14,
+            FontWeight = FontWeights.Bold,
+            Foreground = ThemeService.Resource("NavyInkBrush"),
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        Grid.SetColumn(_watchSwitch, 1);
+        watchHeader.Children.Add(_watchSwitch);
+
+        _watchStatus = new TextBlock
+        {
+            FontSize = 12,
+            Foreground = ThemeService.Resource("MutedBrush"),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 6, 0, 0),
+        };
+        _watchAlertText = new TextBlock
+        {
+            FontSize = 12.5,
+            FontWeight = FontWeights.Bold,
+            Foreground = ThemeService.Resource("ErrorBrush"),
+            TextWrapping = TextWrapping.Wrap,
+        };
+        _watchAlertBox = new Border
+        {
+            Background = ThemeService.Resource("MintNoteBrush"),
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(10, 8, 10, 8),
+            Margin = new Thickness(0, 8, 0, 0),
+            Visibility = Visibility.Collapsed,
+            Cursor = System.Windows.Input.Cursors.Hand,
+            Child = _watchAlertText,
+        };
+        _watchAlertBox.MouseLeftButtonUp += (_, _) => _ = AckWatchAsync();
+
+        var watchStack = new StackPanel();
+        watchStack.Children.Add(watchHeader);
+        watchStack.Children.Add(_watchStatus);
+        watchStack.Children.Add(_watchAlertBox);
+        watchStack.Children.Add(new TextBlock
+        {
+            Text = Localization.T("Checks once every 24 hours and alerts only when new breaches appear. Only a SHA-256 hash is sent to LeakCheck."),
+            FontSize = 11.5,
+            Foreground = ThemeService.Resource("MutedBrush"),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 6, 0, 0),
+        });
+        _watchCard = new Border
+        {
+            Background = ThemeService.Resource("CardBrush"),
+            BorderBrush = ThemeService.Resource("CardBorderBrush"),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(16),
+            Padding = new Thickness(14, 12, 14, 12),
+            Margin = new Thickness(0, 10, 0, 0),
+            Child = watchStack,
+            Visibility = _netSend == null ? Visibility.Collapsed : Visibility.Visible,
+        };
+        root.Children.Add(_watchCard);
 
         // Privacy note (always visible, before any lookup)
         root.Children.Add(new Border
@@ -171,7 +303,11 @@ public sealed class EmailBreachWindow : Window
 
         Content = root;
         Closed += (_, _) => _closed = true;
-        Loaded += (_, _) => _emailBox.Focus();
+        Loaded += (_, _) =>
+        {
+            _emailBox.Focus();
+            _ = RefreshWatchAsync();
+        };
     }
 
     private void OpenAttribution()
@@ -199,7 +335,7 @@ public sealed class EmailBreachWindow : Window
         _status.Text = Localization.T("Checking LeakCheck…");
         _resultScroll.Visibility = Visibility.Collapsed;
         _resultPanel.Children.Clear();
-        string email = _emailBox.Text;
+        string email = _registered ? _registeredEmail : _emailBox.Text;
         try
         {
             CoreBreachResult result = await _check(email);
@@ -341,4 +477,200 @@ public sealed class EmailBreachWindow : Window
             }
         }
     }
+    // ------------------------------------------------------------------
+    // Daily automatic breach watch (#13)
+    // ------------------------------------------------------------------
+
+    private async Task RefreshWatchAsync()
+    {
+        if (_netSend == null || _closed)
+        {
+            return;
+        }
+        try
+        {
+            if (!await _netSend.EnsureStartedAsync())
+            {
+                return;
+            }
+            BreachWatchStatus? status = await _netSend.GetBreachWatchAsync();
+            if (status != null && !_closed)
+            {
+                ApplyWatch(status);
+            }
+        }
+        catch
+        {
+            // Ignore.
+        }
+    }
+
+    private void ApplyWatch(BreachWatchStatus status)
+    {
+        _registered = status.Registered && !string.IsNullOrWhiteSpace(status.Email);
+        _registeredEmail = _registered ? status.Email : string.Empty;
+        _pendingEnabled = status.Enabled;
+        _updatingWatch = true;
+        _watchSwitch.IsChecked = _registered ? status.Enabled : _pendingEnabled;
+        _updatingWatch = false;
+        _inputRow.Visibility = _registered ? Visibility.Collapsed : Visibility.Visible;
+        _registeredRow.Visibility = _registered ? Visibility.Visible : Visibility.Collapsed;
+        _registeredEmailText.Text = _registeredEmail;
+        if (!_registered)
+        {
+            _watchAlertBox.Visibility = Visibility.Collapsed;
+            _watchStatus.Text = Localization.T(_pendingEnabled ? "Type an email and tap Register to monitor it daily." : "Checks once every 24 hours and alerts only when new breaches appear. Only a SHA-256 hash is sent to LeakCheck.");
+            return;
+        }
+        string checkedText = status.LastChecked > 0
+            ? Localization.F("Last checked: {0} · {1} breaches", FormatWatchTime(status.LastChecked), status.LastFound)
+            : Localization.T("Not checked yet");
+        string nextText = status.Enabled && status.NextCheckAt > 0
+            ? " · " + Localization.F("Next check: {0}", FormatWatchTime(status.NextCheckAt))
+            : string.Empty;
+        _watchStatus.Text = checkedText + nextText;
+        BreachWatchAlert? alert = status.Alert;
+        if (alert != null)
+        {
+            _watchAlertText.Text = Localization.T("New breach found") + "\n" +
+                Localization.F("{0}: {1} → {2} breaches (+{3})", _registeredEmail, alert.Previous, alert.Found, alert.NewCount) +
+                "\n" + Localization.T("Dismiss");
+            _watchAlertBox.Visibility = Visibility.Visible;
+        }
+        else
+        {
+            _watchAlertBox.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private static string FormatWatchTime(long millis)
+    {
+        try
+        {
+            return DateTimeOffset.FromUnixTimeMilliseconds(millis).ToLocalTime().ToString("yyyy-MM-dd HH:mm");
+        }
+        catch
+        {
+            return "-";
+        }
+    }
+
+    private async Task RegisterWatchAsync()
+    {
+        if (_netSend == null || _watchBusy || _busy)
+        {
+            return;
+        }
+        string email = _emailBox.Text?.Trim() ?? string.Empty;
+        if (email.Length == 0)
+        {
+            _status.Visibility = Visibility.Visible;
+            _status.Foreground = ThemeService.Resource("ErrorBrush");
+            _status.Text = Localization.T("Enter an email address first.");
+            return;
+        }
+        _watchBusy = true;
+        try
+        {
+            if (!await _netSend.EnsureStartedAsync())
+            {
+                return;
+            }
+            bool enabled = _pendingEnabled || _watchSwitch.IsChecked == true;
+            BreachWatchStatus? status = await _netSend.RegisterBreachWatchAsync(email, enabled);
+            if (_closed)
+            {
+                return;
+            }
+            if (status != null && status.Registered && !string.IsNullOrWhiteSpace(status.Email))
+            {
+                _emailBox.Text = string.Empty;
+                _status.Visibility = Visibility.Collapsed;
+                ApplyWatch(status);
+            }
+            else
+            {
+                _status.Visibility = Visibility.Visible;
+                _status.Foreground = ThemeService.Resource("ErrorBrush");
+                _status.Text = Localization.T("Enter a valid email address.");
+            }
+        }
+        catch
+        {
+            // Ignore.
+        }
+        finally
+        {
+            _watchBusy = false;
+        }
+    }
+
+    private async Task ToggleWatchAsync(bool enabled)
+    {
+        if (_netSend == null || _updatingWatch)
+        {
+            return;
+        }
+        if (!_registered)
+        {
+            _pendingEnabled = enabled;
+            _watchStatus.Text = Localization.T(enabled ? "Type an email and tap Register to monitor it daily." : "Checks once every 24 hours and alerts only when new breaches appear. Only a SHA-256 hash is sent to LeakCheck.");
+            return;
+        }
+        try
+        {
+            BreachWatchStatus? status = await _netSend.SetBreachWatchEnabledAsync(enabled);
+            if (status != null && !_closed)
+            {
+                ApplyWatch(status);
+            }
+        }
+        catch
+        {
+            // Ignore.
+        }
+    }
+
+    private async Task RemoveWatchAsync()
+    {
+        if (_netSend == null)
+        {
+            return;
+        }
+        try
+        {
+            BreachWatchStatus? status = await _netSend.RemoveBreachWatchAsync();
+            if (!_closed && status != null)
+            {
+                _emailBox.Text = string.Empty;
+                _pendingEnabled = false;
+                ApplyWatch(status);
+            }
+        }
+        catch
+        {
+            // Ignore.
+        }
+    }
+
+    private async Task AckWatchAsync()
+    {
+        if (_netSend == null)
+        {
+            return;
+        }
+        try
+        {
+            BreachWatchStatus? status = await _netSend.AckBreachWatchAsync();
+            if (!_closed && status != null)
+            {
+                ApplyWatch(status);
+            }
+        }
+        catch
+        {
+            // Ignore.
+        }
+    }
+
 }

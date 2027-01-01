@@ -44,7 +44,7 @@ public static class Localization
         "SaveStatusText", "ToastText", "AboutVersionText", "TimerText",
         "LatencyText", "ModeCurrentText", "DnsLiveStatusText",
         "AdBlockStatusText", "LangStepTitle", "LangStepSubtitle",
-        "LangContinueButton", "NavHomeLabel", "NavMenuLabel",
+        "LangContinueButton", "NavHomeLabel", "NavMenuLabel", "NavNetSendLabel",
         "StatsSummaryText", "AllowlistSummaryText",
         "BlockedLogSummaryText", "BlocklistSummaryText", "BlocklistUpdateSummaryText",
     };
@@ -392,6 +392,78 @@ public static class Localization
             "분류 설정을 사용하려면 광고·추적 차단을 켜세요",
             "カテゴリ設定を使うには広告・トラッキングブロックをオンにしてください");
     }
+
+
+        // v0.6.0: NetSend + daily email breach watch
+        Add("NetSend", "NetSend", "NetSend");
+        Add("Send files, text and links over your local network", "같은 네트워크에서 파일과 글자, 링크를 바로 보내세요", "同じネットワークでファイルやテキスト、リンクを直接送れます");
+        Add("Scan", "검색", "スキャン");
+        Add("Ready", "준비됨", "準備完了");
+        Add("THIS DEVICE", "이 기기", "この端末");
+        Add("NEARBY DEVICES", "근처 기기", "近くの端末");
+        Add("No devices found yet", "아직 찾은 기기가 없어요", "まだ端末が見つかりません");
+        Add("Connect both devices to the same Wi-Fi, or type a direct IP such as 10.8.0.3 below. Works over WireGuard VPN too.", "두 기기를 같은 Wi-Fi에 연결하거나 아래에 10.8.0.3 같은 직접 IP를 입력하세요. WireGuard VPN에서도 됩니다.", "2台を同じWi-Fiにつなぐか、下に10.8.0.3のような直接IPを入力してください。WireGuard VPNでも使えます。");
+        Add("DIRECT IP", "직접 IP", "直接IP");
+        Add("File", "파일", "ファイル");
+        Add("Text · Link", "글자 · 링크", "テキスト・リンク");
+        Add("Choose a file", "파일 선택", "ファイルを選ぶ");
+        Add("Send file", "파일 보내기", "ファイルを送る");
+        Add("Send text", "글자 보내기", "テキストを送る");
+        Add("SECURITY CODE", "보안 코드", "セキュリティコード");
+        Add("Incoming file", "파일이 도착했어요", "ファイルが届きました");
+        Add("Incoming text", "글자가 도착했어요", "テキストが届きました");
+        Add("Check that the other device shows this same 6-digit code.", "상대 기기에도 같은 6자리 코드가 뜨는지 확인하세요.", "相手の端末にも同じ6桁のコードが表示されているか確認してください。");
+        Add("Nothing is received until you accept.", "수락하기 전에는 아무 내용도 받지 않아요.", "承認するまで内容は受信されません。");
+        Add("Accept", "수락", "承認");
+        Add("Reject", "거절", "拒否");
+        Add("Security code", "보안 코드", "セキュリティコード");
+        Add("Waiting for the other device…", "상대 기기의 응답을 기다리는 중…", "相手の端末からの応答を待っています…");
+        Add("The other device must show this same code.", "상대 기기에도 이 코드가 보여야 합니다.", "相手の端末にもこのコードが表示されている必要があります。");
+        Add("Copied to clipboard", "클립보드에 복사했어요", "クリップボードにコピーしました");
+        Add("Select a device or type a direct IP first.", "먼저 기기를 고르거나 직접 IP를 입력하세요.", "先に端末を選ぶか直接IPを入力してください。");
+        Add("Choose a file to send first.", "먼저 보낼 파일을 선택하세요.", "先に送るファイルを選んでください。");
+        Add("Type something to send first.", "먼저 보낼 글자를 입력하세요.", "先に送るテキストを入力してください。");
+        Add("Declined on the other device", "상대 기기에서 거절했어요", "相手が拒否しました");
+        Add("Declined", "거절했어요", "拒否しました");
+        Add("Cancelled", "취소했어요", "キャンセルしました");
+        Add("Timed out — nothing was transferred", "시간이 초과돼 아무것도 전송되지 않았어요", "タイムアウトしました — 何も送信されていません");
+        Add("Transfer failed", "전송에 실패했어요", "送信に失敗しました");
+        Add("Sent", "보냈어요", "送信しました");
+        Add("Received", "받았어요", "受信しました");
+        Add("Saved to {0}", "{0}에 저장했어요", "{0} に保存しました");
+        Add("Copy", "복사", "コピー");
+        Add("Open link", "링크 열기", "リンクを開く");
+        Add("Dismiss", "닫기", "閉じる");
+        Add("Preparing…", "준비 중…", "準備中…");
+        Add("Connecting…", "연결 중…", "接続中…");
+        Add("Cancel", "취소", "キャンセル");
+        Add("LAN", "LAN", "LAN");
+        Add("No network address", "네트워크 주소 없음", "ネットワークアドレスなし");
+        Add("Windows", "Windows", "Windows");
+        Add("Android", "Android", "Android");
+        Add("Linux", "Linux", "Linux");
+        Add("macOS", "macOS", "macOS");
+        Add("Device", "기기", "端末");
+        Add("{0} wants to send", "{0} 님이 보내려고 해요", "{0} さんが送信しようとしています");
+        Add("Text · {0} characters", "글자 · {0}자", "テキスト · {0}文字");
+        Add("Respond within {0} seconds", "{0}초 안에 응답하세요", "{0}秒以内に応答してください");
+        Add("The other device is busy with another transfer", "상대 기기가 다른 전송 중이에요", "相手の端末は別の送信の最中です");
+        Add("Daily automatic alert", "매일 자동 알림", "毎日の自動通知");
+        Add("Checks once every 24 hours and alerts only when new breaches appear. Only a SHA-256 hash is sent to LeakCheck.", "24시간마다 한 번 확인하고 새 유출이 늘었을 때만 알려요. LeakCheck에는 SHA-256 해시만 전송됩니다.", "24時間ごとに1回確認し、新しい漏洩が増えたときだけ通知します。LeakCheckにはSHA-256ハッシュだけが送信されます。");
+        Add("Register", "등록", "登録");
+        Add("Remove", "해제", "解除");
+        Add("Monitoring {0}", "{0} 모니터링 중", "{0} を監視中");
+        Add("Last checked: {0} · {1} breaches", "마지막 확인: {0} · 유출 {1}건", "前回の確認: {0} · 漏洩 {1}件");
+        Add("Not checked yet", "아직 확인 안 함", "まだ確認していません");
+        Add("Next check: {0}", "다음 확인: {0}", "次の確認: {0}");
+        Add("New breach found", "새 유출을 발견했어요", "新しい漏洩が見つかりました");
+        Add("{0}: {1} → {2} breaches (+{3})", "{0}: 유출 {1}건 → {2}건 (+{3}건)", "{0}: 漏洩 {1}件 → {2}件 (+{3}件)");
+        Add("Type an email and tap Register to monitor it daily.", "이메일을 입력하고 등록을 누르면 매일 확인해요.", "メールアドレスを入力して登録すると毎日確認します。");
+        Add("Registered — turn on the switch to check every day.", "등록됐어요 — 매일 확인하려면 스위치를 켜세요.", "登録しました — 毎日確認するにはスイッチをオンにしてください。");
+        Add("New breach found for {0}: {1} → {2} breaches", "{0}에서 새 유출을 발견했어요: {1}건 → {2}건", "{0} で新しい漏洩: {1}件 → {2}件");
+        Add("Open NetMode to see details.", "NetMode를 열어 자세히 보세요.", "NetModeを開いて詳細を確認してください。");
+        Add("Check now", "지금 확인", "今すぐ確認");
+        Add("Enter an email address first.", "먼저 이메일 주소를 입력하세요.", "先にメールアドレスを入力してください。");
 
     private static void Add(string en, string ko, string ja)
     {

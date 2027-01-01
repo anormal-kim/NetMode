@@ -17,6 +17,7 @@ import math
 import os
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import threading
@@ -51,7 +52,7 @@ except Exception:
     sys.exit(1)
 
 APP_NAME = "NetMode"
-CURRENT_VERSION = "v0.5.9"
+CURRENT_VERSION = "v0.6.0"
 
 # Same font stack as the GTK CSS below. The first installed family wins and
 # Pango falls back per glyph, so Korean/Japanese text uses fonts-noto-cjk when
@@ -326,6 +327,140 @@ TRANSLATIONS = {
         "LeakCheck returned an unexpected response.": "LeakCheck가 예상하지 못한 응답을 보냈어요.",
         "Could not start the email breach check": "이메일 유출 확인을 시작하지 못했어요",
         "Turn on Ad & tracker blocking to use category settings": "분류 설정을 사용하려면 광고·추적 차단을 켜세요",
+        "NetSend": "NetSend",
+        "Send files, text and links over your local network": "同じネットワークでファイルやテキスト、リンクを直接送れます",
+        "Scan": "スキャン",
+        "Ready": "準備完了",
+        "THIS DEVICE": "この端末",
+        "NEARBY DEVICES": "近くの端末",
+        "No devices found yet": "まだ端末が見つかりません",
+        "Connect both devices to the same Wi-Fi, or type a direct IP such as 10.8.0.3 below. Works over WireGuard VPN too.": "2台を同じWi-Fiにつなぐか、下に10.8.0.3のような直接IPを入力してください。WireGuard VPNでも使えます。",
+        "DIRECT IP": "直接IP",
+        "File": "ファイル",
+        "Text · Link": "テキスト・リンク",
+        "Choose a file": "ファイルを選ぶ",
+        "Send file": "ファイルを送る",
+        "Send text": "テキストを送る",
+        "SECURITY CODE": "セキュリティコード",
+        "Incoming file": "ファイルが届きました",
+        "Incoming text": "テキストが届きました",
+        "Check that the other device shows this same 6-digit code.": "相手の端末にも同じ6桁のコードが表示されているか確認してください。",
+        "Nothing is received until you accept.": "承認するまで内容は受信されません。",
+        "Accept": "承認",
+        "Reject": "拒否",
+        "Security code": "セキュリティコード",
+        "Waiting for the other device…": "相手の端末からの応答を待っています…",
+        "The other device must show this same code.": "相手の端末にもこのコードが表示されている必要があります。",
+        "Copied to clipboard": "クリップボードにコピーしました",
+        "Select a device or type a direct IP first.": "先に端末を選ぶか直接IPを入力してください。",
+        "Choose a file to send first.": "先に送るファイルを選んでください。",
+        "Type something to send first.": "先に送るテキストを入力してください。",
+        "Declined on the other device": "相手が拒否しました",
+        "Declined": "拒否しました",
+        "Cancelled": "キャンセルしました",
+        "Timed out — nothing was transferred": "タイムアウトしました — 何も送信されていません",
+        "Transfer failed": "送信に失敗しました",
+        "Sent": "送信しました",
+        "Received": "受信しました",
+        "Saved to %s": "%s に保存しました",
+        "Copy": "コピー",
+        "Open link": "リンクを開く",
+        "Dismiss": "閉じる",
+        "Preparing…": "準備中…",
+        "Connecting…": "接続中…",
+        "Cancel": "キャンセル",
+        "LAN": "LAN",
+        "No network address": "ネットワークアドレスなし",
+        "Windows": "Windows",
+        "Android": "Android",
+        "Linux": "Linux",
+        "macOS": "macOS",
+        "Device": "端末",
+        "%s wants to send": "%s さんが送信しようとしています",
+        "Text · %d characters": "テキスト · %d文字",
+        "Respond within %d seconds": "%d秒以内に応答してください",
+        "The other device is busy with another transfer": "相手の端末は別の送信の最中です",
+        "Daily automatic alert": "毎日の自動通知",
+        "Checks once every 24 hours and alerts only when new breaches appear. Only a SHA-256 hash is sent to LeakCheck.": "24時間ごとに1回確認し、新しい漏洩が増えたときだけ通知します。LeakCheckにはSHA-256ハッシュだけが送信されます。",
+        "Register": "登録",
+        "Remove": "解除",
+        "Monitoring %s": "%s を監視中",
+        "Last checked: %s · %d breaches": "前回の確認: %s · 漏洩 %d件",
+        "Not checked yet": "まだ確認していません",
+        "Next check: %s": "次の確認: %s",
+        "New breach found": "新しい漏洩が見つかりました",
+        "%s: %d → %d breaches (+%d)": "%s: 漏洩 %d件 → %d件 (+%d件)",
+        "Type an email and tap Register to monitor it daily.": "メールアドレスを入力して登録すると毎日確認します。",
+        "Registered — turn on the switch to check every day.": "登録しました — 毎日確認するにはスイッチをオンにしてください。",
+        "Check now": "今すぐ確認",
+        "Enter an email address first.": "先にメールアドレスを入力してください。",
+        "NetSend": "NetSend",
+        "Send files, text and links over your local network": "같은 네트워크에서 파일과 글자, 링크를 바로 보내세요",
+        "Scan": "검색",
+        "Ready": "준비됨",
+        "THIS DEVICE": "이 기기",
+        "NEARBY DEVICES": "근처 기기",
+        "No devices found yet": "아직 찾은 기기가 없어요",
+        "Connect both devices to the same Wi-Fi, or type a direct IP such as 10.8.0.3 below. Works over WireGuard VPN too.": "두 기기를 같은 Wi-Fi에 연결하거나 아래에 10.8.0.3 같은 직접 IP를 입력하세요. WireGuard VPN에서도 됩니다.",
+        "DIRECT IP": "직접 IP",
+        "File": "파일",
+        "Text · Link": "글자 · 링크",
+        "Choose a file": "파일 선택",
+        "Send file": "파일 보내기",
+        "Send text": "글자 보내기",
+        "SECURITY CODE": "보안 코드",
+        "Incoming file": "파일이 도착했어요",
+        "Incoming text": "글자가 도착했어요",
+        "Check that the other device shows this same 6-digit code.": "상대 기기에도 같은 6자리 코드가 뜨는지 확인하세요.",
+        "Nothing is received until you accept.": "수락하기 전에는 아무 내용도 받지 않아요.",
+        "Accept": "수락",
+        "Reject": "거절",
+        "Security code": "보안 코드",
+        "Waiting for the other device…": "상대 기기의 응답을 기다리는 중…",
+        "The other device must show this same code.": "상대 기기에도 이 코드가 보여야 합니다.",
+        "Copied to clipboard": "클립보드에 복사했어요",
+        "Select a device or type a direct IP first.": "먼저 기기를 고르거나 직접 IP를 입력하세요.",
+        "Choose a file to send first.": "먼저 보낼 파일을 선택하세요.",
+        "Type something to send first.": "먼저 보낼 글자를 입력하세요.",
+        "Declined on the other device": "상대 기기에서 거절했어요",
+        "Declined": "거절했어요",
+        "Cancelled": "취소했어요",
+        "Timed out — nothing was transferred": "시간이 초과돼 아무것도 전송되지 않았어요",
+        "Transfer failed": "전송에 실패했어요",
+        "Sent": "보냈어요",
+        "Received": "받았어요",
+        "Saved to %s": "%s에 저장했어요",
+        "Copy": "복사",
+        "Open link": "링크 열기",
+        "Dismiss": "닫기",
+        "Preparing…": "준비 중…",
+        "Connecting…": "연결 중…",
+        "Cancel": "취소",
+        "LAN": "LAN",
+        "No network address": "네트워크 주소 없음",
+        "Windows": "Windows",
+        "Android": "Android",
+        "Linux": "Linux",
+        "macOS": "macOS",
+        "Device": "기기",
+        "%s wants to send": "%s 님이 보내려고 해요",
+        "Text · %d characters": "글자 · %d자",
+        "Respond within %d seconds": "%d초 안에 응답하세요",
+        "The other device is busy with another transfer": "상대 기기가 다른 전송 중이에요",
+        "Daily automatic alert": "매일 자동 알림",
+        "Checks once every 24 hours and alerts only when new breaches appear. Only a SHA-256 hash is sent to LeakCheck.": "24시간마다 한 번 확인하고 새 유출이 늘었을 때만 알려요. LeakCheck에는 SHA-256 해시만 전송됩니다.",
+        "Register": "등록",
+        "Remove": "해제",
+        "Monitoring %s": "%s 모니터링 중",
+        "Last checked: %s · %d breaches": "마지막 확인: %s · 유출 %d건",
+        "Not checked yet": "아직 확인 안 함",
+        "Next check: %s": "다음 확인: %s",
+        "New breach found": "새 유출을 발견했어요",
+        "%s: %d → %d breaches (+%d)": "%s: 유출 %d건 → %d건 (+%d건)",
+        "Type an email and tap Register to monitor it daily.": "이메일을 입력하고 등록을 누르면 매일 확인해요.",
+        "Registered — turn on the switch to check every day.": "등록됐어요 — 매일 확인하려면 스위치를 켜세요.",
+        "Check now": "지금 확인",
+        "Enter an email address first.": "먼저 이메일 주소를 입력하세요.",
     },
     "ja": {
         "PROTECTION": "保護",
@@ -1339,6 +1474,33 @@ spinbutton.field button { background-color: transparent; border: none; color: %(
 .connect-button:disabled { background-color: transparent; }
 
 .elevation-dialog { background-color: %(card)s; }
+
+/* v0.6.0: NetSend tab + breach watch banner */
+.ns-title { color: %(on_sky)s; font-weight: 900; font-size: 26px; }
+.ns-sub { color: %(on_sky)s; font-size: 13px; }
+.ns-status { color: %(on_sky)s; font-weight: 700; font-size: 13px; }
+.ns-dot-on { color: %(mint)s; font-size: 15px; }
+.ns-dot-off { color: %(on_sky)s; font-size: 15px; }
+.ns-chip { background-color: %(chip_idle)s; border: 1px solid %(chip_border)s; border-radius: 999px; padding: 4px 10px; }
+.ns-chip label { color: %(ink)s; font-size: 12.5px; font-weight: 700; }
+.ns-peer { background-color: %(chip_idle)s; border: 1px solid %(chip_border)s; border-radius: 14px; padding: 2px; }
+.ns-peer.selected { background-color: %(chip_selected)s; border-color: %(mint)s; }
+.ns-peer-name { color: %(ink)s; font-weight: 700; font-size: 14px; }
+.ns-peer-detail { color: %(muted)s; font-size: 11.5px; }
+.ns-badge { background-color: %(input)s; border: 1px solid %(chip_border)s; border-radius: 999px; padding: 3px 9px; color: %(link)s; font-size: 10.5px; font-weight: 800; }
+.ns-icon { background-color: %(chip_selected)s; border-radius: 12px; min-width: 36px; min-height: 36px; }
+.ns-icon label { color: %(ink)s; font-size: 16px; font-weight: 900; }
+.ns-pin-label { color: %(secondary)s; font-size: 11px; font-weight: 800; }
+.ns-pin { font-family: "DejaVu Sans Mono", "Noto Sans Mono", monospace; font-size: 38px; font-weight: 900; color: %(ink)s; background-color: %(chip_selected)s; border-radius: 16px; padding: 8px 10px; }
+.ns-mode { background-color: %(chip_idle)s; border: 1px solid %(chip_border)s; border-radius: 12px; padding: 8px 10px; }
+.ns-mode.selected { background-color: %(chip_selected)s; border-color: %(mint)s; }
+.ns-mode label { color: %(ink)s; font-size: 13px; font-weight: 700; }
+.ns-danger { background-color: %(input)s; border: 1px solid %(error)s; border-radius: 12px; padding: 8px 12px; }
+.ns-danger label { color: %(error)s; font-size: 13px; font-weight: 800; }
+.breach-banner { background-color: %(card)s; border: 1px solid %(card_border)s; border-radius: 18px; padding: 12px 14px; }
+.breach-banner-title { color: %(ink)s; font-weight: 800; font-size: 14px; }
+.breach-banner-text { color: %(muted)s; font-size: 12px; }
+
 .elevation-title { color: %(ink)s; font-size: 19px; font-weight: 800; }
 .elevation-body { color: %(muted)s; font-size: 13px; }
 """ % colors
@@ -1816,6 +1978,32 @@ class NetModeWindow(Gtk.Window):
         self.update_status = T("Not checked yet.")
         self.show_menu = False
         self.advanced_expanded = False
+        # v0.6.0: NetSend tab + local NetSend/breach-watch daemon
+        self.active_tab = "home"
+        self.nav_button_groups = []
+        self.netsend_proc = None
+        self.netsend_port = None
+        self.netsend_token = None
+        self.netsend_poll_source = None
+        self.netsend_tick_busy = False
+        self.netsend_mode = "file"
+        self.netsend_picked_path = ""
+        self.netsend_selected_target = ""
+        self.netsend_last_addresses = None
+        self.netsend_last_peers = None
+        self.netsend_last_transfer = None
+        self.netsend_offer_id = ""
+        self.netsend_offer_dialog = None
+        self.netsend_offer_answering = False
+        self.netsend_notice_source = None
+        self.netsend_file_chooser = None
+        self.netsend_out_bar = None
+        self.netsend_out_text = None
+        self.netsend_in_bar = None
+        self.netsend_in_text = None
+        self.breach_poll_source = None
+        self.breach_poll_busy = False
+        self.breach_notified_at = 0
         self.auto_update_scheduled = False
         self.elevation_prompted = False
         self.elevation_prompt_scheduled = False
@@ -1848,6 +2036,9 @@ class NetModeWindow(Gtk.Window):
         GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, self.on_signal)
         GLib.timeout_add(33, self.on_frame)
         self.schedule_auto_update()
+        self.start_netsend_daemon()
+        GLib.timeout_add(1800, self.breach_watch_start_check)
+        self.breach_poll_source = GLib.timeout_add_seconds(8, self.breach_watch_poll)
         if self.config.get("welcome_completed"):
             self.schedule_elevation_prompt()
 
@@ -1889,17 +2080,25 @@ class NetModeWindow(Gtk.Window):
         self.stack.add_named(self.build_welcome(), "welcome")
         self.stack.add_named(self.build_language_step(), "language")
         self.stack.add_named(self.build_main(), "main")
+        self.stack.add_named(self.build_netsend(), "netsend")
         if self.config.get("welcome_completed"):
-            self.stack.set_visible_child_name("main")
+            if self.active_tab == "netsend":
+                self.stack.set_visible_child_name("netsend")
+            else:
+                self.stack.set_visible_child_name("main")
         else:
             self.stack.set_visible_child_name("welcome")
         overlay.add(self.stack)
+
+        self.breach_banner = self.build_breach_banner()
+        overlay.add_overlay(self.breach_banner)
 
         self.menu_container = self.build_menu()
         overlay.add_overlay(self.menu_container)
 
         self.show_all()
         self.menu_container.hide()
+        self.breach_banner.hide()
 
     def rebuild_ui(self):
         """Rebuilds the whole UI in place after a language change."""
@@ -1911,8 +2110,12 @@ class NetModeWindow(Gtk.Window):
             old.destroy()
         self.theme_buttons = {}
         self.language_buttons = {}
+        self.nav_button_groups = []
         self.update_status = T("Not checked yet.")
         self.build_ui()
+        if self.config.get("welcome_completed") and self.active_tab == "netsend":
+            self.stack.set_visible_child_name("netsend")
+            self.netsend_schedule_tick(100)
         self.apply_theme()
         self.refresh_status()
         self.update_nav_buttons()
@@ -1960,6 +2163,7 @@ class NetModeWindow(Gtk.Window):
         save_config(self.config)
         set_language(chosen)
         self.rebuild_ui()
+        self.active_tab = "home"
         self.stack.set_visible_child_name("main")
         self.update_nav_buttons()
         self.schedule_auto_update()
@@ -2240,15 +2444,8 @@ class NetModeWindow(Gtk.Window):
         self._wide = None
         self._last_layout_size = (0, 0)
 
-        # Bottom navigation
-        root.pack_start(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL), False, False, 0)
-        nav = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0, homogeneous=True)
-        nav.set_size_request(-1, 62)
-        self.nav_home = self.build_nav_button("go-home-symbolic", T("home"), self.on_nav_home)
-        self.nav_menu = self.build_nav_button("open-menu-symbolic", T("menu"), self.on_nav_menu)
-        nav.pack_start(self.nav_home, True, True, 0)
-        nav.pack_start(self.nav_menu, True, True, 0)
-        root.pack_start(nav, False, False, 0)
+        # Bottom navigation: Home (홈) — NetSend — Menu (메뉴)
+        root.pack_start(self.build_bottom_nav(), False, False, 0)
         return root
 
     def on_window_allocate(self, widget, allocation):
@@ -2317,6 +2514,24 @@ class NetModeWindow(Gtk.Window):
             self.connect_button.set_size_request(diameter, diameter)
         if hasattr(self, "menu_panel") and self.menu_panel is not None:
             self.menu_panel.set_size_request(min(440, max(280, int(w * 0.94))), -1)
+
+    def build_bottom_nav(self):
+        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        root.pack_start(Gtk.Separator(orientation=Gtk.Orientation.HORIZONTAL), False, False, 0)
+        nav = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0, homogeneous=True)
+        nav.set_size_request(-1, 62)
+        home = self.build_nav_button("go-home-symbolic", T("home"), self.on_nav_home)
+        netsend = self.build_nav_button("mail-send-symbolic", T("NetSend"), self.on_nav_netsend)
+        menu = self.build_nav_button("open-menu-symbolic", T("menu"), self.on_nav_menu)
+        nav.pack_start(home, True, True, 0)
+        nav.pack_start(netsend, True, True, 0)
+        nav.pack_start(menu, True, True, 0)
+        self.nav_home = home
+        self.nav_netsend = netsend
+        self.nav_menu = menu
+        self.nav_button_groups.append((home, netsend, menu))
+        root.pack_start(nav, False, False, 0)
+        return root
 
     def build_nav_button(self, icon_name, title, handler):
         button = Gtk.Button()
@@ -2977,6 +3192,11 @@ class NetModeWindow(Gtk.Window):
 
     def on_nav_home(self, button):
         self.close_menu()
+        self.show_tab("home")
+
+    def on_nav_netsend(self, button):
+        self.close_menu()
+        self.show_tab("netsend")
 
     def on_nav_menu(self, button):
         self.open_menu()
@@ -2995,12 +3215,17 @@ class NetModeWindow(Gtk.Window):
         self.update_nav_buttons()
 
     def update_nav_buttons(self):
-        for button, active in ((self.nav_home, not self.show_menu), (self.nav_menu, self.show_menu)):
-            context = button.get_style_context()
-            if active:
-                context.add_class("active")
-            else:
-                context.remove_class("active")
+        for home, netsend, menu in getattr(self, "nav_button_groups", []):
+            for button, active in (
+                (home, self.active_tab == "home" and not self.show_menu),
+                (netsend, self.active_tab == "netsend" and not self.show_menu),
+                (menu, self.show_menu),
+            ):
+                context = button.get_style_context()
+                if active:
+                    context.add_class("active")
+                else:
+                    context.remove_class("active")
 
     def refresh_menu_values(self):
         try:
@@ -3726,9 +3951,963 @@ class NetModeWindow(Gtk.Window):
         except Exception:
             return {"ok": False, "error": "invalid_response"}
 
+    # ----- NetSend (v0.6.0) ---------------------------------------------------------
+
+    def show_tab(self, tab):
+        if tab == "netsend":
+            self.netsend_on_shown()
+            return
+        self.netsend_on_hidden()
+        self.active_tab = "home"
+        if self.config.get("welcome_completed"):
+            self.stack.set_visible_child_name("main")
+        self.update_nav_buttons()
+
+    def netsend_on_shown(self):
+        self.active_tab = "netsend"
+        if self.stack.get_visible_child_name() in ("main", "netsend"):
+            self.stack.set_visible_child_name("netsend")
+        self.update_nav_buttons()
+        self.start_netsend_daemon()
+        self.netsend_schedule_tick(60)
+
+    def netsend_on_hidden(self):
+        if self.netsend_poll_source is not None:
+            try:
+                GLib.source_remove(self.netsend_poll_source)
+            except Exception:
+                pass
+            self.netsend_poll_source = None
+        self.close_offer_dialog(False)
+
+    def start_netsend_daemon(self):
+        proc = self.netsend_proc
+        if proc is not None and proc.poll() is None:
+            return
+        core = self.core_binary()
+        if core is None:
+            return
+        home = os.path.expanduser("~")
+        download_dir = os.path.join(home, "Downloads", "NetSend")
+        try:
+            device_name = socket.gethostname() or "Linux PC"
+        except Exception:
+            device_name = "Linux PC"
+        args = [
+            core,
+            "--netsend-daemon",
+            "--device-name",
+            device_name,
+            "--os",
+            "linux",
+            "--download-dir",
+            download_dir,
+            "--data-dir",
+            _config_dir(),
+        ]
+        try:
+            self.netsend_proc = subprocess.Popen(
+                args,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+            )
+        except Exception:
+            self.netsend_proc = None
+            return
+        process = self.netsend_proc
+        threading.Thread(target=self.netsend_stdout_reader, args=(process,), daemon=True).start()
+
+    def netsend_stdout_reader(self, process):
+        stream = getattr(process, "stdout", None)
+        if stream is None:
+            return
+        prefix = "[NetMode] CONTROL "
+        try:
+            for raw in iter(stream.readline, b""):
+                if self.netsend_proc is not process:
+                    break
+                try:
+                    line = raw.decode("utf-8", "replace").strip()
+                except Exception:
+                    continue
+                if not line.startswith(prefix):
+                    continue
+                try:
+                    data = json.loads(line[len(prefix):])
+                    if isinstance(data, dict) and data.get("port") and data.get("token"):
+                        self.netsend_port = int(data["port"])
+                        self.netsend_token = str(data["token"])
+                except Exception:
+                    pass
+        except Exception:
+            pass
+        finally:
+            try:
+                stream.close()
+            except Exception:
+                pass
+
+    def stop_netsend_daemon(self):
+        if self.netsend_poll_source is not None:
+            try:
+                GLib.source_remove(self.netsend_poll_source)
+            except Exception:
+                pass
+            self.netsend_poll_source = None
+        process = self.netsend_proc
+        self.netsend_proc = None
+        self.netsend_port = None
+        self.netsend_token = None
+        if process is None:
+            return
+        try:
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=3)
+                except Exception:
+                    process.kill()
+                    try:
+                        process.wait(timeout=1)
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+
+    def netsend_request(self, path, payload=None, timeout=3):
+        port = getattr(self, "netsend_port", None)
+        token = getattr(self, "netsend_token", None)
+        if not port or not token:
+            return None
+        try:
+            data = None
+            method = "GET"
+            if payload is not None:
+                data = json.dumps(payload).encode("utf-8")
+                method = "POST"
+            request = urllib.request.Request(
+                "http://127.0.0.1:%d%s" % (int(port), path),
+                data=data,
+                headers={"Content-Type": "application/json", "X-NetMode-Token": str(token)},
+                method=method,
+            )
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                return json.loads(response.read().decode("utf-8"))
+        except Exception:
+            return None
+
+    def netsend_rpc_async(self, path, payload, callback=None, timeout=4):
+        def worker():
+            result = self.netsend_request(path, payload, timeout=timeout)
+            if callback is not None:
+                GLib.idle_add(lambda: (callback(result), False)[1])
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def build_netsend(self):
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        header = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        header.set_margin_top(14)
+        header.set_margin_start(20)
+        header.set_margin_end(20)
+        header.pack_start(self.make_label(T("NetSend"), "ns-title"), False, False, 0)
+        self.ns_sub_label = self.make_label(T("Send files, text and links over your local network"), "ns-sub", wrap=True, max_chars=56)
+        header.pack_start(self.ns_sub_label, False, False, 0)
+        page.pack_start(header, False, False, 0)
+
+        scrolled = Gtk.ScrolledWindow()
+        scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scrolled.set_shadow_type(Gtk.ShadowType.NONE)
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        content.set_margin_top(10)
+        content.set_margin_bottom(24)
+        content.set_margin_start(18)
+        content.set_margin_end(18)
+        scrolled.add(content)
+        page.pack_start(scrolled, True, True, 0)
+
+        # Status row
+        status_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.ns_dot = self.make_label("●", "ns-dot-off", start=False)
+        status_row.pack_start(self.ns_dot, False, False, 0)
+        self.ns_status_label = self.make_label(T("Ready"), "ns-status")
+        status_row.pack_start(self.ns_status_label, True, True, 0)
+        self.ns_scan_button = Gtk.Button(label=T("Scan"))
+        self.ns_scan_button.get_style_context().add_class("secondary-button")
+        self.ns_scan_button.set_relief(Gtk.ReliefStyle.NONE)
+        self.ns_scan_button.connect("clicked", self.on_netsend_scan)
+        status_row.pack_end(self.ns_scan_button, False, False, 0)
+        content.pack_start(status_row, False, False, 0)
+
+        # This device card
+        device_card = self.make_card(T("THIS DEVICE"))
+        self.ns_device_label = self.make_label("", "card-heading")
+        device_card.pack_start(self.ns_device_label, False, False, 0)
+        self.ns_address_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        device_card.pack_start(self.ns_address_box, False, False, 0)
+        content.pack_start(device_card, False, False, 0)
+
+        # Nearby devices card
+        peers_card = self.make_card(T("NEARBY DEVICES"))
+        self.ns_peers_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        peers_card.pack_start(self.ns_peers_box, False, False, 0)
+        content.pack_start(peers_card, False, False, 0)
+
+        # Direct IP + composer card
+        compose_card = self.make_card(T("DIRECT IP"))
+        self.ns_target_entry = Gtk.Entry()
+        self.ns_target_entry.get_style_context().add_class("field")
+        self.ns_target_entry.set_placeholder_text("10.8.0.3")
+        compose_card.pack_start(self.ns_target_entry, False, False, 0)
+
+        mode_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        self.ns_mode_file_button = Gtk.Button(label=T("File"))
+        self.ns_mode_text_button = Gtk.Button(label=T("Text · Link"))
+        for btn in (self.ns_mode_file_button, self.ns_mode_text_button):
+            btn.get_style_context().add_class("ns-mode")
+            btn.set_relief(Gtk.ReliefStyle.NONE)
+        self.ns_mode_file_button.connect("clicked", lambda *_: self.set_netsend_mode("file"))
+        self.ns_mode_text_button.connect("clicked", lambda *_: self.set_netsend_mode("text"))
+        mode_row.pack_start(self.ns_mode_file_button, True, True, 0)
+        mode_row.pack_start(self.ns_mode_text_button, True, True, 0)
+        compose_card.pack_start(mode_row, False, False, 0)
+
+        self.ns_file_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        self.ns_pick_button = Gtk.Button(label=T("Choose a file"))
+        self.ns_pick_button.get_style_context().add_class("secondary-button")
+        self.ns_pick_button.set_relief(Gtk.ReliefStyle.NONE)
+        self.ns_pick_button.connect("clicked", self.on_netsend_pick_file)
+        self.ns_file_box.pack_start(self.ns_pick_button, False, False, 0)
+        self.ns_picked_label = self.make_label("", "card-text", wrap=True, max_chars=48)
+        self.ns_file_box.pack_start(self.ns_picked_label, False, False, 0)
+        self.ns_send_file_button = Gtk.Button(label=T("Send file"))
+        self.ns_send_file_button.get_style_context().add_class("primary-button")
+        self.ns_send_file_button.set_relief(Gtk.ReliefStyle.NONE)
+        self.ns_send_file_button.connect("clicked", self.on_netsend_send_file)
+        self.ns_file_box.pack_start(self.ns_send_file_button, False, False, 0)
+        compose_card.pack_start(self.ns_file_box, False, False, 0)
+
+        self.ns_text_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        text_scroll = Gtk.ScrolledWindow()
+        text_scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
+        text_scroll.set_min_content_height(78)
+        text_scroll.set_max_content_height(130)
+        self.ns_text_view = Gtk.TextView()
+        self.ns_text_view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+        self.ns_text_view.set_left_margin(8)
+        self.ns_text_view.set_right_margin(8)
+        self.ns_text_view.set_top_margin(6)
+        self.ns_text_view.set_bottom_margin(6)
+        text_scroll.add(self.ns_text_view)
+        self.ns_text_box.pack_start(text_scroll, False, False, 0)
+        self.ns_send_text_button = Gtk.Button(label=T("Send text"))
+        self.ns_send_text_button.get_style_context().add_class("primary-button")
+        self.ns_send_text_button.set_relief(Gtk.ReliefStyle.NONE)
+        self.ns_send_text_button.connect("clicked", self.on_netsend_send_text)
+        self.ns_text_box.pack_start(self.ns_send_text_button, False, False, 0)
+        compose_card.pack_start(self.ns_text_box, False, False, 0)
+
+        self.ns_notice_label = self.make_label("", "protect-fail", wrap=True, max_chars=48)
+        self.ns_notice_label.set_no_show_all(True)
+        compose_card.pack_start(self.ns_notice_label, False, False, 0)
+        content.pack_start(compose_card, False, False, 0)
+
+        # Active transfer / received cards
+        self.ns_transfer_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        content.pack_start(self.ns_transfer_box, False, False, 0)
+
+        page.pack_start(self.build_bottom_nav(), False, False, 0)
+        self.set_netsend_mode("file")
+        return page
+
+    def set_netsend_mode(self, mode):
+        self.netsend_mode = mode
+        for button, key in ((self.ns_mode_file_button, "file"), (self.ns_mode_text_button, "text")):
+            context = button.get_style_context()
+            if mode == key:
+                context.add_class("selected")
+            else:
+                context.remove_class("selected")
+        if mode == "file":
+            self.ns_file_box.show_all()
+            self.ns_text_box.hide()
+        else:
+            self.ns_file_box.hide()
+            self.ns_text_box.show_all()
+
+    def show_netsend_notice(self, text, error=True):
+        if not hasattr(self, "ns_notice_label"):
+            return
+        self.ns_notice_label.set_text(text)
+        context = self.ns_notice_label.get_style_context()
+        context.remove_class("protect-fail")
+        context.remove_class("live-note")
+        context.add_class("protect-fail" if error else "live-note")
+        self.ns_notice_label.show()
+        if self.netsend_notice_source is not None:
+            try:
+                GLib.source_remove(self.netsend_notice_source)
+            except Exception:
+                pass
+        self.netsend_notice_source = GLib.timeout_add(4000, self._hide_netsend_notice)
+
+    def _hide_netsend_notice(self):
+        self.netsend_notice_source = None
+        try:
+            self.ns_notice_label.hide()
+        except Exception:
+            pass
+        return False
+
+    def netsend_current_target(self):
+        typed = ""
+        try:
+            typed = self.ns_target_entry.get_text().strip()
+        except Exception:
+            typed = ""
+        return typed or self.netsend_selected_target
+
+    def on_netsend_scan(self, button=None):
+        self.start_netsend_daemon()
+        self.netsend_rpc_async("/netsend/refresh", {}, callback=lambda _r: self.netsend_schedule_tick(80))
+
+    def on_netsend_pick_file(self, button=None):
+        chooser = Gtk.FileChooserNative(
+            title=T("Choose a file"),
+            transient_for=self,
+            action=Gtk.FileChooserAction.OPEN,
+            accept_label=T("Choose a file"),
+            cancel_label=T("Cancel"),
+        )
+        self.netsend_file_chooser = chooser
+
+        def on_response(dialog, response):
+            try:
+                if response == Gtk.ResponseType.ACCEPT:
+                    filename = dialog.get_filename()
+                    if filename:
+                        self.netsend_picked_path = filename
+                        self.ns_picked_label.set_text(os.path.basename(filename))
+                dialog.destroy()
+            except Exception:
+                pass
+            self.netsend_file_chooser = None
+
+        chooser.connect("response", on_response)
+        chooser.show()
+
+    def _netsend_action_result(self, result):
+        if isinstance(result, dict) and not result.get("ok", True):
+            message = str(result.get("error", "")).strip()
+            if message:
+                self.show_netsend_notice(message, True)
+        self.netsend_last_transfer = None
+        self.netsend_schedule_tick(60)
+        return False
+
+    def on_netsend_send_file(self, button=None):
+        target = self.netsend_current_target()
+        if not target:
+            self.show_netsend_notice(T("Select a device or type a direct IP first."), True)
+            return
+        path = self.netsend_picked_path
+        if not path or not os.path.isfile(path):
+            self.show_netsend_notice(T("Choose a file to send first."), True)
+            return
+        self.start_netsend_daemon()
+        self.netsend_rpc_async("/netsend/send", {"target": target, "path": path}, callback=self._netsend_action_result)
+
+    def on_netsend_send_text(self, button=None):
+        target = self.netsend_current_target()
+        if not target:
+            self.show_netsend_notice(T("Select a device or type a direct IP first."), True)
+            return
+        buffer = self.ns_text_view.get_buffer()
+        start, end = buffer.get_bounds()
+        text = buffer.get_text(start, end, False)
+        if not text.strip():
+            self.show_netsend_notice(T("Type something to send first."), True)
+            return
+        self.start_netsend_daemon()
+        self.netsend_rpc_async("/netsend/send-text", {"target": target, "text": text}, callback=self._netsend_action_result)
+
+    def netsend_schedule_tick(self, delay=400):
+        if self.shutting_down:
+            return
+        if self.netsend_poll_source is not None:
+            try:
+                GLib.source_remove(self.netsend_poll_source)
+            except Exception:
+                pass
+        self.netsend_poll_source = GLib.timeout_add(delay, self.netsend_tick)
+
+    def netsend_tick(self):
+        self.netsend_poll_source = None
+        if self.active_tab != "netsend" or self.shutting_down:
+            return False
+        if self.netsend_tick_busy:
+            self.netsend_schedule_tick(200)
+            return False
+        self.netsend_tick_busy = True
+
+        def worker():
+            status = self.netsend_request("/netsend/status", timeout=2)
+
+            def done():
+                self.netsend_tick_busy = False
+                if self.active_tab != "netsend" or self.shutting_down:
+                    return False
+                try:
+                    self.apply_netsend_status(status)
+                except Exception:
+                    pass
+                self.netsend_schedule_tick(400)
+                return False
+
+            GLib.idle_add(done)
+
+        threading.Thread(target=worker, daemon=True).start()
+        return False
+
+    def _clear_box(self, box):
+        for child in list(box.get_children()):
+            box.remove(child)
+
+    def _secure_clear_children(self, box):
+        self._clear_box(box)
+
+    def apply_netsend_status(self, status):
+        if not hasattr(self, "ns_status_label"):
+            return
+        running = bool(isinstance(status, dict) and status.get("running"))
+        self.ns_status_label.set_text(T("Ready") if running else T("Connecting…"))
+        dot_context = self.ns_dot.get_style_context()
+        dot_context.remove_class("ns-dot-on")
+        dot_context.remove_class("ns-dot-off")
+        dot_context.add_class("ns-dot-on" if running else "ns-dot-off")
+        if not isinstance(status, dict):
+            self.ns_device_label.set_text("")
+            self._render_netsend_peers([])
+            self._render_netsend_transfers(None)
+            self.close_offer_dialog(False)
+            return
+        device_name = str(status.get("deviceName") or "")
+        self.ns_device_label.set_text(device_name)
+        addresses = [str(a) for a in (status.get("addresses") or []) if str(a).strip()][:3]
+        if addresses != self.netsend_last_addresses:
+            self.netsend_last_addresses = addresses
+            self._clear_box(self.ns_address_box)
+            if not addresses:
+                self.ns_address_box.pack_start(self.make_label(T("No network address"), "card-text"), False, False, 0)
+            else:
+                for addr in addresses:
+                    chip = Gtk.Button(label=addr)
+                    chip.get_style_context().add_class("ns-chip")
+                    chip.set_relief(Gtk.ReliefStyle.NONE)
+                    chip.set_tooltip_text(T("Copy"))
+                    chip.connect("clicked", self._copy_netsend_text, addr)
+                    self.ns_address_box.pack_start(chip, False, False, 0)
+            self.ns_address_box.show_all()
+        self._render_netsend_peers(status.get("peers") or [])
+        self._render_netsend_transfers(status)
+        self._handle_netsend_offer(status)
+
+    def _copy_netsend_text(self, button=None, text=""):
+        try:
+            clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+            clipboard.set_text(text, -1)
+            clipboard.store()
+            self.show_netsend_notice(T("Copied to clipboard"), False)
+        except Exception:
+            pass
+
+    def _os_label(self, os_name):
+        value = str(os_name or "").lower()
+        if value in ("windows", "android", "linux", "macos"):
+            return T({"windows": "Windows", "android": "Android", "linux": "Linux", "macos": "macOS"}[value])
+        return T("Device")
+
+    def _select_netsend_peer(self, button, target, name):
+        self.netsend_selected_target = target
+        self.ns_target_entry.set_text(target)
+        self.netsend_last_peers = None
+
+    def _render_netsend_peers(self, peers):
+        valid = []
+        for peer in peers if isinstance(peers, list) else []:
+            if not isinstance(peer, dict):
+                continue
+            ip = str(peer.get("ip") or "").strip()
+            try:
+                port = int(peer.get("port") or 0)
+            except Exception:
+                port = 0
+            if not ip or port <= 0 or port > 65535:
+                continue
+            valid.append((str(peer.get("name") or "Device"), str(peer.get("os") or ""), ip, port))
+        key = valid + [self.netsend_selected_target]
+        if key == self.netsend_last_peers:
+            return
+        self.netsend_last_peers = key
+        self._clear_box(self.ns_peers_box)
+        if not valid:
+            self.ns_peers_box.pack_start(self.make_label(T("No devices found yet"), "card-heading"), False, False, 0)
+            self.ns_peers_box.pack_start(
+                self.make_label(
+                    T("Connect both devices to the same Wi-Fi, or type a direct IP such as 10.8.0.3 below. Works over WireGuard VPN too."),
+                    "card-text",
+                    wrap=True,
+                    max_chars=50,
+                ),
+                False,
+                False,
+                0,
+            )
+            self.ns_peers_box.show_all()
+            return
+        for name, os_name, ip, port in valid:
+            target = "%s:%d" % (ip, port)
+            button = Gtk.Button()
+            button.get_style_context().add_class("ns-peer")
+            if target == self.netsend_selected_target:
+                button.get_style_context().add_class("selected")
+            button.set_relief(Gtk.ReliefStyle.NONE)
+            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            icon = Gtk.Box()
+            icon.get_style_context().add_class("ns-icon")
+            icon_label = self.make_label("↗" if os_name == "android" else "▣", "card-heading", start=False)
+            icon_label.set_halign(Gtk.Align.CENTER)
+            icon_label.set_valign(Gtk.Align.CENTER)
+            icon.pack_start(icon_label, True, True, 0)
+            row.pack_start(icon, False, False, 0)
+            texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+            texts.pack_start(self.make_label(name, "ns-peer-name"), False, False, 0)
+            texts.pack_start(self.make_label("%s · %s" % (ip, self._os_label(os_name)), "ns-peer-detail"), False, False, 0)
+            row.pack_start(texts, True, True, 0)
+            row.pack_end(self.make_label(T("LAN"), "ns-badge", start=False), False, False, 0)
+            button.add(row)
+            button.connect("clicked", self._select_netsend_peer, target, name)
+            self.ns_peers_box.pack_start(button, False, False, 0)
+        self.ns_peers_box.show_all()
+
+    def _format_speed(self, speed):
+        try:
+            speed = float(speed or 0)
+        except Exception:
+            speed = 0.0
+        if speed < 1024:
+            return "%d B/s" % int(speed)
+        if speed < 1024 * 1024:
+            return "%.0f KB/s" % (speed / 1024.0)
+        return "%.1f MB/s" % (speed / (1024.0 * 1024.0))
+
+    def _format_size(self, size):
+        try:
+            size = float(size or 0)
+        except Exception:
+            size = 0.0
+        if size < 1024:
+            return "%d B" % int(size)
+        if size < 1024 * 1024:
+            return "%.1f KB" % (size / 1024.0)
+        if size < 1024 * 1024 * 1024:
+            return "%.1f MB" % (size / (1024.0 * 1024.0))
+        return "%.2f GB" % (size / (1024.0 * 1024.0 * 1024.0))
+
+    def _format_pin(self, pin):
+        pin = str(pin or "")
+        return (pin[:3] + " " + pin[3:]) if len(pin) == 6 else pin
+
+    def _make_pin_block(self, parent, pin):
+        parent.pack_start(self.make_label(T("Security code"), "ns-pin-label"), False, False, 0)
+        pin_label = self.make_label(self._format_pin(pin), "ns-pin", start=False)
+        pin_label.set_halign(Gtk.Align.FILL)
+        parent.pack_start(pin_label, False, False, 0)
+
+    def _render_netsend_transfers(self, status):
+        outgoing = status.get("outgoing") if isinstance(status, dict) else None
+        incoming = status.get("incoming") if isinstance(status, dict) else None
+        if not isinstance(outgoing, dict):
+            outgoing = None
+        if not isinstance(incoming, dict):
+            incoming = None
+        show_incoming = incoming is not None and incoming.get("state") != "waiting_accept"
+        sig = None
+        if outgoing is not None:
+            sig = ("out", outgoing.get("id"), outgoing.get("state"), outgoing.get("kind"), len(str(outgoing.get("text") or "")))
+        if show_incoming:
+            sig = (sig, "in", incoming.get("id"), incoming.get("state"), incoming.get("kind"), str(incoming.get("savedPath") or ""))
+        if sig != self.netsend_last_transfer:
+            self.netsend_last_transfer = sig
+            self.netsend_out_bar = None
+            self.netsend_out_text = None
+            self.netsend_in_bar = None
+            self.netsend_in_text = None
+            self._clear_box(self.ns_transfer_box)
+            if outgoing is not None:
+                self.ns_transfer_box.pack_start(self._build_outgoing_card(outgoing), False, False, 0)
+            if show_incoming and incoming is not None:
+                self.ns_transfer_box.pack_start(self._build_incoming_card(incoming), False, False, 0)
+            self.ns_transfer_box.show_all()
+        if outgoing is not None and self.netsend_out_bar is not None:
+            try:
+                self.netsend_out_bar.set_fraction(max(0.0, min(1.0, float(outgoing.get("percent") or 0) / 100.0)))
+                self.netsend_out_text.set_text("%d%%  ·  %s" % (int(float(outgoing.get("percent") or 0)), self._format_speed(outgoing.get("speedBps"))))
+            except Exception:
+                pass
+        if incoming is not None and self.netsend_in_bar is not None:
+            try:
+                self.netsend_in_bar.set_fraction(max(0.0, min(1.0, float(incoming.get("percent") or 0) / 100.0)))
+                self.netsend_in_text.set_text("%d%%  ·  %s" % (int(float(incoming.get("percent") or 0)), self._format_speed(incoming.get("speedBps"))))
+            except Exception:
+                pass
+
+    def _card_with_title(self, title):
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=7)
+        card.get_style_context().add_class("card")
+        card.pack_start(self.make_label(title, "card-title"), False, False, 0)
+        return card
+
+    def _add_progress_widgets(self, card, progress_kind):
+        bar = Gtk.ProgressBar()
+        bar.set_show_text(False)
+        card.pack_start(bar, False, False, 0)
+        text_label = self.make_label("0%  ·  0 B/s", "card-text")
+        card.pack_start(text_label, False, False, 0)
+        if progress_kind == "out":
+            self.netsend_out_bar = bar
+            self.netsend_out_text = text_label
+        else:
+            self.netsend_in_bar = bar
+            self.netsend_in_text = text_label
+
+    def _make_cancel_button(self, card):
+        button = Gtk.Button(label=T("Cancel"))
+        button.get_style_context().add_class("secondary-button")
+        button.set_relief(Gtk.ReliefStyle.NONE)
+        button.connect("clicked", lambda *_: self.netsend_rpc_async("/netsend/cancel", {}, callback=lambda _r: self.netsend_schedule_tick(80)))
+        card.pack_start(button, False, False, 0)
+
+    def _make_dismiss_button(self, card):
+        button = Gtk.Button(label=T("Dismiss"))
+        button.get_style_context().add_class("link-button")
+        button.set_relief(Gtk.ReliefStyle.NONE)
+        button.set_halign(Gtk.Align.START)
+        button.connect("clicked", lambda *_: self.netsend_rpc_async("/netsend/clear", {}, callback=lambda _r: self.netsend_schedule_tick(80)))
+        card.pack_start(button, False, False, 0)
+
+    def _build_outgoing_card(self, outgoing):
+        kind = str(outgoing.get("kind") or "file")
+        state = str(outgoing.get("state") or "")
+        card = self._card_with_title(T("Text · Link") if kind == "text" else T("File"))
+        title = T("Text · Link") if kind == "text" else str(outgoing.get("fileName") or "")
+        card.pack_start(self.make_label(title, "card-heading", wrap=True, max_chars=44), False, False, 0)
+        card.pack_start(self.make_label(str(outgoing.get("peerName") or ""), "card-text"), False, False, 0)
+        if state == "waiting_accept":
+            self._make_pin_block(card, outgoing.get("pin"))
+            card.pack_start(self.make_label(T("The other device must show this same code."), "card-text", wrap=True, max_chars=44), False, False, 0)
+            card.pack_start(self.make_label(T("Waiting for the other device…"), "card-heading"), False, False, 0)
+            self._make_cancel_button(card)
+        elif state in ("preparing", "connecting"):
+            card.pack_start(self.make_label(T("Preparing…") if state == "preparing" else T("Connecting…"), "card-text"), False, False, 0)
+            self._make_cancel_button(card)
+        elif state == "transferring":
+            self._add_progress_widgets(card, "out")
+            self._make_cancel_button(card)
+        elif state == "done":
+            card.pack_start(self.make_label(T("Sent"), "live-note"), False, False, 0)
+            self._make_dismiss_button(card)
+        else:
+            message = str(outgoing.get("error") or "").strip()
+            if not message:
+                if state == "rejected":
+                    message = T("Declined on the other device")
+                elif state == "timeout":
+                    message = T("Timed out — nothing was transferred")
+                elif state == "cancelled":
+                    message = T("Cancelled")
+                else:
+                    message = T("Transfer failed")
+            card.pack_start(self.make_label(message, "protect-fail", wrap=True, max_chars=44), False, False, 0)
+            self._make_dismiss_button(card)
+        return card
+
+    def _build_incoming_card(self, incoming):
+        kind = str(incoming.get("kind") or "file")
+        state = str(incoming.get("state") or "")
+        card = self._card_with_title(T("Incoming text") if kind == "text" else T("Incoming file"))
+        card.pack_start(self.make_label(str(incoming.get("fromName") or ""), "card-heading"), False, False, 0)
+        if kind != "text" and str(incoming.get("fileName") or "").strip():
+            card.pack_start(
+                self.make_label("%s · %s" % (incoming.get("fileName"), self._format_size(incoming.get("size"))), "card-text"),
+                False,
+                False,
+                0,
+            )
+        if state == "receiving":
+            self._add_progress_widgets(card, "in")
+            self._make_cancel_button(card)
+        elif state == "done":
+            if kind == "text":
+                text = str(incoming.get("text") or "")
+                box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+                box.get_style_context().add_class("card")
+                box.pack_start(self.make_label(text, "card-heading", wrap=True, max_chars=44), False, False, 0)
+                card.pack_start(box, False, False, 0)
+                row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+                copy_button = Gtk.Button(label=T("Copy"))
+                copy_button.get_style_context().add_class("secondary-button")
+                copy_button.set_relief(Gtk.ReliefStyle.NONE)
+                copy_button.connect("clicked", self._copy_netsend_text, text)
+                row.pack_start(copy_button, False, False, 0)
+                safe_url = str(incoming.get("safeUrl") or "")
+                if safe_url.startswith("http://") or safe_url.startswith("https://"):
+                    open_button = Gtk.Button(label=T("Open link"))
+                    open_button.get_style_context().add_class("primary-button")
+                    open_button.set_relief(Gtk.ReliefStyle.NONE)
+                    open_button.connect("clicked", self._open_safe_link, safe_url)
+                    row.pack_start(open_button, False, False, 0)
+                card.pack_start(row, False, False, 0)
+            else:
+                card.pack_start(self.make_label(T("Received"), "live-note"), False, False, 0)
+                saved = str(incoming.get("savedPath") or "")
+                if saved:
+                    card.pack_start(self.make_label(T("Saved to %s") % saved, "card-text", wrap=True, max_chars=48), False, False, 0)
+            self._make_dismiss_button(card)
+        elif state == "error":
+            card.pack_start(
+                self.make_label(str(incoming.get("error") or T("Transfer failed")), "protect-fail", wrap=True, max_chars=44),
+                False,
+                False,
+                0,
+            )
+            self._make_dismiss_button(card)
+        else:
+            card.pack_start(
+                self.make_label(T("Declined") if state == "rejected" else T("Cancelled"), "card-text"),
+                False,
+                False,
+                0,
+            )
+        return card
+
+    def _open_safe_link(self, button=None, url=""):
+        if not (url.startswith("http://") or url.startswith("https://")):
+            return
+        try:
+            Gtk.show_uri_on_window(self, url, time.time())
+        except Exception:
+            try:
+                subprocess.Popen(["xdg-open", url], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except Exception:
+                pass
+
+    # ----- Incoming offer dialog (6-digit PIN, Accept / Reject) ---------------------
+
+    def _handle_netsend_offer(self, status):
+        incoming = status.get("incoming")
+        if not isinstance(incoming, dict) or incoming.get("state") != "waiting_accept":
+            if self.netsend_offer_id:
+                self.close_offer_dialog(False)
+            return
+        offer_id = str(incoming.get("id") or "")
+        if offer_id and offer_id == self.netsend_offer_id and self.netsend_offer_dialog is not None:
+            expires = 0
+            try:
+                expires = int(incoming.get("expiresAt") or 0)
+            except Exception:
+                expires = 0
+            if expires > 0:
+                remaining = max(0, int((expires - time.time() * 1000) / 1000))
+                try:
+                    self.ns_offer_timeout_label.set_text(T("Respond within %d seconds") % remaining)
+                except Exception:
+                    pass
+            return
+        self.open_offer_dialog(incoming)
+
+    def open_offer_dialog(self, incoming):
+        self.close_offer_dialog(False)
+        offer_id = str(incoming.get("id") or "")
+        self.netsend_offer_id = offer_id
+        self.netsend_offer_answering = False
+        kind = str(incoming.get("kind") or "file")
+        dialog = Gtk.Dialog(title="NetSend", transient_for=self, modal=True)
+        dialog.set_default_size(420, -1)
+        dialog.set_resizable(False)
+        area = dialog.get_content_area()
+        area.set_spacing(7)
+        area.set_border_width(20)
+
+        area.pack_start(self.make_label(T("SECURITY CODE"), "ns-pin-label"), False, False, 0)
+        area.pack_start(self.make_label(T("Incoming text") if kind == "text" else T("Incoming file"), "elevation-title"), False, False, 0)
+        area.pack_start(self.make_label(T("%s wants to send") % str(incoming.get("fromName") or ""), "card-text"), False, False, 0)
+        if kind == "text":
+            try:
+                chars = int(incoming.get("chars") or 0)
+            except Exception:
+                chars = 0
+            desc = T("Text · %d characters") % chars
+        else:
+            desc = "%s · %s" % (incoming.get("fileName"), self._format_size(incoming.get("size")))
+        area.pack_start(self.make_label(desc, "card-heading", wrap=True, max_chars=44), False, False, 0)
+
+        pin_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        self._make_pin_block(pin_box, incoming.get("pin"))
+        area.pack_start(pin_box, False, False, 0)
+        area.pack_start(self.make_label(T("Check that the other device shows this same 6-digit code."), "card-text", wrap=True, max_chars=44), False, False, 0)
+        area.pack_start(self.make_label(T("Nothing is received until you accept."), "live-note", wrap=True, max_chars=44), False, False, 0)
+        try:
+            expires = int(incoming.get("expiresAt") or 0)
+        except Exception:
+            expires = 0
+        remaining = max(0, int((expires - time.time() * 1000) / 1000)) if expires > 0 else 60
+        self.ns_offer_timeout_label = self.make_label(T("Respond within %d seconds") % remaining, "card-text")
+        area.pack_start(self.ns_offer_timeout_label, False, False, 0)
+
+        buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        reject = Gtk.Button(label=T("Reject"))
+        reject.get_style_context().add_class("ns-danger")
+        reject.set_relief(Gtk.ReliefStyle.NONE)
+        reject.connect("clicked", lambda *_: self.answer_offer(False))
+        accept = Gtk.Button(label=T("Accept"))
+        accept.get_style_context().add_class("primary-button")
+        accept.set_relief(Gtk.ReliefStyle.NONE)
+        accept.connect("clicked", lambda *_: self.answer_offer(True))
+        buttons.pack_start(reject, True, True, 0)
+        buttons.pack_start(accept, True, True, 0)
+        area.pack_start(buttons, False, False, 0)
+
+        dialog.connect("delete-event", self._offer_delete_event)
+        self.netsend_offer_dialog = dialog
+        dialog.show_all()
+
+    def _offer_delete_event(self, dialog, event):
+        self.answer_offer(False)
+        return True
+
+    def answer_offer(self, accept):
+        if self.netsend_offer_answering:
+            return
+        self.netsend_offer_answering = True
+        self.netsend_offer_id = ""
+        dialog = self.netsend_offer_dialog
+        self.netsend_offer_dialog = None
+        if dialog is not None:
+            try:
+                dialog.destroy()
+            except Exception:
+                pass
+        self.netsend_rpc_async(
+            "/netsend/respond",
+            {"accept": bool(accept)},
+            callback=lambda _r: self.netsend_schedule_tick(80),
+        )
+
+    def close_offer_dialog(self, respond=False):
+        dialog = self.netsend_offer_dialog
+        had_offer = bool(self.netsend_offer_id)
+        self.netsend_offer_dialog = None
+        self.netsend_offer_id = ""
+        if dialog is not None:
+            try:
+                dialog.destroy()
+            except Exception:
+                pass
+        if respond and had_offer and not self.netsend_offer_answering:
+            self.netsend_offer_answering = True
+            self.netsend_rpc_async("/netsend/respond", {"accept": False})
+
+    # ----- Daily email breach watch banner (#13) ------------------------------------
+
+    def build_breach_banner(self):
+        banner = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        banner.get_style_context().add_class("breach-banner")
+        banner.set_halign(Gtk.Align.CENTER)
+        banner.set_valign(Gtk.Align.START)
+        banner.set_margin_top(14)
+        banner.set_margin_start(16)
+        banner.set_margin_end(16)
+        text_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        self.breach_banner_title = self.make_label(T("New breach found"), "breach-banner-title")
+        self.breach_banner_text = self.make_label("", "breach-banner-text", wrap=True, max_chars=46)
+        text_box.pack_start(self.breach_banner_title, False, False, 0)
+        text_box.pack_start(self.breach_banner_text, False, False, 0)
+        banner.pack_start(text_box, True, True, 0)
+        dismiss = Gtk.Button(label=T("Dismiss"))
+        dismiss.get_style_context().add_class("secondary-button")
+        dismiss.set_relief(Gtk.ReliefStyle.NONE)
+        dismiss.set_valign(Gtk.Align.CENTER)
+        dismiss.connect("clicked", self.on_breach_banner_dismiss)
+        banner.pack_end(dismiss, False, False, 0)
+        return banner
+
+    def breach_watch_start_check(self):
+        if self.shutting_down:
+            return False
+        self.start_netsend_daemon()
+        self.netsend_rpc_async("/breach-watch/check", {}, callback=self._breach_check_done, timeout=28)
+        return False
+
+    def _breach_check_done(self, result):
+        if isinstance(result, dict) and result.get("alert"):
+            self.breach_watch_poll_now()
+        return False
+
+    def breach_watch_poll_now(self):
+        self.netsend_rpc_async("/breach-watch/status", None, callback=self._breach_status_done, timeout=4)
+
+    def breach_watch_poll(self):
+        if self.shutting_down:
+            return False
+        if self.netsend_port and self.netsend_token and not self.breach_poll_busy:
+            self.breach_poll_busy = True
+            self.netsend_rpc_async("/breach-watch/status", None, callback=self._breach_status_done, timeout=4)
+        return True
+
+    def _breach_status_done(self, status):
+        self.breach_poll_busy = False
+        if not hasattr(self, "breach_banner"):
+            return False
+        alert = status.get("alert") if isinstance(status, dict) else None
+        email = str(status.get("email") or "") if isinstance(status, dict) else ""
+        if not isinstance(alert, dict) or not email:
+            self.breach_banner.hide()
+            return False
+        try:
+            at = int(alert.get("at") or 0)
+            found = int(alert.get("found") or 0)
+            previous = int(alert.get("previous") or 0)
+            added = int(alert.get("newCount") or max(0, found - previous))
+        except Exception:
+            at, found, previous, added = 0, 0, 0, 0
+        self.breach_banner_title.set_text(T("New breach found"))
+        self.breach_banner_text.set_text(T("%s: %d → %d breaches (+%d)") % (email, previous, found, added))
+        self.breach_banner.show_all()
+        if at and at != self.breach_notified_at:
+            self.breach_notified_at = at
+            try:
+                subprocess.Popen(
+                    ["notify-send", T("New breach found"), T("%s: %d → %d breaches (+%d)") % (email, previous, found, added)],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                )
+            except Exception:
+                pass
+        return False
+
+    def on_breach_banner_dismiss(self, button=None):
+        try:
+            self.breach_banner.hide()
+        except Exception:
+            pass
+        self.netsend_rpc_async("/breach-watch/ack", {}, callback=lambda _r: False)
+
     def open_email_breach_dialog(self, button=None):
+        self.start_netsend_daemon()
         dialog = Gtk.Dialog(title=T("Email breach check"), transient_for=self, modal=True)
-        dialog.set_default_size(460, -1)
+        dialog.set_default_size(470, -1)
         dialog.add_button(T("Close"), Gtk.ResponseType.CLOSE)
         area = dialog.get_content_area()
         area.set_spacing(8)
@@ -3747,17 +4926,64 @@ class NetModeWindow(Gtk.Window):
             0,
         )
 
+        # Email input row: [등록] saves the email for daily monitoring. Once
+        # registered, this row is replaced in place by the registered email
+        # text and a red [해제] button.
         input_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         entry = Gtk.Entry()
         entry.get_style_context().add_class("field")
         entry.set_placeholder_text("you@example.com")
         entry.set_input_purpose(Gtk.InputPurpose.EMAIL)
         input_row.pack_start(entry, True, True, 0)
-        check_button = Gtk.Button(label=T("Check"))
-        check_button.get_style_context().add_class("primary-button")
-        check_button.set_relief(Gtk.ReliefStyle.NONE)
-        input_row.pack_end(check_button, False, False, 0)
+        register_button = Gtk.Button(label=T("Register"))
+        register_button.get_style_context().add_class("primary-button")
+        register_button.set_relief(Gtk.ReliefStyle.NONE)
+        input_row.pack_end(register_button, False, False, 0)
         area.pack_start(input_row, False, False, 0)
+
+        registered_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        registered_label = self.make_label("", "card-heading", wrap=True, max_chars=42)
+        registered_row.pack_start(registered_label, True, True, 0)
+        remove_button = Gtk.Button(label=T("Remove"))
+        remove_button.get_style_context().add_class("ns-danger")
+        remove_button.set_relief(Gtk.ReliefStyle.NONE)
+        registered_row.pack_end(remove_button, False, False, 0)
+        area.pack_start(registered_row, False, False, 0)
+        registered_row.set_no_show_all(True)
+
+        manual_button = Gtk.Button(label=T("Check now"))
+        manual_button.get_style_context().add_class("secondary-button")
+        manual_button.set_relief(Gtk.ReliefStyle.NONE)
+        area.pack_start(manual_button, False, False, 0)
+
+        # Daily automatic alert card (#13)
+        watch_card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        watch_card.get_style_context().add_class("card")
+        watch_header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        watch_header.pack_start(self.make_label(T("Daily automatic alert"), "card-heading"), True, True, 0)
+        watch_switch = Gtk.Switch()
+        watch_switch.set_valign(Gtk.Align.CENTER)
+        watch_header.pack_end(watch_switch, False, False, 0)
+        watch_card.pack_start(watch_header, False, False, 0)
+        watch_status = self.make_label("", "card-text", wrap=True, max_chars=52)
+        watch_card.pack_start(watch_status, False, False, 0)
+        watch_alert_label = self.make_label("", "protect-fail", wrap=True, max_chars=52)
+        watch_alert_box = Gtk.EventBox()
+        watch_alert_box.add(watch_alert_label)
+        watch_alert_box.set_no_show_all(True)
+        watch_card.pack_start(watch_alert_box, False, False, 0)
+        watch_card.pack_start(
+            self.make_label(
+                T("Checks once every 24 hours and alerts only when new breaches appear. Only a SHA-256 hash is sent to LeakCheck."),
+                "card-text",
+                wrap=True,
+                max_chars=52,
+            ),
+            False,
+            False,
+            0,
+        )
+        area.pack_start(watch_card, False, False, 0)
 
         area.pack_start(
             self.make_label(
@@ -3792,6 +5018,7 @@ class NetModeWindow(Gtk.Window):
         area.pack_start(link, False, False, 0)
 
         state = {"busy": False, "alive": True}
+        watch = {"registered": False, "email": "", "enabled": False, "updating": False, "pending": False}
 
         def clear_box():
             for child in list(result_box.get_children()):
@@ -3885,7 +5112,7 @@ class NetModeWindow(Gtk.Window):
             state["busy"] = False
             if not state["alive"]:
                 return False
-            check_button.set_sensitive(True)
+            manual_button.set_sensitive(True)
             entry.set_sensitive(True)
             render(result)
             return False
@@ -3894,12 +5121,12 @@ class NetModeWindow(Gtk.Window):
             if state["busy"]:
                 return
             state["busy"] = True
-            check_button.set_sensitive(False)
+            manual_button.set_sensitive(False)
             entry.set_sensitive(False)
             clear_box()
             scrolled.hide()
             show_status(T("Checking LeakCheck…"))
-            email = entry.get_text()
+            email = watch["email"] if watch["registered"] else entry.get_text()
 
             def worker():
                 result = self.run_email_breach_cli(email)
@@ -3907,11 +5134,127 @@ class NetModeWindow(Gtk.Window):
 
             threading.Thread(target=worker, daemon=True).start()
 
-        check_button.connect("clicked", start_check)
+        def format_time(millis):
+            try:
+                return time.strftime("%Y-%m-%d %H:%M", time.localtime(int(millis) / 1000.0))
+            except Exception:
+                return "-"
+
+        def apply_watch(status):
+            if not state["alive"]:
+                return False
+            if not isinstance(status, dict):
+                return False
+            registered = bool(status.get("registered")) and bool(str(status.get("email") or "").strip())
+            watch["registered"] = registered
+            watch["email"] = str(status.get("email") or "") if registered else ""
+            watch["enabled"] = bool(status.get("enabled")) and registered
+            watch["pending"] = watch["enabled"]
+            if registered:
+                input_row.hide()
+                registered_label.set_text(watch["email"])
+                registered_row.show_all()
+            else:
+                registered_row.hide()
+                input_row.show_all()
+            watch["updating"] = True
+            watch_switch.set_active(watch["enabled"])
+            watch["updating"] = False
+            if not registered:
+                watch_alert_box.hide()
+                watch_status.set_text(
+                    T("Type an email and tap Register to monitor it daily.")
+                    if watch["pending"]
+                    else T("Checks once every 24 hours and alerts only when new breaches appear. Only a SHA-256 hash is sent to LeakCheck.")
+                )
+                return False
+            last_checked = int(status.get("lastChecked") or 0)
+            last_found = int(status.get("lastFound") or 0)
+            if last_checked > 0:
+                status_text = T("Last checked: %s · %d breaches") % (format_time(last_checked), last_found)
+            else:
+                status_text = T("Not checked yet")
+            next_at = int(status.get("nextCheckAt") or 0)
+            if watch["enabled"] and next_at > 0:
+                status_text += " · " + T("Next check: %s") % format_time(next_at)
+            watch_status.set_text(status_text)
+            alert = status.get("alert")
+            if isinstance(alert, dict):
+                found = int(alert.get("found") or 0)
+                previous = int(alert.get("previous") or 0)
+                added = int(alert.get("newCount") or max(0, found - previous))
+                watch_alert_label.set_text(
+                    T("New breach found")
+                    + "\n"
+                    + T("%s: %d → %d breaches (+%d)") % (watch["email"], previous, found, added)
+                    + "\n"
+                    + T("Dismiss")
+                )
+                watch_alert_box.show_all()
+            else:
+                watch_alert_box.hide()
+            return False
+
+        def watch_rpc(path, payload, timeout=6):
+            def worker():
+                result = self.netsend_request(path, payload, timeout=timeout)
+                GLib.idle_add(apply_watch, result)
+
+            threading.Thread(target=worker, daemon=True).start()
+
+        def refresh_watch():
+            self.start_netsend_daemon()
+
+            def worker():
+                result = None
+                for _ in range(30):
+                    result = self.netsend_request("/breach-watch/status", None, timeout=2)
+                    if isinstance(result, dict):
+                        break
+                    time.sleep(0.15)
+                GLib.idle_add(apply_watch, result)
+
+            threading.Thread(target=worker, daemon=True).start()
+            return False
+
+        def on_register(*_args):
+            email = entry.get_text().strip()
+            if not email:
+                show_status(T("Enter an email address first."), True)
+                return
+            show_status(T("Register") + "…")
+            watch_rpc("/breach-watch/register", {"email": email, "enabled": bool(watch["pending"] or watch_switch.get_active())})
+
+        def on_remove(*_args):
+            entry.set_text("")
+            watch_rpc("/breach-watch/remove", {})
+
+        def on_switch(sw, _pspec):
+            if watch["updating"]:
+                return
+            enabled = sw.get_active()
+            if watch["registered"]:
+                watch_rpc("/breach-watch/enabled", {"enabled": enabled})
+            else:
+                watch["pending"] = enabled
+
+        def on_alert_click(*_args):
+            watch_rpc("/breach-watch/ack", {})
+
+        manual_button.connect("clicked", start_check)
         entry.connect("activate", start_check)
+        register_button.connect("clicked", on_register)
+        remove_button.connect("clicked", on_remove)
+        watch_switch.connect("notify::active", on_switch)
+        watch_alert_box.connect("button-press-event", lambda *_: (on_alert_click(), True)[1])
+        watch_alert_box.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
         dialog.connect("destroy", lambda *_: state.__setitem__("alive", False))
         dialog.show_all()
+        registered_row.hide()
+        watch_alert_box.hide()
         scrolled.hide()
+        status_label.hide()
+        GLib.timeout_add(60, refresh_watch)
         dialog.run()
         state["alive"] = False
         dialog.destroy()
@@ -4853,6 +6196,10 @@ class NetModeWindow(Gtk.Window):
             pass
         try:
             self.stop_core()
+        except Exception:
+            pass
+        try:
+            self.stop_netsend_daemon()
         except Exception:
             pass
         try:

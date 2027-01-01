@@ -10,7 +10,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-VERSION="${NETMODE_VERSION:-0.5.9}"
+VERSION="${NETMODE_VERSION:-0.6.0}"
 DIST="$ROOT/linux/dist"
 WORK="$DIST/work"
 
