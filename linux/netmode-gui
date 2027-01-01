@@ -31,19 +31,33 @@ try:
     gi.require_version("Gdk", "3.0")
     from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango
 
+    try:
+        gi.require_version("PangoCairo", "1.0")
+        from gi.repository import PangoCairo
+    except Exception:
+        # Minimal images without gir1.2-pangocairo-1.0: the Connect button
+        # label is skipped instead of falling back to Cairo's toy text API.
+        PangoCairo = None
+
     import cairo
 except Exception:
     sys.stderr.write(
         "NetMode GUI needs the GTK 3 desktop libraries (python3-gi, python3-gi-cairo,\n"
         "gir1.2-gtk-3.0, python3-cairo). On Debian/Ubuntu install them with:\n"
-        "  sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-cairo\n"
+        "  sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-cairo gir1.2-pangocairo-1.0 fonts-noto-cjk\n"
         "In a terminal you can always use the netmode CLI instead:\n"
         "  netmode --mode doh --listen 127.0.0.1:8080\n"
     )
     sys.exit(1)
 
 APP_NAME = "NetMode"
-CURRENT_VERSION = "v0.5.8"
+CURRENT_VERSION = "v0.5.9"
+
+# Same font stack as the GTK CSS below. The first installed family wins and
+# Pango falls back per glyph, so Korean/Japanese text uses fonts-noto-cjk when
+# the desktop has no CJK font of its own.
+UI_FONT_CSS = '"Noto Sans CJK KR", "Noto Sans CJK JP", "NanumGothic", "DejaVu Sans", sans-serif'
+UI_FONT_PANGO = "Noto Sans CJK KR, Noto Sans CJK JP, NanumGothic, DejaVu Sans, sans-serif"
 DEFAULT_DOH_URL = "https://cloudflare-dns.com/dns-query"
 RELEASES_API = "https://api.github.com/repos/anormal-kim/NetMode/releases/latest"
 RELEASES_PAGE = "https://github.com/anormal-kim/NetMode/releases"
@@ -1211,7 +1225,9 @@ def cairo_rounded_rect(cr, x, y, width, height, radius):
 
 def build_css(palette):
     colors = dict((key, css_rgba(value)) for key, value in palette.items())
+    colors["ui_font"] = UI_FONT_CSS
     return """
+* { font-family: %(ui_font)s; }
 button { background-image: none; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; }
 button:focus { outline-style: none; }
 entry { background-image: none; box-shadow: none; text-shadow: none; }
@@ -1734,12 +1750,23 @@ class ConnectButton(Gtk.DrawingArea):
             label = T("Connect")
             label_color = palette["connect_label_idle"]
         size = radius * (0.165 if self.phase == "connecting" else 0.205)
-        cr.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
-        cr.set_font_size(size)
-        extents = cr.text_extents(label)
-        cr.set_source_rgba(*cairo_rgba(label_color))
-        cr.move_to(cx - extents.x_advance / 2.0, cy + radius * 0.60)
-        cr.show_text(label)
+        # Draw the label with PangoCairo instead of Cairo's toy text API.
+        # The toy API cannot fall back to a CJK font, so the Korean/Japanese
+        # label came out as hex tofu boxes.
+        # The baseline stays at cy + radius * 0.60 like before.
+        if PangoCairo is not None:
+            layout = PangoCairo.create_layout(cr)
+            description = Pango.FontDescription()
+            description.set_family(UI_FONT_PANGO)
+            description.set_weight(Pango.Weight.BOLD)
+            description.set_absolute_size(size * Pango.SCALE)
+            layout.set_font_description(description)
+            layout.set_text(label, -1)
+            _ink, logical = layout.get_pixel_extents()
+            baseline = layout.get_baseline() / float(Pango.SCALE)
+            cr.set_source_rgba(*cairo_rgba(label_color))
+            cr.move_to(cx - logical.width / 2.0, cy + radius * 0.60 - baseline)
+            PangoCairo.show_layout(cr, layout)
         return False
 
 
@@ -2481,7 +2508,7 @@ class NetModeWindow(Gtk.Window):
         check_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         check_text = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
         check_text.pack_start(self.make_label(T("GitHub release check"), "card-heading"), False, False, 0)
-        self.update_status_label = self.make_label(self.localized_update_status(), "card-text", wrap=True, max_chars=30)
+        self.update_status_label = self.make_label(self.update_status, "card-text", wrap=True, max_chars=30)
         check_text.pack_start(self.update_status_label, False, False, 0)
         check_row.pack_start(check_text, True, True, 0)
         check_button = Gtk.Button(label=T("Check for updates"))
