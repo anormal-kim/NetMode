@@ -681,12 +681,9 @@ func TestNetSendDiscoveryUDPBeaconLoopback(t *testing.T) {
 	// Self beacon must be ignored too.
 	selfPacket, _ := EncodeNetSendBeacon(self)
 	_, _ = conn.Write(selfPacket)
+	// The socket is already bound when startNetSendDiscovery returns, so the
+	// kernel queues these datagrams until readLoop reads them.
 	_, _ = conn.Write(other)
-	// Resend once in case the first datagram arrived before readLoop was ready.
-	go func() {
-		time.Sleep(150 * time.Millisecond)
-		_, _ = conn.Write(other)
-	}()
 
 	select {
 	case peer := <-peers:
@@ -702,11 +699,18 @@ func TestNetSendDiscoveryUDPBeaconLoopback(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("did not receive the loopback discovery beacon")
 	}
-	// Wait a moment to ensure the garbage and self packets never surface.
-	select {
-	case bad := <-peers:
-		t.Fatalf("malformed or self beacon was accepted as peer: %+v", bad)
-	case <-time.After(150 * time.Millisecond):
+	// Wait a moment to ensure the garbage and self packets never surface as
+	// spurious peers (only the valid "Phone" beacon may appear).
+	deadline := time.After(200 * time.Millisecond)
+	for {
+		select {
+		case peer := <-peers:
+			if peer.Name != "Phone" || peer.InstanceID != "other-instance" {
+				t.Fatalf("malformed or self beacon was accepted as peer: %+v", peer)
+			}
+		case <-deadline:
+			return
+		}
 	}
 }
 
