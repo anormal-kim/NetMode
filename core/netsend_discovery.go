@@ -46,11 +46,10 @@ func startNetSendDiscovery(port int, self NetSendBeacon, protect func(int) bool,
 					sockErr = errProtectRejected
 					return
 				}
-				if e := syscall.SetsockoptInt(int(fd), syscall.SOL_SOCKET, syscall.SO_REUSEADDR, 1); e != nil {
+				if e := netSendSetSockopts(fd); e != nil {
 					sockErr = e
 					return
 				}
-				_ = syscall.SetsockoptInt(int(fd), syscall.SOL_SOCKET, syscall.SO_BROADCAST, 1)
 			}); err != nil {
 				return err
 			}

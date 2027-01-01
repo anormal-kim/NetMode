@@ -220,11 +220,11 @@ class NetSendBluetooth(private val context: Context, private val onChanged: () -
             .setTimeout(0)
             .build()
         val callback = object : AdvertiseCallback() {
-            override fun onAdvertiseStarted() {
+            override fun onStartSuccess(settingsInEffect: AdvertiseSettings?) {
                 advertising = true
             }
 
-            override fun onAdvertiseFailed(errorCode: Int) {
+            override fun onStartFailure(errorCode: Int) {
                 advertising = false
                 lastError = "advertise_failed_$errorCode"
             }

@@ -1262,7 +1262,7 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
     }
 
     /** Best-effort haptic feedback for primary actions. */
-    private fun haptic(view: View, strong: Boolean = false) {
+    fun haptic(view: View, strong: Boolean = false) {
         try {
             val constant = if (strong && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 HapticFeedbackConstants.CONFIRM
