@@ -1,10 +1,10 @@
 # Third-Party Notices
 
-NetMode (v0.5.9) is distributed under the MIT License (see `LICENSE`). This
+NetMode (v0.6.0) is distributed under the MIT License (see `LICENSE`). This
 file lists every third-party component that is linked into, bundled with, or
 served by NetMode, together with its license and attribution.
 
-## License audit summary (v0.5.9)
+## License audit summary (v0.6.0)
 
 **No GPL, AGPL, LGPL, or non-commercial (NC) licensed code is linked into or
 bundled with any NetMode binary or package.**
