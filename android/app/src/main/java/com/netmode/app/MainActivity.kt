@@ -1,6 +1,7 @@
 package com.netmode.app
 
 import android.Manifest
+import android.app.Dialog
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -9,6 +10,9 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.RenderEffect
 import android.graphics.Shader
+import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.net.VpnService
 import android.os.Build
@@ -18,20 +22,22 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.ViewGroup
+import android.view.Window
 import android.view.animation.DecelerateInterpolator
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.PopupMenu
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.widget.SwitchCompat
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
@@ -46,6 +52,7 @@ import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.Proxy
 import java.net.URL
+import java.text.NumberFormat
 import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -846,16 +853,64 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
             NetModeConfig.MODE_SPLIT to getString(R.string.mode_split_option),
             NetModeConfig.MODE_ECH to getString(R.string.mode_ech_option)
         )
-        val popup = PopupMenu(this, modePill)
-        for ((index, entry) in modes.withIndex()) {
-            val title = if (entry.first == config.mode) "✓ ${entry.second}" else entry.second
-            popup.menu.add(0, index, index, title)
+        // Custom themed list instead of PopupMenu so dark mode never shows a
+        // bright white system popup.
+        val dialog = Dialog(this)
+        val root = FrameLayout(this).apply {
+            setPadding(dp(20), dp(20), dp(20), dp(20))
         }
-        popup.setOnMenuItemClickListener { item ->
-            applyMode(modes[item.itemId].first)
-            true
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.bg_dialog)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
         }
-        popup.show()
+        root.addView(
+            card,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+        for ((mode, label) in modes) {
+            val selected = mode == NetModeConfig.normalizeMode(config.mode)
+            val row = TextView(this).apply {
+                text = if (selected) "✓  $label" else label
+                gravity = Gravity.CENTER_VERTICAL
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                setTextColor(getColor(R.color.navy_ink))
+                setTypeface(typeface, if (selected) Typeface.BOLD else Typeface.NORMAL)
+                setPadding(dp(14), dp(13), dp(14), dp(13))
+                isClickable = true
+                isFocusable = true
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(14).toFloat()
+                    if (selected) {
+                        setColor(getColor(R.color.chip_selected))
+                        setStroke(dp(1), getColor(R.color.mint))
+                    }
+                }
+                setOnClickListener {
+                    dialog.dismiss()
+                    applyMode(mode)
+                }
+            }
+            card.addView(
+                row,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = if (mode == modes.first().first) dp(2) else dp(6) }
+            )
+        }
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(root)
+        dialog.setCanceledOnTouchOutside(true)
+        dialog.show()
+        dialog.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setGravity(Gravity.CENTER)
+        }
     }
 
     private fun applyMode(mode: String) {
@@ -1104,14 +1159,13 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
     }
 
     private fun showBatteryPrompt() {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.battery_prompt_title)
-            .setMessage(R.string.battery_prompt_body)
-            .setPositiveButton(R.string.battery_prompt_allow) { _, _ ->
-                requestBatteryExemption()
-            }
-            .setNegativeButton(R.string.action_later, null)
-            .show()
+        showThemedDialog(
+            title = getString(R.string.battery_prompt_title),
+            message = getString(R.string.battery_prompt_body),
+            positiveText = getString(R.string.battery_prompt_allow),
+            onPositive = { requestBatteryExemption() },
+            negativeText = getString(R.string.action_later)
+        )
     }
 
     private fun refreshBlocklistSummary() {
@@ -1138,11 +1192,12 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
             val total = status.optInt("total", 0)
             val source = status.optString("source", "bundled")
             val updatedAt = status.optString("updated_at", "")
+            val totalText = NumberFormat.getIntegerInstance(Locale.US).format(total)
             tvBlocklistUpdateSummary.text = if (source == "updated" && updatedAt.isNotEmpty()) {
                 val day = if (updatedAt.length >= 10) updatedAt.substring(0, 10) else updatedAt
-                getString(R.string.blocklist_update_summary_updated_fmt, day, total)
+                getString(R.string.blocklist_update_summary_updated_fmt, day, totalText)
             } else {
-                getString(R.string.blocklist_update_summary_bundled_fmt, total)
+                getString(R.string.blocklist_update_summary_bundled_fmt, totalText)
             }
         } catch (_: Throwable) {
             tvBlocklistUpdateSummary.text = getString(R.string.blocklist_update_summary_idle)
@@ -1445,20 +1500,20 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
         val added = alert.optInt("newCount", maxOf(0, found - previous))
         val message = getString(R.string.breach_watch_alert_fmt, email, previous, found, added)
         breachAlertShowing = true
-        AlertDialog.Builder(this)
-            .setTitle(R.string.breach_watch_alert_title)
-            .setMessage(message)
-            .setPositiveButton(R.string.breach_watch_dismiss) { _, _ ->
-                breachAlertShowing = false
+        showThemedDialog(
+            title = getString(R.string.breach_watch_alert_title),
+            message = message,
+            positiveText = getString(R.string.breach_watch_dismiss),
+            onPositive = {
                 Thread {
                     try {
                         BreachWatchManager.acknowledge(applicationContext)
                     } catch (_: Throwable) {
                     }
                 }.start()
-            }
-            .setOnCancelListener { breachAlertShowing = false }
-            .show()
+            },
+            onDismiss = { breachAlertShowing = false }
+        )
     }
 
     private fun hideKeyboard() {
@@ -1597,12 +1652,13 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
     }
 
     private fun showBypassReconnectPrompt() {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.bypass_reconnect_title)
-            .setMessage(R.string.bypass_reconnect_message)
-            .setPositiveButton(R.string.bypass_action_reconnect) { _, _ -> startVpnService() }
-            .setNegativeButton(R.string.action_later, null)
-            .show()
+        showThemedDialog(
+            title = getString(R.string.bypass_reconnect_title),
+            message = getString(R.string.bypass_reconnect_message),
+            positiveText = getString(R.string.bypass_action_reconnect),
+            onPositive = { startVpnService() },
+            negativeText = getString(R.string.action_later)
+        )
     }
 
     // ---------------------------------------------------------------------
@@ -1735,16 +1791,17 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
                 autoUpdatePromptShown = true
                 val latest = result.latestVersion ?: ""
                 val url = result.releaseUrl
-                AlertDialog.Builder(this)
-                    .setTitle(R.string.update_dialog_title)
-                    .setMessage(getString(R.string.update_dialog_message_fmt, latest))
-                    .setPositiveButton(R.string.action_update) { _, _ ->
+                showThemedDialog(
+                    title = getString(R.string.update_dialog_title),
+                    message = getString(R.string.update_dialog_message_fmt, latest),
+                    positiveText = getString(R.string.action_update),
+                    onPositive = {
                         if (url != null && UpdateChecker.isAllowedReleaseUrl(url)) {
                             openUrl(url)
                         }
-                    }
-                    .setNegativeButton(R.string.action_later, null)
-                    .show()
+                    },
+                    negativeText = getString(R.string.action_later)
+                )
             }
         }, AUTO_UPDATE_DELAY_MS)
     }
@@ -1763,23 +1820,24 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
             if (result.updateAvailable) {
                 tvUpdateStatus.text = getString(R.string.update_available_fmt, latest)
                 val url = result.releaseUrl
-                AlertDialog.Builder(this)
-                    .setTitle(R.string.update_dialog_title)
-                    .setMessage(getString(R.string.update_dialog_message_fmt, latest))
-                    .setPositiveButton(R.string.action_open_download) { _, _ ->
+                showThemedDialog(
+                    title = getString(R.string.update_dialog_title),
+                    message = getString(R.string.update_dialog_message_fmt, latest),
+                    positiveText = getString(R.string.action_open_download),
+                    onPositive = {
                         if (url != null && UpdateChecker.isAllowedReleaseUrl(url)) {
                             openUrl(url)
                         }
-                    }
-                    .setNegativeButton(R.string.action_later, null)
-                    .show()
+                    },
+                    negativeText = getString(R.string.action_later)
+                )
             } else {
                 tvUpdateStatus.text = getString(R.string.update_up_to_date_fmt, latest)
-                AlertDialog.Builder(this)
-                    .setTitle(R.string.update_up_to_date_title)
-                    .setMessage(getString(R.string.update_up_to_date_message_fmt, latest.removePrefix("v")))
-                    .setPositiveButton(R.string.action_ok, null)
-                    .show()
+                showThemedDialog(
+                    title = getString(R.string.update_up_to_date_title),
+                    message = getString(R.string.update_up_to_date_message_fmt, latest.removePrefix("v")),
+                    positiveText = getString(R.string.action_ok)
+                )
             }
         }
     }
@@ -1794,6 +1852,101 @@ class MainActivity : AppCompatActivity(), NetModeState.Listener {
 
     private fun showToast(message: String) {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+    /**
+     * Themed replacement for AlertDialog (which stayed bright white in dark
+     * mode because the app theme is a Light theme with night color resources).
+     */
+    private fun showThemedDialog(
+        title: String,
+        message: String,
+        positiveText: String,
+        onPositive: (() -> Unit)? = null,
+        negativeText: String? = null,
+        onDismiss: (() -> Unit)? = null
+    ) {
+        val dialog = Dialog(this)
+        val root = FrameLayout(this).apply {
+            setPadding(dp(20), dp(20), dp(20), dp(20))
+        }
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.bg_dialog)
+            setPadding(dp(18), dp(18), dp(18), dp(14))
+        }
+        root.addView(
+            card,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+        card.addView(TextView(this).apply {
+            text = title
+            setTextColor(getColor(R.color.navy_ink))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            setTypeface(typeface, Typeface.BOLD)
+        })
+        card.addView(TextView(this).apply {
+            text = message
+            setTextColor(getColor(R.color.slate))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setLineSpacing(0f, 1.15f)
+            setPadding(0, dp(8), 0, 0)
+        })
+        val buttons = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(16), 0, 0)
+        }
+        fun actionButton(text: String, primary: Boolean, onClick: (() -> Unit)?): TextView =
+            TextView(this).apply {
+                this.text = text
+                gravity = Gravity.CENTER
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f)
+                setTypeface(typeface, Typeface.BOLD)
+                setTextColor(getColor(if (primary) R.color.cta_text else R.color.navy_ink))
+                setBackgroundResource(if (primary) R.drawable.bg_navy_button else R.drawable.bg_secondary_button)
+                isClickable = true
+                isFocusable = true
+                setPadding(dp(10), dp(10), dp(10), dp(10))
+                setOnClickListener {
+                    dialog.dismiss()
+                    onClick?.invoke()
+                }
+            }
+        if (negativeText != null) {
+            buttons.addView(
+                actionButton(negativeText, primary = false, onClick = null),
+                LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(5) }
+            )
+            buttons.addView(
+                actionButton(positiveText, primary = true, onClick = onPositive),
+                LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginStart = dp(5) }
+            )
+        } else {
+            buttons.addView(
+                actionButton(positiveText, primary = true, onClick = onPositive),
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    dp(46)
+                )
+            )
+        }
+        card.addView(buttons)
+
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(root)
+        dialog.setCanceledOnTouchOutside(true)
+        dialog.setOnDismissListener { onDismiss?.invoke() }
+        dialog.show()
+        dialog.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setGravity(Gravity.CENTER)
+        }
     }
 
     companion object {

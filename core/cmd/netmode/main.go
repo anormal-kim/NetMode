@@ -24,7 +24,7 @@ import (
 	"github.com/anormal-kim/NetMode/core"
 )
 
-const usageText = `NetMode v0.6.0 - mode-selectable network utility (local HTTP CONNECT proxy / full-device TUN tunnel / NetSend)
+const usageText = `NetMode v0.6.1 - mode-selectable network utility (local HTTP CONNECT proxy / full-device TUN tunnel / NetSend)
 
 On Windows, NetMode.exe (the desktop app) launches this proxy engine automatically.
 Run netmode from a console to use the proxy directly with the options below.

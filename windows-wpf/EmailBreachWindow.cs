@@ -243,7 +243,7 @@ public sealed class EmailBreachWindow : Window
             Margin = new Thickness(0, 10, 0, 0),
             Child = new TextBlock
             {
-                Text = Localization.T("Your email is hashed locally (SHA-256) before lookup and is never sent in plain text or saved."),
+                Text = Localization.T("Your email is hashed locally (SHA-256) before lookup; only the hash is sent to LeakCheck. If you register it for daily alerts, the address is saved on this device only."),
                 FontSize = 12,
                 FontWeight = FontWeights.Bold,
                 Foreground = ThemeService.Resource("MintNoteTextBrush"),
@@ -519,7 +519,7 @@ public sealed class EmailBreachWindow : Window
         if (!_registered)
         {
             _watchAlertBox.Visibility = Visibility.Collapsed;
-            _watchStatus.Text = Localization.T(_pendingEnabled ? "Type an email and tap Register to monitor it daily." : "Checks once every 24 hours and alerts only when new breaches appear. Only a SHA-256 hash is sent to LeakCheck.");
+            _watchStatus.Text = _pendingEnabled ? Localization.T("Type an email and tap Register to monitor it daily.") : string.Empty;
             return;
         }
         string checkedText = status.LastChecked > 0
@@ -614,7 +614,7 @@ public sealed class EmailBreachWindow : Window
         if (!_registered)
         {
             _pendingEnabled = enabled;
-            _watchStatus.Text = Localization.T(enabled ? "Type an email and tap Register to monitor it daily." : "Checks once every 24 hours and alerts only when new breaches appear. Only a SHA-256 hash is sent to LeakCheck.");
+            _watchStatus.Text = enabled ? Localization.T("Type an email and tap Register to monitor it daily.") : string.Empty;
             return;
         }
         try

@@ -102,7 +102,7 @@ func NetSendStatusJSON() string {
 	return svc.StatusJSON()
 }
 
-// NetSendSend starts sending one file to target ("10.8.0.3" or "ip:port").
+// NetSendSend starts sending one file to target ("192.168.0.10" or "ip:port").
 func NetSendSend(target, path string) string {
 	netSendMu.Lock()
 	svc := netSendSvc

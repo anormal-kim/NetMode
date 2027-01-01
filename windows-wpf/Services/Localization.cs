@@ -271,6 +271,8 @@ public static class Localization
         Add("Full-device tunnel — every app, game and QUIC is covered", "전체 기기 터널 — 모든 앱·게임·QUIC 보호", "フルデバイストンネル — すべてのアプリ・ゲーム・QUICを保護");
         Add("Proxy fallback — only apps that use the proxy are covered", "프록시 대체 — 프록시를 쓰는 앱만 보호", "プロキシ代替 — プロキシ対応アプリのみ保護");
         Add("Not connected — traffic is not protected", "연결 안 됨 — 트래픽이 보호되지 않습니다", "未接続 — 通信は保護されていません");
+        Add("Not connected — SNI protection is off", "연결 안 됨 — SNI 보호가 꺼져 있습니다", "未接続 — SNI保護はオフです");
+        Add("Not connected — ad blocking is off", "연결 안 됨 — 광고 차단이 꺼져 있습니다", "未接続 — 広告ブロックはオフです");
         Add("Re-check", "다시 점검", "再チェック");
 
         // Live stats mini graph (v0.5.5)
@@ -359,9 +361,9 @@ public static class Localization
         Add("See whether this email address appears in known data breaches.",
             "이 이메일 주소가 알려진 데이터 유출에 포함됐는지 확인합니다.",
             "このメールアドレスが既知のデータ漏洩に含まれているか確認します。");
-        Add("Your email is hashed locally (SHA-256) before lookup and is never sent in plain text or saved.",
-            "이메일은 조회 전에 기기에서 SHA-256으로 해시되며, 평문으로 전송하거나 저장하지 않아요.",
-            "メールは照会前に端末内で SHA-256 ハッシュ化され、平文で送信したり保存したりしません。");
+        Add("Your email is hashed locally (SHA-256) before lookup; only the hash is sent to LeakCheck. If you register it for daily alerts, the address is saved on this device only.",
+            "이메일은 조회 전에 기기에서 SHA-256으로 해시되며, LeakCheck에는 해시만 전송돼요. 매일 자동 알림으로 등록하면 표시용 이메일 주소는 이 기기에만 저장돼요.",
+            "メールは照会前に端末内で SHA-256 でハッシュ化され、LeakCheck にはハッシュのみ送信されます。毎日の自動通知に登録すると、表示用のメールアドレスはこの端末にのみ保存されます。");
         Add("Check", "확인", "確認");
         Add("Checking LeakCheck…", "LeakCheck 확인 중…", "LeakCheck を確認中…");
         Add("No breaches found", "유출된 기록이 없어요", "漏洩は見つかりませんでした");
@@ -399,7 +401,7 @@ public static class Localization
         Add("THIS DEVICE", "이 기기", "この端末");
         Add("NEARBY DEVICES", "근처 기기", "近くの端末");
         Add("No devices found yet", "아직 찾은 기기가 없어요", "まだ端末が見つかりません");
-        Add("Connect both devices to the same Wi-Fi, or type a direct IP such as 10.8.0.3 below. Works over WireGuard VPN too.", "두 기기를 같은 Wi-Fi에 연결하거나 아래에 10.8.0.3 같은 직접 IP를 입력하세요. WireGuard VPN에서도 됩니다.", "2台を同じWi-Fiにつなぐか、下に10.8.0.3のような直接IPを入力してください。WireGuard VPNでも使えます。");
+        Add("Connect both devices to the same Wi-Fi, or type a direct IP such as 192.168.0.10 below. Works over WireGuard VPN too.", "두 기기를 같은 Wi-Fi에 연결하거나 아래에 192.168.0.10 같은 직접 IP를 입력하세요. WireGuard VPN에서도 됩니다.", "2台を同じWi-Fiにつなぐか、下に192.168.0.10のような直接IPを入力してください。WireGuard VPNでも使えます。");
         Add("DIRECT IP", "직접 IP", "直接IP");
         Add("File", "파일", "ファイル");
         Add("Text · Link", "글자 · 링크", "テキスト・リンク");

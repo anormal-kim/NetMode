@@ -1,10 +1,10 @@
 # Third-Party Notices
 
-NetMode (v0.6.0) is distributed under the MIT License (see `LICENSE`). This
+NetMode (v0.6.1) is distributed under the MIT License (see `LICENSE`). This
 file lists every third-party component that is linked into, bundled with, or
 served by NetMode, together with its license and attribution.
 
-## License audit summary (v0.6.0)
+## License audit summary (v0.6.1)
 
 **No GPL, AGPL, LGPL, or non-commercial (NC) licensed code is linked into or
 bundled with any NetMode binary or package.**
@@ -111,7 +111,7 @@ the Go standard library (`net/http`) and shows the result in its own UI.
 | Official documentation | <https://docs.leakcheck.io/public-api/lookup> (checked 2026-12-31) |
 | Terms | **Public API** — no authentication required and free to use, including for commercial projects, with the one requirement that a small **"Powered by LeakCheck"** link is displayed |
 | Attribution in NetMode | Every **Email breach check** dialog (Android, Windows WPF, Linux GTK3) shows a clickable **Powered by LeakCheck** link to <https://leakcheck.io> |
-| Privacy | The email address is trimmed, lower-cased and SHA-256 hashed locally; only the 64-character hex hash is sent to the API. The plaintext address is never sent to the API, and neither the email nor its hash is written to disk or logged. |
+| Privacy | The email address is trimmed, lower-cased and SHA-256 hashed locally; only the 64-character hex hash is sent to the API. The plaintext address is never sent to the API, and manual lookups do not write the email or its hash to disk or log them. When the optional daily breach watch is registered (`[등록]`), the on-device `breachwatch.json` stores the SHA-256 hash and the display email so the watch can re-check it and show which mailbox is monitored; only the hash is ever sent to LeakCheck. |
 
 ### .NET / WPF (Windows app)
 

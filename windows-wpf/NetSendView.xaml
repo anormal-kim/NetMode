@@ -92,7 +92,7 @@
                                        FontWeight="Bold"
                                        Foreground="{DynamicResource NavyInkBrush}" />
                             <TextBlock x:Name="EmptyPeersHint"
-                                       Text="Connect both devices to the same Wi-Fi, or type a direct IP such as 10.8.0.3 below. Works over WireGuard VPN too."
+                                       Text="Connect both devices to the same Wi-Fi, or type a direct IP such as 192.168.0.10 below. Works over WireGuard VPN too."
                                        FontSize="12.5"
                                        Foreground="{DynamicResource MutedBrush}"
                                        TextWrapping="Wrap"
@@ -118,7 +118,7 @@
                                  Style="{StaticResource InputBoxStyle}"
                                  MinHeight="42"
                                  FontSize="14.5"
-                                 ToolTip="10.8.0.3"
+                                 ToolTip="192.168.0.10"
                                  Margin="0,8,0,0" />
 
                         <Grid Margin="0,10,0,0">

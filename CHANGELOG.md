@@ -6,6 +6,45 @@ shared Go core (`core.Version`), the Windows WPF app/installer, the Linux
 `versionCode`). Release notes for every published version are also on the
 [GitHub Releases](https://github.com/anormal-kim/NetMode/releases) page.
 
+## [0.6.1] — 2027-01-01
+
+Real-device QA patch. Android `versionCode 17`, `versionName 0.6.1`; Windows,
+Linux and Go core `0.6.1`. Zero new third-party dependencies.
+
+### Fixed
+- **Protection self-check misreporting while disconnected (Android, Windows,
+  Linux)** — when the VPN/tunnel was not active, SNI protection and ad/tracker
+  blocking still showed PASS (`50 / 100`). While disconnected every check now
+  reports FAIL with a clear "not connected" detail and the score is `0 / 100`,
+  and the Android dialog shows a disconnected notice above the item list.
+- **Android dark-mode white dialogs/popups** — the protection check
+  `AlertDialog` and the ECH mode `PopupMenu` (plus the battery, breach, bypass
+  and update `AlertDialog`s) were bright white in dark mode. They are now
+  themed cards built from the day/night color resources with readable
+  contrast.
+- **Email breach check duplicate text (Android, Windows)** — the daily alert
+  description rendered twice under `매일 자동 알림`. It now renders once and
+  the status line is used only for actual watch status (or the register hint
+  when the switch is turned on before registering).
+- **Outdated LeakCheck storage wording** — the privacy note now says only the
+  SHA-256 hash is sent to LeakCheck, and that registering the daily alert
+  saves the display email on this device only (`breachwatch.json`). Updated on
+  Android, Windows, Linux and in `THIRD_PARTY_NOTICES.md` (manual lookups still
+  write neither the email nor its hash to disk or logs).
+- **NetSend polish** — the `THIS DEVICE` card shows a network-address hint
+  instead of the bare word "Device"; Bluetooth status no longer repeats
+  "Nearby Bluetooth"; Direct IP examples use the generic LAN address
+  `192.168.0.10` instead of a personal WireGuard address (Android, Windows,
+  Linux).
+- **Number formatting** — blocklist domain counts in Advanced options use
+  thousands separators (`200121개 도메인` → `200,121개 도메인`), across
+  platforms.
+- **Themed daily-alert switch** — the Android email breach dialog switch now
+  uses the same accent/muted colors as the Menu switches.
+
+### Changed
+- Bumped version to `0.6.1` (Android `versionCode 17`).
+
 ## [0.6.0] — 2027-01-01
 
 NetSend local transfer + daily email breach watch. Android `versionCode 16`,

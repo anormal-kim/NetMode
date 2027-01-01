@@ -154,9 +154,18 @@ public static class ProtectionCheckService
                 0));
         }
 
-        // 2. SNI protection (Split / ECH) + random split state.
+        // 2. SNI protection (Split / ECH) + random split state. The selected
+        // mode only protects traffic while the engine is actually connected.
         string mode = (input.Mode ?? string.Empty).Trim().ToLowerInvariant();
-        if (mode == ModeSplit)
+        if (!input.Connected)
+        {
+            items.Add(new ProtectionItem(
+                Localization.T("SNI protection (Split / ECH)"),
+                Localization.T("Not connected — SNI protection is off"),
+                ProtectionStatus.Fail,
+                0));
+        }
+        else if (mode == ModeSplit)
         {
             string random = Localization.T(input.RandomSplit ? "on" : "off");
             items.Add(new ProtectionItem(
@@ -182,31 +191,43 @@ public static class ProtectionCheckService
                 0));
         }
 
-        // 3. Ad & tracker blocking: toggle on + embedded blocklist hit.
-        bool adOn = input.Connected && status != null ? status.AdBlock : input.AdBlock;
-        if (!adOn)
+        // 3. Ad & tracker blocking: active only while connected, then toggle on
+        // + embedded blocklist hit.
+        if (!input.Connected)
         {
             items.Add(new ProtectionItem(
                 Localization.T("Ad & tracker blocking"),
-                Localization.T("Turned off"),
+                Localization.T("Not connected — ad blocking is off"),
                 ProtectionStatus.Fail,
                 0));
         }
-        else if (embeddedAdBlockHit)
-        {
-            items.Add(new ProtectionItem(
-                Localization.T("Ad & tracker blocking"),
-                Localization.F("{0} blocked locally", AdProbeDomain),
-                ProtectionStatus.Pass,
-                PointsPerCheck));
-        }
         else
         {
-            items.Add(new ProtectionItem(
-                Localization.T("Ad & tracker blocking"),
-                Localization.F("Blocklist did not match {0}", AdProbeDomain),
-                ProtectionStatus.Warn,
-                0));
+            bool adOn = status != null ? status.AdBlock : input.AdBlock;
+            if (!adOn)
+            {
+                items.Add(new ProtectionItem(
+                    Localization.T("Ad & tracker blocking"),
+                    Localization.T("Turned off"),
+                    ProtectionStatus.Fail,
+                    0));
+            }
+            else if (embeddedAdBlockHit)
+            {
+                items.Add(new ProtectionItem(
+                    Localization.T("Ad & tracker blocking"),
+                    Localization.F("{0} blocked locally", AdProbeDomain),
+                    ProtectionStatus.Pass,
+                    PointsPerCheck));
+            }
+            else
+            {
+                items.Add(new ProtectionItem(
+                    Localization.T("Ad & tracker blocking"),
+                    Localization.F("Blocklist did not match {0}", AdProbeDomain),
+                    ProtectionStatus.Warn,
+                    0));
+            }
         }
 
         // 4. Leak & tunnel scope: honest points by actual protection scope.

@@ -1,18 +1,22 @@
 package com.netmode.app
 
 import android.app.Activity
-import android.content.DialogInterface
+import android.app.Dialog
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Handler
 import android.os.Looper
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
+import android.view.Window
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import androidx.appcompat.app.AlertDialog
+import androidx.core.content.ContextCompat
 import com.netmode.core.mobile.Mobile
 import org.json.JSONObject
 import java.util.concurrent.Executors
@@ -33,7 +37,10 @@ data class ProtectionItem(
 }
 
 /** Result of one protection self-check run. */
-data class ProtectionReport(val items: List<ProtectionItem>) {
+data class ProtectionReport(
+    val items: List<ProtectionItem>,
+    val connected: Boolean = true
+) {
     val score: Int get() = items.sumOf { it.points }
     val maxScore: Int get() = items.sumOf { it.maxPoints }
 }
@@ -45,10 +52,16 @@ data class ProtectionReport(val items: List<ProtectionItem>) {
  *     the active winner and its round-trip time.
  *  2. SNI protection: the active mode is SNI Split or ECH (DoH mode encrypts
  *     DNS only, so it gets no points here), including the random split state.
- *  3. Ad & tracker blocking: the toggle is on and the embedded blocklist
- *     covers a known ad domain. Purely local — no network traffic.
+ *     While disconnected the tunnel is not routing traffic, so this fails.
+ *  3. Ad & tracker blocking: only active while the tunnel is running. While
+ *     disconnected it fails; when connected the toggle must be on and the
+ *     embedded blocklist must cover a known ad domain. Purely local — no
+ *     network traffic.
  *  4. Leak & tunnel scope: full-device tunnel 25, proxy fallback 15,
  *     disconnected 0. Never inflated.
+ *
+ * When disconnected every check fails and the score is 0/100, so an inactive
+ * VPN is never reported as half protected.
  */
 object ProtectionCheck {
     const val AD_PROBE_DOMAIN = "doubleclick.net"
@@ -79,9 +92,17 @@ object ProtectionCheck {
             }
         }
 
-        // 2. SNI protection (Split / ECH) + random split state.
+        // 2. SNI protection (Split / ECH) + random split state. The mode only
+        // protects traffic while the tunnel is actually connected.
         val sniTitle = activity.getString(R.string.protect_item_sni)
-        val sniItem = when (mode) {
+        val sniItem = if (!connected) {
+            ProtectionItem(
+                sniTitle,
+                activity.getString(R.string.protect_sni_disconnected),
+                ProtectionItem.Status.FAIL,
+                0
+            )
+        } else when (mode) {
             NetModeConfig.MODE_SPLIT -> {
                 val random = activity.getString(if (config.randomSplitPattern) R.string.protect_on else R.string.protect_off)
                 ProtectionItem(
@@ -105,27 +126,37 @@ object ProtectionCheck {
             )
         }
 
-        // 3. Ad & tracker blocking: toggle on + embedded blocklist hits the
-        // probe ad domain. Local only, zero network traffic.
+        // 3. Ad & tracker blocking: active only while connected; then the
+        // toggle must be on and the embedded blocklist must hit the probe ad
+        // domain. Local only, zero network traffic.
         val adTitle = activity.getString(R.string.protect_item_adblock)
-        val ad = parseJson(safe { Mobile.probeAdBlock(AD_PROBE_DOMAIN) })
-        val running = ad.optBoolean("running", false)
-        val enabled = if (running) ad.optBoolean("enabled", config.adBlockEnabled) else config.adBlockEnabled
-        val matched = ad.optBoolean("match", false)
-        val adItem = when {
-            !enabled -> ProtectionItem(adTitle, activity.getString(R.string.protect_adblock_off), ProtectionItem.Status.FAIL, 0)
-            matched -> ProtectionItem(
+        val adItem = if (!connected) {
+            ProtectionItem(
                 adTitle,
-                activity.getString(R.string.protect_adblock_ok_fmt, AD_PROBE_DOMAIN),
-                ProtectionItem.Status.PASS,
-                ProtectionItem.POINTS_PER_CHECK
-            )
-            else -> ProtectionItem(
-                adTitle,
-                activity.getString(R.string.protect_adblock_nomatch_fmt, AD_PROBE_DOMAIN),
-                ProtectionItem.Status.WARN,
+                activity.getString(R.string.protect_adblock_disconnected),
+                ProtectionItem.Status.FAIL,
                 0
             )
+        } else {
+            val ad = parseJson(safe { Mobile.probeAdBlock(AD_PROBE_DOMAIN) })
+            val running = ad.optBoolean("running", false)
+            val enabled = if (running) ad.optBoolean("enabled", config.adBlockEnabled) else config.adBlockEnabled
+            val matched = ad.optBoolean("match", false)
+            when {
+                !enabled -> ProtectionItem(adTitle, activity.getString(R.string.protect_adblock_off), ProtectionItem.Status.FAIL, 0)
+                matched -> ProtectionItem(
+                    adTitle,
+                    activity.getString(R.string.protect_adblock_ok_fmt, AD_PROBE_DOMAIN),
+                    ProtectionItem.Status.PASS,
+                    ProtectionItem.POINTS_PER_CHECK
+                )
+                else -> ProtectionItem(
+                    adTitle,
+                    activity.getString(R.string.protect_adblock_nomatch_fmt, AD_PROBE_DOMAIN),
+                    ProtectionItem.Status.WARN,
+                    0
+                )
+            }
         }
 
         // 4. Leak & tunnel scope: honest points by actual protection scope.
@@ -151,7 +182,7 @@ object ProtectionCheck {
             )
         }
 
-        return ProtectionReport(listOf(dnsItem, sniItem, adItem, scopeItem))
+        return ProtectionReport(listOf(dnsItem, sniItem, adItem, scopeItem), connected)
     }
 
     private inline fun safe(block: () -> String): String = try {
@@ -170,6 +201,9 @@ object ProtectionCheck {
 /**
  * Result dialog for the protection self-check: score out of 100, pass / warn /
  * fail badges per item, an honest one-line ad-block note, Close and Re-check.
+ *
+ * Built as a custom dialog card on @drawable/bg_dialog with the app's day/night
+ * color resources, so dark mode never shows a bright white AlertDialog.
  */
 class ProtectionCheckDialog(
     private val activity: Activity,
@@ -180,48 +214,118 @@ class ProtectionCheckDialog(
         Thread(runnable, "netmode-protect-check").apply { isDaemon = true }
     }
     private lateinit var scoreView: TextView
+    private lateinit var disconnectedView: TextView
     private lateinit var itemsView: LinearLayout
-    private lateinit var dialog: AlertDialog
+    private lateinit var dialog: Dialog
     private var generation = 0
 
     fun show() {
-        val root = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(10), dp(20), dp(6))
+        val root = FrameLayout(activity).apply {
+            setPadding(dp(20), dp(20), dp(20), dp(20))
         }
+        val card = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.bg_dialog)
+            setPadding(dp(18), dp(18), dp(18), dp(14))
+        }
+        root.addView(
+            card,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        card.addView(TextView(activity).apply {
+            text = activity.getString(R.string.protect_check_title)
+            setTextColor(color(R.color.navy_ink))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 19f)
+            setTypeface(typeface, Typeface.BOLD)
+        })
+
         scoreView = TextView(activity).apply {
             gravity = Gravity.CENTER
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 32f)
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(activity.getColor(R.color.navy_ink))
+            setTextColor(color(R.color.navy_ink))
+            setPadding(0, dp(8), 0, 0)
             text = activity.getString(R.string.protect_checking)
         }
-        root.addView(scoreView)
-        val note = TextView(activity).apply {
+        card.addView(scoreView)
+
+        disconnectedView = TextView(activity).apply {
+            gravity = Gravity.CENTER
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setTypeface(typeface, Typeface.BOLD)
+            setTextColor(color(R.color.protect_fail))
+            setPadding(0, dp(2), 0, 0)
+            visibility = View.GONE
+        }
+        card.addView(disconnectedView)
+
+        card.addView(TextView(activity).apply {
             gravity = Gravity.CENTER
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-            setTextColor(activity.getColor(R.color.muted))
+            setTextColor(color(R.color.muted))
             text = activity.getString(R.string.protect_note_adblock)
             setPadding(0, dp(6), 0, dp(12))
-        }
-        root.addView(note)
+        })
+
         itemsView = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-        root.addView(itemsView)
-
-        val scroll = ScrollView(activity).apply { addView(root) }
-
-        dialog = AlertDialog.Builder(activity)
-            .setTitle(R.string.protect_check_title)
-            .setView(scroll)
-            .setPositiveButton(R.string.protect_action_close, null)
-            .setNeutralButton(R.string.protect_action_recheck, null)
-            .create()
-        dialog.setOnShowListener {
-            dialog.getButton(DialogInterface.BUTTON_NEUTRAL).setOnClickListener { runCheck() }
+        val scroll = ScrollView(activity).apply {
+            overScrollMode = View.OVER_SCROLL_NEVER
+            addView(itemsView)
         }
+        card.addView(
+            scroll,
+            LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        val buttons = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(8), 0, 0)
+        }
+        val recheck = actionButton(activity.getString(R.string.protect_action_recheck), primary = false)
+        recheck.setOnClickListener { runCheck() }
+        val close = actionButton(activity.getString(R.string.protect_action_close), primary = true)
+        close.setOnClickListener { dialog.dismiss() }
+        buttons.addView(
+            recheck,
+            LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginEnd = dp(5) }
+        )
+        buttons.addView(
+            close,
+            LinearLayout.LayoutParams(0, dp(46), 1f).apply { marginStart = dp(5) }
+        )
+        card.addView(buttons)
+
+        dialog = Dialog(activity)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(root)
+        dialog.setCanceledOnTouchOutside(true)
         dialog.setOnDismissListener { stopWorker() }
         dialog.show()
+        dialog.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setGravity(Gravity.CENTER)
+        }
         runCheck()
+    }
+
+    private fun actionButton(text: String, primary: Boolean): TextView = TextView(activity).apply {
+        this.text = text
+        gravity = Gravity.CENTER
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f)
+        setTypeface(typeface, Typeface.BOLD)
+        setTextColor(color(if (primary) R.color.cta_text else R.color.navy_ink))
+        setBackgroundResource(if (primary) R.drawable.bg_navy_button else R.drawable.bg_secondary_button)
+        isClickable = true
+        isFocusable = true
+        setPadding(dp(10), dp(10), dp(10), dp(10))
     }
 
     private fun stopWorker() {
@@ -234,7 +338,8 @@ class ProtectionCheckDialog(
     private fun runCheck() {
         val gen = ++generation
         scoreView.text = activity.getString(R.string.protect_checking)
-        scoreView.setTextColor(activity.getColor(R.color.navy_ink))
+        scoreView.setTextColor(color(R.color.navy_ink))
+        disconnectedView.visibility = View.GONE
         itemsView.removeAllViews()
         worker.execute {
             val report = try {
@@ -252,7 +357,7 @@ class ProtectionCheckDialog(
     private fun render(report: ProtectionReport) {
         scoreView.text = activity.getString(R.string.protect_score_fmt, report.score, report.maxScore)
         scoreView.setTextColor(
-            activity.getColor(
+            color(
                 when {
                     report.score >= 90 -> R.color.protect_pass
                     report.score >= 50 -> R.color.protect_warn
@@ -260,6 +365,12 @@ class ProtectionCheckDialog(
                 }
             )
         )
+        if (report.connected) {
+            disconnectedView.visibility = View.GONE
+        } else {
+            disconnectedView.text = activity.getString(R.string.protect_disconnected_hint)
+            disconnectedView.visibility = View.VISIBLE
+        }
         itemsView.removeAllViews()
         for (item in report.items) {
             itemsView.addView(buildItemView(item))
@@ -277,7 +388,8 @@ class ProtectionCheckDialog(
             setPadding(dp(12), dp(10), dp(12), dp(10))
             background = GradientDrawable().apply {
                 cornerRadius = dp(14).toFloat()
-                setColor(activity.getColor(R.color.chip_idle))
+                setColor(color(R.color.card_bg))
+                setStroke(dp(1), color(R.color.chip_border))
             }
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -291,14 +403,14 @@ class ProtectionCheckDialog(
         val title = TextView(activity).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f)
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(activity.getColor(R.color.navy_ink))
+            setTextColor(color(R.color.navy_ink))
             text = "${item.title}  ·  ${item.points}/${item.maxPoints}"
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
         val badge = TextView(activity).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(activity.getColor(badgeColor))
+            setTextColor(color(badgeColor))
             text = badgeText
             setPadding(dp(8), dp(2), 0, dp(2))
         }
@@ -307,13 +419,15 @@ class ProtectionCheckDialog(
         container.addView(row)
         val detail = TextView(activity).apply {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-            setTextColor(activity.getColor(R.color.muted))
+            setTextColor(color(R.color.muted))
             text = item.detail
             setPadding(0, dp(3), 0, 0)
         }
         container.addView(detail)
         return container
     }
+
+    private fun color(id: Int): Int = ContextCompat.getColor(activity, id)
 
     private fun dp(value: Int): Int =
         (value * activity.resources.displayMetrics.density).toInt()

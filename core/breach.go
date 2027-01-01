@@ -24,8 +24,9 @@ import (
 // Privacy: the email address is trimmed, lower-cased and hashed with SHA-256
 // on this device. Only the 64-character hex hash is sent to
 // https://leakcheck.io/api/public?check=<hash>; the plaintext address is never
-// sent to the API, and neither the address nor its hash is written to disk or
-// logged.
+// sent to the API, and a manual lookup does not write the address or hash to
+// disk or log it. Registering the optional daily breach watch stores the hash
+// and the display email in the local breachwatch.json only.
 const (
 	// BreachAPIEndpoint is the LeakCheck Public API lookup endpoint.
 	BreachAPIEndpoint = "https://leakcheck.io/api/public"

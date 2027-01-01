@@ -1,0 +1,6 @@
+NetMode (v0.6.1): live QA fixes from real-device testing.
+- Protection check no longer reports 50/100 while disconnected: all checks fail at 0/100 when the VPN is off
+- Dark-mode protection dialog and ECH mode selector now match the app theme (no more white popups)
+- Email breach dialog: removed duplicated text, themed daily alert switch, accurate privacy wording
+- NetSend: clearer device card, no repeated Bluetooth wording, generic Direct IP example (192.168.0.10)
+- Advanced options: domain counts now use thousands separators (200,121)

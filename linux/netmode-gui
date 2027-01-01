@@ -52,7 +52,7 @@ except Exception:
     sys.exit(1)
 
 APP_NAME = "NetMode"
-CURRENT_VERSION = "v0.6.0"
+CURRENT_VERSION = "v0.6.1"
 
 # Same font stack as the GTK CSS below. The first installed family wins and
 # Pango falls back per glyph, so Korean/Japanese text uses fonts-noto-cjk when
@@ -147,6 +147,8 @@ TRANSLATIONS = {
         "Full-device tunnel — every app, game and QUIC is covered": "전체 기기 터널 — 모든 앱·게임·QUIC 보호",
         "Proxy fallback — only apps that use the proxy are covered": "프록시 대체 — 프록시를 쓰는 앱만 보호",
         "Not connected — traffic is not protected": "연결 안 됨 — 트래픽이 보호되지 않습니다",
+        "Not connected — SNI protection is off": "연결 안 됨 — SNI 보호가 꺼져 있습니다",
+        "Not connected — ad blocking is off": "연결 안 됨 — 광고 차단이 꺼져 있습니다",
         "Re-check": "다시 점검",
         "Close": "닫기",
         "Connect": "연결",
@@ -286,9 +288,9 @@ TRANSLATIONS = {
         "Domains you add here are always blocked on top of the categories. Subdomains are covered too. Applied right away — no reconnect needed.": "여기에 추가한 도메인은 분류와 별개로 항상 차단됩니다. 하위 도메인도 함께 차단되며 다시 연결할 필요 없이 바로 적용돼요.",
         "Check blocklist updates": "차단 목록 업데이트 확인",
         "Bundled list · tap to check for updates": "기본 내장 목록 · 눌러서 업데이트 확인",
-        "Bundled list · %d domains": "기본 내장 목록 · %d개 도메인",
-        "Updated %s · %d domains": "%s 업데이트 · %d개 도메인",
-        "Updated · %d domains": "업데이트됨 · %d개 도메인",
+        "Bundled list · %s domains": "기본 내장 목록 · %s개 도메인",
+        "Updated %s · %s domains": "%s 업데이트 · %s개 도메인",
+        "Updated · %s domains": "업데이트됨 · %s개 도메인",
         "Downloads the latest ShadowWhisperer lists (Unlicense) and saves them on this device. Offline or on any error the bundled list keeps working.": "최신 ShadowWhisperer 목록(Unlicense)을 내려받아 이 기기에 저장합니다. 오프라인이거나 실패하면 기본 내장 목록으로 계속 작동해요.",
         "Connect first to check for list updates": "목록 업데이트를 확인하려면 먼저 연결하세요",
         "Checking for list updates…": "차단 목록 업데이트 확인 중…",
@@ -310,7 +312,7 @@ TRANSLATIONS = {
         "Email breach check": "이메일 유출 확인",
         "Check if your email was exposed in a data breach": "내 이메일이 데이터 유출에 노출됐는지 확인",
         "See whether this email address appears in known data breaches.": "이 이메일 주소가 알려진 데이터 유출에 포함됐는지 확인합니다.",
-        "Your email is hashed locally (SHA-256) before lookup and is never sent in plain text or saved.": "이메일은 조회 전에 기기에서 SHA-256으로 해시되며, 평문으로 전송하거나 저장하지 않아요.",
+        "Your email is hashed locally (SHA-256) before lookup; only the hash is sent to LeakCheck. If you register it for daily alerts, the address is saved on this device only.": "이메일은 조회 전에 기기에서 SHA-256으로 해시되며, LeakCheck에는 해시만 전송돼요. 매일 자동 알림으로 등록하면 표시용 이메일 주소는 이 기기에만 저장돼요.",
         "Check": "확인",
         "Checking LeakCheck…": "LeakCheck 확인 중…",
         "No breaches found": "유출된 기록이 없어요",
@@ -334,7 +336,7 @@ TRANSLATIONS = {
         "THIS DEVICE": "この端末",
         "NEARBY DEVICES": "近くの端末",
         "No devices found yet": "まだ端末が見つかりません",
-        "Connect both devices to the same Wi-Fi, or type a direct IP such as 10.8.0.3 below. Works over WireGuard VPN too.": "2台を同じWi-Fiにつなぐか、下に10.8.0.3のような直接IPを入力してください。WireGuard VPNでも使えます。",
+        "Connect both devices to the same Wi-Fi, or type a direct IP such as 192.168.0.10 below. Works over WireGuard VPN too.": "2台を同じWi-Fiにつなぐか、下に192.168.0.10のような直接IPを入力してください。WireGuard VPNでも使えます。",
         "DIRECT IP": "直接IP",
         "File": "ファイル",
         "Text · Link": "テキスト・リンク",
@@ -401,7 +403,7 @@ TRANSLATIONS = {
         "THIS DEVICE": "이 기기",
         "NEARBY DEVICES": "근처 기기",
         "No devices found yet": "아직 찾은 기기가 없어요",
-        "Connect both devices to the same Wi-Fi, or type a direct IP such as 10.8.0.3 below. Works over WireGuard VPN too.": "두 기기를 같은 Wi-Fi에 연결하거나 아래에 10.8.0.3 같은 직접 IP를 입력하세요. WireGuard VPN에서도 됩니다.",
+        "Connect both devices to the same Wi-Fi, or type a direct IP such as 192.168.0.10 below. Works over WireGuard VPN too.": "두 기기를 같은 Wi-Fi에 연결하거나 아래에 192.168.0.10 같은 직접 IP를 입력하세요. WireGuard VPN에서도 됩니다.",
         "DIRECT IP": "직접 IP",
         "File": "파일",
         "Text · Link": "글자 · 링크",
@@ -489,6 +491,8 @@ TRANSLATIONS = {
         "Full-device tunnel — every app, game and QUIC is covered": "フルデバイストンネル — すべてのアプリ・ゲーム・QUICを保護",
         "Proxy fallback — only apps that use the proxy are covered": "プロキシ代替 — プロキシ対応アプリのみ保護",
         "Not connected — traffic is not protected": "未接続 — 通信は保護されていません",
+        "Not connected — SNI protection is off": "未接続 — SNI保護はオフです",
+        "Not connected — ad blocking is off": "未接続 — 広告ブロックはオフです",
         "Re-check": "再チェック",
         "Close": "閉じる",
         "Connect": "接続",
@@ -628,9 +632,9 @@ TRANSLATIONS = {
         "Domains you add here are always blocked on top of the categories. Subdomains are covered too. Applied right away — no reconnect needed.": "ここに追加したドメインはカテゴリとは別に常に遮断されます。サブドメインも対象で、再接続なしですぐ反映されます。",
         "Check blocklist updates": "ブロックリスト更新を確認",
         "Bundled list · tap to check for updates": "同梱リスト · タップして更新確認",
-        "Bundled list · %d domains": "同梱リスト · %d ドメイン",
-        "Updated %s · %d domains": "%s 更新 · %d ドメイン",
-        "Updated · %d domains": "更新済み · %d ドメイン",
+        "Bundled list · %s domains": "同梱リスト · %s ドメイン",
+        "Updated %s · %s domains": "%s 更新 · %s ドメイン",
+        "Updated · %s domains": "更新済み · %s ドメイン",
         "Downloads the latest ShadowWhisperer lists (Unlicense) and saves them on this device. Offline or on any error the bundled list keeps working.": "最新のShadowWhispererリスト（Unlicense）を取得して端末に保存します。オフラインや失敗時は同梱リストでそのまま動作します。",
         "Connect first to check for list updates": "リスト更新の確認には先に接続してください",
         "Checking for list updates…": "リストの更新を確認中…",
@@ -652,7 +656,7 @@ TRANSLATIONS = {
         "Email breach check": "メール漏洩チェック",
         "Check if your email was exposed in a data breach": "メールがデータ漏洩に含まれていないか確認",
         "See whether this email address appears in known data breaches.": "このメールアドレスが既知のデータ漏洩に含まれているか確認します。",
-        "Your email is hashed locally (SHA-256) before lookup and is never sent in plain text or saved.": "メールは照会前に端末内で SHA-256 ハッシュ化され、平文で送信したり保存したりしません。",
+        "Your email is hashed locally (SHA-256) before lookup; only the hash is sent to LeakCheck. If you register it for daily alerts, the address is saved on this device only.": "メールは照会前に端末内で SHA-256 でハッシュ化され、LeakCheck にはハッシュのみ送信されます。毎日の自動通知に登録すると、表示用のメールアドレスはこの端末にのみ保存されます。",
         "Check": "確認",
         "Checking LeakCheck…": "LeakCheck を確認中…",
         "No breaches found": "漏洩は見つかりませんでした",
@@ -704,9 +708,17 @@ def evaluate_protection_check(snapshot, embedded_adblock_probe):
         else:
             items.append({"title": dns_title, "detail": T("DoH lookup failed"), "status": "fail", "points": 0})
 
-    # 2. SNI protection (Split / ECH) + random split state.
+    # 2. SNI protection (Split / ECH) + random split state. The selected mode
+    # only protects traffic while the engine is actually connected.
     sni_title = T("SNI protection (Split / ECH)")
-    if mode == "split":
+    if not connected:
+        items.append({
+            "title": sni_title,
+            "detail": T("Not connected — SNI protection is off"),
+            "status": "fail",
+            "points": 0,
+        })
+    elif mode == "split":
         rnd = T("on") if snapshot.get("random_split") else T("off")
         items.append({
             "title": sni_title,
@@ -724,32 +736,41 @@ def evaluate_protection_check(snapshot, embedded_adblock_probe):
             "points": 0,
         })
 
-    # 3. Ad & tracker blocking: toggle on + embedded blocklist hit (local only).
+    # 3. Ad & tracker blocking: active only while connected; then toggle on +
+    # embedded blocklist hit (local only).
     ad_title = T("Ad & tracker blocking")
-    if connected and status is not None:
-        ad_on = bool(status.get("ad_block", snapshot.get("ad_block", True)))
-    else:
-        ad_on = bool(snapshot.get("ad_block", True))
-    if embedded_adblock_probe is None:
-        embedded_hit = bool(status.get("ad_block_probe", False)) if status else False
-    else:
-        embedded_hit = bool(embedded_adblock_probe)
-    if not ad_on:
-        items.append({"title": ad_title, "detail": T("Turned off"), "status": "fail", "points": 0})
-    elif embedded_hit:
+    if not connected:
         items.append({
             "title": ad_title,
-            "detail": T("%s blocked locally") % "doubleclick.net",
-            "status": "pass",
-            "points": 25,
-        })
-    else:
-        items.append({
-            "title": ad_title,
-            "detail": T("Blocklist did not match %s") % "doubleclick.net",
-            "status": "warn",
+            "detail": T("Not connected — ad blocking is off"),
+            "status": "fail",
             "points": 0,
         })
+    else:
+        if status is not None:
+            ad_on = bool(status.get("ad_block", snapshot.get("ad_block", True)))
+        else:
+            ad_on = bool(snapshot.get("ad_block", True))
+        if embedded_adblock_probe is None:
+            embedded_hit = bool(status.get("ad_block_probe", False)) if status else False
+        else:
+            embedded_hit = bool(embedded_adblock_probe)
+        if not ad_on:
+            items.append({"title": ad_title, "detail": T("Turned off"), "status": "fail", "points": 0})
+        elif embedded_hit:
+            items.append({
+                "title": ad_title,
+                "detail": T("%s blocked locally") % "doubleclick.net",
+                "status": "pass",
+                "points": 25,
+            })
+        else:
+            items.append({
+                "title": ad_title,
+                "detail": T("Blocklist did not match %s") % "doubleclick.net",
+                "status": "warn",
+                "points": 0,
+            })
 
     # 4. Leak & tunnel scope: honest points by actual protection scope.
     scope_title = T("Leak & tunnel scope")
@@ -3860,10 +3881,11 @@ class NetModeWindow(Gtk.Window):
         total = int(status.get("total", 0))
         source = str(status.get("source", "bundled"))
         updated_at = str(status.get("updated_at", ""))
+        total_text = format(total, ",")
         if source == "updated" and len(updated_at) >= 10:
-            label.set_text(T("Updated %s · %d domains") % (updated_at[:10], total))
+            label.set_text(T("Updated %s · %s domains") % (updated_at[:10], total_text))
         else:
-            label.set_text(T("Bundled list · %d domains") % total)
+            label.set_text(T("Bundled list · %s domains") % total_text)
 
     def refresh_blocked_log_summary(self):
         label = getattr(self, "blocked_log_summary_label", None)
@@ -3900,7 +3922,7 @@ class NetModeWindow(Gtk.Window):
                 self.blocklist_refresh_running = False
                 if label is not None:
                     if ok:
-                        label.set_text(T("Updated · %d domains") % total)
+                        label.set_text(T("Updated · %s domains") % format(total, ","))
                     else:
                         # Offline or invalid answer: the bundled/cached list stays active.
                         label.set_text(T("Couldn't check · using the current list"))
@@ -3925,7 +3947,9 @@ class NetModeWindow(Gtk.Window):
         """Runs the Go core once with --breach-check and returns the JSON dict.
 
         The core trims, lower-cases and SHA-256 hashes the address locally;
-        the plaintext email is never sent to the API, logged or saved.
+        the plaintext email is never sent to the API. A manual lookup does not
+        save or log it; registering the daily watch stores it only in the
+        local breachwatch.json on this device.
         """
         core = self.core_binary()
         if not core:
@@ -4158,7 +4182,7 @@ class NetModeWindow(Gtk.Window):
         compose_card = self.make_card(T("DIRECT IP"))
         self.ns_target_entry = Gtk.Entry()
         self.ns_target_entry.get_style_context().add_class("field")
-        self.ns_target_entry.set_placeholder_text("10.8.0.3")
+        self.ns_target_entry.set_placeholder_text("192.168.0.10")
         compose_card.pack_start(self.ns_target_entry, False, False, 0)
 
         mode_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
@@ -4455,7 +4479,7 @@ class NetModeWindow(Gtk.Window):
             self.ns_peers_box.pack_start(self.make_label(T("No devices found yet"), "card-heading"), False, False, 0)
             self.ns_peers_box.pack_start(
                 self.make_label(
-                    T("Connect both devices to the same Wi-Fi, or type a direct IP such as 10.8.0.3 below. Works over WireGuard VPN too."),
+                    T("Connect both devices to the same Wi-Fi, or type a direct IP such as 192.168.0.10 below. Works over WireGuard VPN too."),
                     "card-text",
                     wrap=True,
                     max_chars=50,
@@ -4987,7 +5011,7 @@ class NetModeWindow(Gtk.Window):
 
         area.pack_start(
             self.make_label(
-                T("Your email is hashed locally (SHA-256) before lookup and is never sent in plain text or saved."),
+                T("Your email is hashed locally (SHA-256) before lookup; only the hash is sent to LeakCheck. If you register it for daily alerts, the address is saved on this device only."),
                 "live-note",
                 wrap=True,
                 max_chars=54,

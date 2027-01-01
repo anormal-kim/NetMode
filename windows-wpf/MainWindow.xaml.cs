@@ -1236,8 +1236,8 @@ public partial class MainWindow : Window
             if (status != null)
             {
                 BlocklistUpdateSummaryText.Text = status.Source == "updated" && status.UpdatedAt.Length >= 10
-                    ? Localization.F("Updated {0} · {1} domains", status.UpdatedAt[..10], status.Total)
-                    : Localization.F("Bundled list · {0} domains", status.Total);
+                    ? Localization.F("Updated {0} · {1} domains", status.UpdatedAt[..10], status.Total.ToString("N0"))
+                    : Localization.F("Bundled list · {0} domains", status.Total.ToString("N0"));
                 return;
             }
         }
@@ -1262,7 +1262,7 @@ public partial class MainWindow : Window
             CoreRefreshResult result = await _core.RefreshBlocklistAsync();
             if (result.Ok)
             {
-                BlocklistUpdateSummaryText.Text = Localization.F("Updated · {0} domains", result.Total);
+                BlocklistUpdateSummaryText.Text = Localization.F("Updated · {0} domains", result.Total.ToString("N0"));
                 ShowToast(Localization.T("Blocklist updated"));
             }
             else

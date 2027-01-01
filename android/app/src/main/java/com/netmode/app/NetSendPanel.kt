@@ -547,7 +547,7 @@ class NetSendPanel(private val activity: MainActivity, private val container: Fr
         }
         addressRow.removeAllViews()
         if (addrList.isEmpty()) {
-            addressRow.addView(label(activity.getString(R.string.netsend_os_unknown), 12.5f, color(R.color.muted)))
+            addressRow.addView(label(activity.getString(R.string.netsend_no_address), 12.5f, color(R.color.muted)))
         } else {
             for ((index, addr) in addrList.withIndex()) {
                 if (index >= 3) break

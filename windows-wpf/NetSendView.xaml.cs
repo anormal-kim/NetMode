@@ -85,7 +85,7 @@ public partial class NetSendView : UserControl
         ThisDeviceTitle.Text = Localization.T("THIS DEVICE");
         NearbyTitle.Text = Localization.T("NEARBY DEVICES");
         EmptyPeersTitle.Text = Localization.T("No devices found yet");
-        EmptyPeersHint.Text = Localization.T("Connect both devices to the same Wi-Fi, or type a direct IP such as 10.8.0.3 below. Works over WireGuard VPN too.");
+        EmptyPeersHint.Text = Localization.T("Connect both devices to the same Wi-Fi, or type a direct IP such as 192.168.0.10 below. Works over WireGuard VPN too.");
         DirectTitle.Text = Localization.T("DIRECT IP");
         ModeFileButton.Content = Localization.T("File");
         ModeTextButton.Content = Localization.T("Text · Link");
@@ -99,7 +99,7 @@ public partial class NetSendView : UserControl
         OfferNote.Text = Localization.T("Nothing is received until you accept.");
         OfferAcceptButton.Content = Localization.T("Accept");
         OfferRejectButton.Content = Localization.T("Reject");
-        TargetBox.ToolTip = "10.8.0.3";
+        TargetBox.ToolTip = "192.168.0.10";
         _lastPeersKey = string.Empty;
         _lastTransferKey = string.Empty;
     }

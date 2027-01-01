@@ -3,6 +3,7 @@ package com.netmode.app
 import android.app.Dialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
@@ -188,6 +189,7 @@ class EmailBreachDialog(private val activity: MainActivity) {
             setTypeface(typeface, Typeface.BOLD)
         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         switchDaily = SwitchCompat(activity).apply {
+            tintThemedSwitch(this)
             setOnCheckedChangeListener { _, checked ->
                 if (updatingWatchUi) return@setOnCheckedChangeListener
                 if (registered) {
@@ -208,6 +210,7 @@ class EmailBreachDialog(private val activity: MainActivity) {
             setTextColor(color(R.color.muted))
             textSize = 12.5f
             setPadding(0, dp(6), 0, 0)
+            visibility = View.GONE
         }
         watchCard.addView(tvWatchStatus)
 
@@ -328,6 +331,17 @@ class EmailBreachDialog(private val activity: MainActivity) {
         }.start()
     }
 
+    /** Matches the Menu switches: theme accent when on, muted tone when off. */
+    private fun tintThemedSwitch(sw: SwitchCompat) {
+        val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
+        val on = color(R.color.navy)
+        val off = color(R.color.muted)
+        val onTrack = Color.argb(0x80, Color.red(on), Color.green(on), Color.blue(on))
+        val offTrack = Color.argb(0x4D, Color.red(off), Color.green(off), Color.blue(off))
+        sw.thumbTintList = ColorStateList(states, intArrayOf(on, off))
+        sw.trackTintList = ColorStateList(states, intArrayOf(onTrack, offTrack))
+    }
+
     private fun actionButton(text: String, primary: Boolean): TextView = TextView(activity).apply {
         this.text = text
         gravity = Gravity.CENTER
@@ -401,18 +415,22 @@ class EmailBreachDialog(private val activity: MainActivity) {
         updatingWatchUi = false
         if (obj == null) {
             tvWatchAlert.visibility = View.GONE
-            tvWatchStatus.text = activity.getString(
-                if (pendingEnabled) R.string.breach_watch_register_hint
-                else R.string.breach_watch_help
-            )
+            if (pendingEnabled) {
+                tvWatchStatus.text = activity.getString(R.string.breach_watch_register_hint)
+                tvWatchStatus.visibility = View.VISIBLE
+            } else {
+                tvWatchStatus.visibility = View.GONE
+            }
             return
         }
         if (!isRegisteredObj(obj)) {
             tvWatchAlert.visibility = View.GONE
-            tvWatchStatus.text = activity.getString(
-                if (switchDaily.isChecked) R.string.breach_watch_register_hint
-                else R.string.breach_watch_help
-            )
+            if (switchDaily.isChecked) {
+                tvWatchStatus.text = activity.getString(R.string.breach_watch_register_hint)
+                tvWatchStatus.visibility = View.VISIBLE
+            } else {
+                tvWatchStatus.visibility = View.GONE
+            }
             return
         }
         val lastChecked = obj.optLong("lastChecked", 0L)
@@ -432,6 +450,7 @@ class EmailBreachDialog(private val activity: MainActivity) {
             ""
         }
         tvWatchStatus.text = foundText + nextText
+        tvWatchStatus.visibility = View.VISIBLE
         val alert = obj.optJSONObject("alert")
         if (alert != null) {
             val found = alert.optInt("found", 0)
