@@ -10,7 +10,15 @@
 
 ## Current version
 
-`main` is at **v0.5.8** (Android `versionCode 14`, `versionName 0.5.8`; Windows, Linux and Go core `0.5.8`). The GitHub release for v0.5.8 is **not published yet**; the latest published release is [v0.5.7](https://github.com/anormal-kim/NetMode/releases/tag/v0.5.7) — see [Releases](https://github.com/anormal-kim/NetMode/releases) for downloads and checksums. Full history: [`CHANGELOG.md`](CHANGELOG.md).
+`main` is at **v0.5.9** (Android `versionCode 15`, `versionName 0.5.9`; Windows, Linux and Go core `0.5.9`). The latest published release is [v0.5.9](https://github.com/anormal-kim/NetMode/releases/tag/v0.5.9) — see [Releases](https://github.com/anormal-kim/NetMode/releases) for downloads and checksums. Full history: [`CHANGELOG.md`](CHANGELOG.md).
+
+### What changed in v0.5.9
+
+Linux desktop hotfix.
+
+- **Linux `netmode-gui` startup crash fixed** — `build_menu` called a missing `self.localized_update_status()` method and raised `AttributeError` right after launch; the update row now starts from `self.update_status` ("Not checked yet.").
+- **Linux Korean / Japanese text no longer shows as hex boxes** — the `.deb` recommends `fonts-noto-cjk` (plus `gir1.2-pangocairo-1.0`), the GUI sets a CJK font fallback stack in its CSS, and the **Connect** button label is drawn with PangoCairo (a Pango layout) instead of Cairo's toy text API, which has no CJK font fallback.
+- `linux/README.md` install hint, WSL note and version examples updated.
 
 ### What changed in v0.5.8
 
@@ -83,7 +91,7 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H=wi
 dotnet publish windows-wpf\NetMode.Wpf.csproj -c Release -r win-x64 --self-contained true `
   -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o windows-wpf\publish
 copy core\dist\netmode-core.exe windows-wpf\publish\netmode-core.exe
-iscc installer\NetMode.iss /DAppVersion=0.5.8
+iscc installer\NetMode.iss /DAppVersion=0.5.9
 # Output: installer\dist\NetMode-Setup.exe
 ```
 
@@ -103,7 +111,7 @@ Release signing reads the keystore only from environment variables / CI secrets;
 ### Linux `.deb` packages
 
 ```bash
-cd linux && ./build-deb.sh          # netmode_0.5.8_amd64.deb and netmode_0.5.8_arm64.deb
+cd linux && ./build-deb.sh          # netmode_0.5.9_amd64.deb and netmode_0.5.9_arm64.deb
 ```
 
 See [`linux/README.md`](linux/README.md).
@@ -133,7 +141,7 @@ CI: `.github/workflows/build.yml` (`core-tests-linux`, `windows-wpf-installer`) 
 
 ## Documentation
 
-- [`CHANGELOG.md`](CHANGELOG.md) — every release from v0.1 to v0.5.8.
+- [`CHANGELOG.md`](CHANGELOG.md) — every release from v0.1 to v0.5.9.
 - [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) — third-party components, licenses and attribution.
 - [`android/README.md`](android/README.md) — Android architecture, honest traffic scope and build details.
 - [`linux/README.md`](linux/README.md) — Linux packaging, GTK GUI and tunnel setup.

@@ -10,7 +10,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-VERSION="${NETMODE_VERSION:-0.5.8}"
+VERSION="${NETMODE_VERSION:-0.5.9}"
 DIST="$ROOT/linux/dist"
 WORK="$DIST/work"
 
@@ -80,7 +80,7 @@ Architecture: ${ARCH}
 Maintainer: anormal-kim <https://github.com/anormal-kim/NetMode>
 Installed-Size: ${SIZE_KB}
 Depends: libc6
-Recommends: python3, python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, python3-cairo, iproute2
+Recommends: python3, python3-gi, python3-gi-cairo, gir1.2-gtk-3.0, gir1.2-pangocairo-1.0, python3-cairo, iproute2, fonts-noto-cjk
 Homepage: https://github.com/anormal-kim/NetMode
 Description: Local DNS-over-HTTPS, TLS privacy proxy and full-device tunnel
  NetMode runs a loopback-only HTTP CONNECT proxy on 127.0.0.1:8080 and can

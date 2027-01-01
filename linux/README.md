@@ -31,36 +31,46 @@ logs, no telemetry, no telemetry endpoints.
 ## Build
 
 ```bash
-./linux/build-deb.sh            # netmode_0.5.2_amd64.deb + netmode_0.5.2_arm64.deb
+./linux/build-deb.sh            # netmode_0.5.9_amd64.deb + netmode_0.5.9_arm64.deb
 ./linux/build-deb.sh amd64      # one architecture only
 ```
 
 Output goes to `linux/dist/`. Inspect a package with:
 
 ```bash
-dpkg-deb --info linux/dist/netmode_0.5.2_amd64.deb
-dpkg-deb --contents linux/dist/netmode_0.5.2_amd64.deb
+dpkg-deb --info linux/dist/netmode_0.5.9_amd64.deb
+dpkg-deb --contents linux/dist/netmode_0.5.9_amd64.deb
 ```
 
 ## Install
 
 ```bash
-sudo dpkg -i netmode_0.5.2_amd64.deb     # or arm64 on ARM machines
+sudo dpkg -i netmode_0.5.9_amd64.deb     # or arm64 on ARM machines
 netmode --version
 ```
 
 The `.deb` recommends the standard desktop packages the GUI uses:
-`python3`, `python3-gi`, `python3-gi-cairo`, `gir1.2-gtk-3.0` and
-`python3-cairo`. They ship with Ubuntu and Debian GNOME desktops; on a minimal
-system install them with:
+`python3`, `python3-gi`, `python3-gi-cairo`, `gir1.2-gtk-3.0`,
+`gir1.2-pangocairo-1.0`, `python3-cairo`, `iproute2` and `fonts-noto-cjk`. They
+ship with Ubuntu and Debian GNOME desktops; on a minimal system install them
+with:
 
 ```bash
-sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 python3-cairo
+sudo apt install python3-gi python3-gi-cairo gir1.2-gtk-3.0 gir1.2-pangocairo-1.0 python3-cairo fonts-noto-cjk
 ```
+
+`fonts-noto-cjk` supplies the Korean / Japanese / Chinese glyphs the GUI needs.
+Without any CJK font, GTK/Pango can only draw hex boxes (for example `d5AC`)
+in place of Korean and Japanese text. `gir1.2-pangocairo-1.0` is the PangoCairo
+binding the GUI uses to draw the **Connect** button label with full CJK
+fallback. `sudo apt install ./netmode_0.5.9_amd64.deb` pulls in the recommended
+packages, including the font; a plain `dpkg -i` skips recommendations, so
+install them with the command above if you used `dpkg -i`.
 
 ### WSL (Ubuntu) note
 
-On WSL, make sure the desktop dependencies from the hint above are installed
+On WSL, make sure the desktop dependencies and the `fonts-noto-cjk` font from
+the hint above are installed
 (they are recommended by the `.deb` but not pulled in by a minimal WSL image)
 and that WSLg is available for the GTK 3 window. The full-device tunnel also
 needs the `ip` command (`sudo apt install iproute2`) and root or

@@ -1,0 +1,5 @@
+NetMode 0.5.9
+- Linux desktop app: fixed the startup crash when opening the menu (the update row called a missing method)
+- Linux desktop app: Korean and Japanese text no longer shows as hex boxes — the Connect button label is drawn with PangoCairo and the .deb now recommends fonts-noto-cjk
+- Linux .deb: recommends gir1.2-pangocairo-1.0 alongside fonts-noto-cjk
+- Version 0.5.9 (versionCode 15) on every platform

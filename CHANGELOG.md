@@ -6,7 +6,31 @@ shared Go core (`core.Version`), the Windows WPF app/installer, the Linux
 `versionCode`). Release notes for every published version are also on the
 [GitHub Releases](https://github.com/anormal-kim/NetMode/releases) page.
 
-## [Unreleased] — v0.5.8 (source ready; GitHub release not yet published)
+## [0.5.9] — 2027-01-01
+
+Linux desktop hotfix. Android `versionCode 15`, `versionName 0.5.9`; Windows,
+Linux and Go core `0.5.9`. Zero new third-party dependencies.
+
+### Fixed
+- **Linux `netmode-gui` startup crash** — the menu called
+  `self.localized_update_status()`, a method that does not exist, so `build_menu`
+  raised `AttributeError: 'NetModeWindow' object has no attribute
+  'localized_update_status'` and the app closed right after launch (v0.5.8).
+  The update row now starts from `self.update_status` ("Not checked yet."),
+  the same string the update check keeps up to date.
+- **Linux Korean / Japanese text drawn as hex boxes** — the app only rendered
+  CJK text when a Korean/Japanese font happened to be installed. The `.deb`
+  now recommends `fonts-noto-cjk` (plus `gir1.2-pangocairo-1.0`), the GUI sets
+  a CJK fallback font stack in its CSS, and the circular **Connect** button
+  label is drawn with PangoCairo (a Pango layout) instead of Cairo's toy text
+  API, which has no CJK font fallback. With `fonts-noto-cjk` installed the
+  Korean/Japanese labels render instead of `d5AC`-style tofu boxes.
+
+### Changed
+- **Linux docs** — `linux/README.md` install hint, WSL note and version
+  examples updated (`fonts-noto-cjk`, `gir1.2-pangocairo-1.0`, `0.5.9`).
+
+## [0.5.8] — 2026-12-31
 
 Android `versionCode 14`, `versionName 0.5.8`; Windows, Linux and Go core
 `0.5.8`. Zero new third-party dependencies.
