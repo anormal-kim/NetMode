@@ -36,3 +36,4 @@ Thumbs.db
 linux/dist/
 *.deb
 *.tar.gz
+__pycache__/
