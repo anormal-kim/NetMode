@@ -10,15 +10,20 @@
 
 ## Current version
 
-`main` is at **v0.5.9** (Android `versionCode 15`, `versionName 0.5.9`; Windows, Linux and Go core `0.5.9`). The latest published release is [v0.5.9](https://github.com/anormal-kim/NetMode/releases/tag/v0.5.9) — see [Releases](https://github.com/anormal-kim/NetMode/releases) for downloads and checksums. Full history: [`CHANGELOG.md`](CHANGELOG.md).
+`main` is at **v0.6.0** (Android `versionCode 16`, `versionName 0.6.0`; Windows, Linux and Go core `0.6.0`). The latest published release is [v0.5.9](https://github.com/anormal-kim/NetMode/releases/tag/v0.5.9) — v0.6.0 is not published yet. See [Releases](https://github.com/anormal-kim/NetMode/releases) for downloads and checksums. Full history: [`CHANGELOG.md`](CHANGELOG.md).
+
+### What changed in v0.6.0
+
+- **NetSend tab (`홈` — `NetSend` — `메뉴`)** on Windows, Android and Linux — send a file, or a short text/link (up to 64 KiB), to a nearby device.
+- **Discovery** — LAN UDP beacon (port 53318), a **Direct IP** box (works across WireGuard VPN such as `10.8.0.2` ↔ `10.8.0.3`), and Android **Nearby Bluetooth** (BLE advertising + scanning with a dedicated NetSend UUID; permissions are requested only when the tab opens or Scan is tapped).
+- **Security by default** — ephemeral X25519 ECDH → an identical 6-digit SAS PIN on both screens + AES-256-GCM session key; the receiver must tap **수락** before any file bytes or text are sent or written; 60-second timeout; strict path traversal checks, duplicate naming (`file (1).ext`) and streaming SHA-256 verification.
+- **Text / link quick-send** — `글자 · 링크` mode with one-tap Copy and an Open-link button only for valid `http://`/`https://` URLs (never auto-opened).
+- **Daily email breach watch (#13)** — a `자동 알림` switch in the Email breach check section: `[등록]` saves the email (hash-only over the network), checks at most once every 24 h via LeakCheck, and alerts only when the number of breaches increases. Once registered, the email row is replaced by the address and a red `[해제]` button.
+- New `netmode --netsend-daemon` local service and core tests covering PIN, accept/reject/timeout, tamper detection, path safety, duplicates, truncation and breach-watch rules.
 
 ### What changed in v0.5.9
 
-Linux desktop hotfix.
-
-- **Linux `netmode-gui` startup crash fixed** — `build_menu` called a missing `self.localized_update_status()` method and raised `AttributeError` right after launch; the update row now starts from `self.update_status` ("Not checked yet.").
-- **Linux Korean / Japanese text no longer shows as hex boxes** — the `.deb` recommends `fonts-noto-cjk` (plus `gir1.2-pangocairo-1.0`), the GUI sets a CJK font fallback stack in its CSS, and the **Connect** button label is drawn with PangoCairo (a Pango layout) instead of Cairo's toy text API, which has no CJK font fallback.
-- `linux/README.md` install hint, WSL note and version examples updated.
+- **Linux desktop hotfix** — fixed the `netmode-gui` startup crash and Korean/Japanese tofu labels (PangoCairo + `fonts-noto-cjk`).
 
 ### What changed in v0.5.8
 
@@ -56,7 +61,8 @@ The full-device **TUN tunnel** (`core/tunnel`, gVisor netstack) is the default o
 - **Ad & tracker blocking** — embedded ShadowWhisperer BlockLists snapshot (Unlicense; 200,118 domains + 3 built-in Korean ad hosts = 200,121) with `Ads` / `Tracking` / `Malware & Scam` category switches, **Allowed sites** allowlist, **My Blocklist** custom denylist, deep **CNAME cloaking inspection**, in-memory **Recent blocks** log (last 100) with one-tap Allow, and validated blocklist updates (offline-safe).
 - **Live stats** — in-memory counters and mini graphs (DNS queries, blocked ads, allowlist exceptions, DoH RTT samples); no visited domain or traffic log is ever written to disk.
 - **Protection self-check** — one-tap 0–100 check of encrypted DNS, SNI protection, the local ad-block probe and the honest tunnel/proxy scope.
-- **Email breach check** — hashes an email address locally with SHA-256 and looks up only the hash via the LeakCheck Public API (plaintext never sent, stored or logged; clickable *Powered by LeakCheck* link).
+- **Email breach check** — hashes an email address locally with SHA-256 and looks up only the hash via the LeakCheck Public API (plaintext never sent in lookup requests; clickable *Powered by LeakCheck* link). Optional **daily automatic alert** checks at most once every 24 h and alerts only when the breach count increases.
+- **NetSend** — encrypted local file and text/link transfer between nearby devices: LAN discovery, Direct IP (WireGuard VPN ready), Android Nearby Bluetooth, identical 6-digit SAS PIN on both screens with Accept/Reject before anything is transferred, X25519 + AES-256-GCM, path-safe saving to `Downloads/NetSend/`.
 - **No accounts, no logs, no telemetry**; zero GPL/AGPL/LGPL/NC dependencies.
 
 ## Security notes
@@ -91,7 +97,7 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -H=wi
 dotnet publish windows-wpf\NetMode.Wpf.csproj -c Release -r win-x64 --self-contained true `
   -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o windows-wpf\publish
 copy core\dist\netmode-core.exe windows-wpf\publish\netmode-core.exe
-iscc installer\NetMode.iss /DAppVersion=0.5.9
+iscc installer\NetMode.iss /DAppVersion=0.6.0
 # Output: installer\dist\NetMode-Setup.exe
 ```
 
@@ -111,7 +117,7 @@ Release signing reads the keystore only from environment variables / CI secrets;
 ### Linux `.deb` packages
 
 ```bash
-cd linux && ./build-deb.sh          # netmode_0.5.9_amd64.deb and netmode_0.5.9_arm64.deb
+cd linux && ./build-deb.sh          # netmode_0.6.0_amd64.deb and netmode_0.6.0_arm64.deb
 ```
 
 See [`linux/README.md`](linux/README.md).
@@ -141,7 +147,7 @@ CI: `.github/workflows/build.yml` (`core-tests-linux`, `windows-wpf-installer`) 
 
 ## Documentation
 
-- [`CHANGELOG.md`](CHANGELOG.md) — every release from v0.1 to v0.5.9.
+- [`CHANGELOG.md`](CHANGELOG.md) — every release from v0.1 to v0.6.0.
 - [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) — third-party components, licenses and attribution.
 - [`android/README.md`](android/README.md) — Android architecture, honest traffic scope and build details.
 - [`linux/README.md`](linux/README.md) — Linux packaging, GTK GUI and tunnel setup.

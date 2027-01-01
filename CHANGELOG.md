@@ -6,6 +6,54 @@ shared Go core (`core.Version`), the Windows WPF app/installer, the Linux
 `versionCode`). Release notes for every published version are also on the
 [GitHub Releases](https://github.com/anormal-kim/NetMode/releases) page.
 
+## [0.6.0] — 2027-01-01
+
+NetSend local transfer + daily email breach watch. Android `versionCode 16`,
+`versionName 0.6.0`; Windows, Linux and Go core `0.6.0`. Zero new third-party
+dependencies (Go standard library only for the protocol and crypto).
+
+### Added
+- **NetSend tab (`홈` — `NetSend` — `메뉴`)** on Windows WPF, Android and Linux
+  GTK 3. Send a file or a short text/link to a nearby device:
+  - **LAN UDP discovery** beacon on port 53318 (device name, OS, TCP port,
+    ephemeral instance ID, protocol version) plus a **Direct IP** box for
+    other subnets / WireGuard VPN addresses such as `10.8.0.3`.
+  - **Android Nearby Bluetooth** (`BLUETOOTH_SCAN` with `neverForLocation`,
+    `BLUETOOTH_CONNECT`, `BLUETOOTH_ADVERTISE` on API 31+; legacy Bluetooth and
+    location capped at API 30) advertises/scans a dedicated NetSend BLE UUID
+    carrying the device's IPv4 + TCP port. Runtime permissions are requested
+    only when the NetSend tab opens or Scan is tapped; Bluetooth off/denied/
+    unsupported degrades gracefully.
+  - **Mandatory 6-digit SAS PIN + Accept/Reject**: ephemeral X25519 ECDH, an
+    identical 6-digit PIN (`XXX XXX`) on both screens, AES-256-GCM frames with
+    directional nonces, receiver `[수락]`/`[거절]` before any file bytes or text
+    leave the sender or touch disk, 60-second timeout, PIN-mismatch abort.
+  - Streaming SHA-256 verification, path traversal rejection, safe duplicate
+    names (`file (1).ext`), progress/speed and cancel; files saved to
+    `Downloads/NetSend/`.
+  - **Text / link quick-send** (`글자 · 링크`, UTF-8 up to 64 KiB) with Copy and
+    an explicit Open-link button only for valid `http://`/`https://` URLs
+    (never auto-opened).
+- **Daily automatic email breach watch (#13)** on all three OSes, built on the
+  existing LeakCheck Public API lookup: stores only the SHA-256 hash (plus the
+  display email on the user's device), checks at most once every 24 hours,
+  alerts only when the breach count increases, and adds a `자동 알림` switch in
+  the Email breach check section. The email row is replaced in place by the
+  registered email with a red **`[해제]`** button and **`[등록]`** saves it;
+  Android uses AlarmManager + a local notification (no new Gradle deps),
+  Windows/Linux use the local NetSend daemon timer plus an in-app banner and
+  notification.
+- `netmode --netsend-daemon` local loopback service exposing NetSend and
+  breach-watch endpoints to the desktop apps.
+- Core tests for the PIN handshake, accept/reject/timeout, tamper detection,
+  path sanitization, duplicate names, truncated streams, discovery beacon
+  codec/malformed packets, text accept/reject, URL safety and the breach watch
+  schedule/alert rules.
+
+### Changed
+- Bottom navigation on all platforms is now **Home — NetSend — Menu**.
+- Bumped version to `0.6.0` (Android `versionCode 16`).
+
 ## [0.5.9] — 2027-01-01
 
 Linux desktop hotfix. Android `versionCode 15`, `versionName 0.5.9`; Windows,

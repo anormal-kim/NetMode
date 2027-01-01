@@ -391,9 +391,6 @@ public static class Localization
         Add("Turn on Ad & tracker blocking to use category settings",
             "분류 설정을 사용하려면 광고·추적 차단을 켜세요",
             "カテゴリ設定を使うには広告・トラッキングブロックをオンにしてください");
-    }
-
-
         // v0.6.0: NetSend + daily email breach watch
         Add("NetSend", "NetSend", "NetSend");
         Add("Send files, text and links over your local network", "같은 네트워크에서 파일과 글자, 링크를 바로 보내세요", "同じネットワークでファイルやテキスト、リンクを直接送れます");
@@ -464,6 +461,8 @@ public static class Localization
         Add("Open NetMode to see details.", "NetMode를 열어 자세히 보세요.", "NetModeを開いて詳細を確認してください。");
         Add("Check now", "지금 확인", "今すぐ確認");
         Add("Enter an email address first.", "먼저 이메일 주소를 입력하세요.", "先にメールアドレスを入力してください。");
+    }
+
 
     private static void Add(string en, string ko, string ja)
     {
