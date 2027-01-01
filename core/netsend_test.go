@@ -608,7 +608,7 @@ func TestNetSendBeaconEncodeDecodeRoundTrip(t *testing.T) {
 		nil,
 		[]byte("not json"),
 		[]byte(`{"magic":"WRONG","app":"NetSend","protocol":1,"device":"x","os":"linux","instanceId":"i","port":53319}`),
-		[]byte(`{"magic":"NETSEND/1","app":"NetDrop","protocol":1,"device":"x","os":"linux","instanceId":"i","port":53319}`),
+		[]byte(`{"magic":"NETSEND/1","app":"OtherApp","protocol":1,"device":"x","os":"linux","instanceId":"i","port":53319}`),
 		[]byte(`{"magic":"NETSEND/1","app":"NetSend","protocol":2,"device":"x","os":"linux","instanceId":"i","port":53319}`),
 		[]byte(`{"magic":"NETSEND/1","app":"NetSend","protocol":1,"device":"x","os":"linux","instanceId":"i","port":0}`),
 		[]byte(`{"magic":"NETSEND/1","app":"NetSend","protocol":1,"device":"x","os":"linux","instanceId":"i","port":70000}`),
